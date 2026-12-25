@@ -15,6 +15,7 @@ export const Canvas: React.FC = () => {
   const s = useBoardStore();
   const [mode, setMode] = useState<'none' | 'draw' | 'pan' | 'drag' | 'resize' | 'marquee' | 'erase'>('none');
   const [space, setSpace] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const [lastPt, setLastPt] = useState({ x: 0, y: 0 });
   const [touchMid, setTouchMid] = useState<{ x: number; y: number; dist: number } | null>(null);
   const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
@@ -227,8 +228,33 @@ export const Canvas: React.FC = () => {
 
   const cursor = mode === 'pan' || mode === 'drag' ? 'cursor-grabbing' : space || s.tool === 'cursor' ? 'cursor-default' : s.tool === 'eyedropper' ? 'cursor-copy' : s.tool === 'text' ? 'cursor-text' : 'cursor-crosshair';
 
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(false);
+    const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith("image/"));
+    if (!file) return;
+    const pos = toWorld(e.clientX, e.clientY);
+    compressImage(file, (src, width, height) => {
+      s.addElement({
+        id: crypto.randomUUID(), type: "image",
+        x: pos.x - width / 2, y: pos.y - height / 2,
+        width, height, src, color: s.color, strokeWidth: s.strokeWidth,
+      });
+    });
+  };
+
   return (
-    <>
+    <div
+      onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={handleDrop}
+      className="relative w-screen h-screen"
+    >
+      {dragOver && (
+        <div className="pointer-events-none fixed inset-4 z-40 rounded-3xl border-2 border-dashed border-[#d97757] bg-[#d97757]/10 flex items-center justify-center text-sm font-medium text-[#d97757]">
+          Drop image onto canvas
+        </div>
+      )}
       <canvas
         id="board-canvas"
         ref={canvasRef}
@@ -253,6 +279,6 @@ export const Canvas: React.FC = () => {
           className="fixed z-30 select-text border border-[#d97757] rounded-lg shadow-md outline-none font-sans px-2.5 py-1 min-w-[180px]"
         />
       )}
-    </>
+    </div>
   );
 };

@@ -115,6 +115,7 @@ export function renderElements(
   selectedIds: string[],
   marquee: { x: number; y: number; w: number; h: number } | null,
   laser: { x: number; y: number; t: number }[],
+  editingTextId: string | null,
   redraw: () => void
 ) {
   const { width: W, height: H } = ctx.canvas;
@@ -208,20 +209,28 @@ export function renderElements(
             ctx.closePath(); ctx.fill();
           }
         }
-      } else if (el.type === 'text' && el.text) {
+      } else if (el.type === 'text' && (el.text || el.id === editingTextId)) {
         const fs = el.fontSize || 14 + el.strokeWidth;
         const fam = FONT_STACKS[el.font || 'sans'] || FONT_STACKS.sans;
         ctx.font = `${el.italic ? 'italic ' : ''}${el.bold ? 'bold ' : ''}${fs}px ${fam}`;
         ctx.textAlign = el.align || 'left';
         if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${el.letterSpacing || 0}px`;
         const lh = fs * (el.lineHeight || 1.3);
-        el.text.split('\n').forEach((line, idx) => {
+        const lines = (el.text || '').split('\n');
+        lines.forEach((line, idx) => {
           const ly = y + idx * lh;
-          ctx.fillText(line, x, ly);
-          if (el.underline) {
+          if (line) ctx.fillText(line, x, ly);
+          if (el.underline && line) {
             const mw = ctx.measureText(line).width;
             const ux = el.align === 'center' ? x - mw / 2 : el.align === 'right' ? x - mw : x;
             ctx.fillRect(ux, ly + 3, mw, Math.max(1.5, fs * 0.06));
+          }
+          if (el.id === editingTextId && idx === lines.length - 1) {
+            const mw = ctx.measureText(line).width;
+            const cx = el.align === 'center' ? x + mw / 2 : el.align === 'right' ? x : x + mw;
+            ctx.fillStyle = '#d97757';
+            ctx.fillRect(cx + 2, ly - fs * 0.82, 2, fs * 0.96);
+            ctx.fillStyle = el.color;
           }
         });
         if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';

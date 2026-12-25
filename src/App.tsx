@@ -2,7 +2,8 @@ import React, { useRef, useState } from 'react';
 import {
   MousePointer2, Pencil, Highlighter, Feather, Sparkles, Flame, Eraser, Square, Circle, Diamond,
   Triangle, ArrowUpRight, Star, PaintBucket, StickyNote, Type, Pipette, ImagePlus,
-  Undo2, Redo2, Grid, Magnet, Sun, Download, Trash2, ChevronUp, Maximize2, HelpCircle, Bot, AlignLeft, AlignCenter, AlignRight, Underline
+  Undo2, Redo2, Grid, Magnet, Sun, Download, Trash2, ChevronUp, Maximize2, HelpCircle,
+  Bot, AlignLeft, AlignCenter, AlignRight, Underline
 } from 'lucide-react';
 import { Canvas } from './components/Canvas';
 import { LayersPanel } from './components/LayersPanel';
@@ -101,25 +102,22 @@ export function App() {
         <button onClick={() => s.set({ shortcutsOpen: !s.shortcutsOpen })} title="Keyboard Shortcuts (Alt + ?)" className="p-1 rounded-md hover:bg-[#f0eee6] text-[#5c5a55] hover:text-[#1f1e1d]">
           <HelpCircle size={13} />
         </button>
-
         <button onClick={() => s.set({ aiOpen: !s.aiOpen })} title={`Neural AI Copilot (${s.shortcuts.ai?.key.toUpperCase()})`} className={`flex items-center gap-1 px-2 py-0.5 rounded-md transition-colors ${s.aiOpen ? 'bg-[#d97757] text-white' : 'bg-[#f0eee6] hover:bg-[#e6e3da] text-[#5c5a55]'}`}>
           <Bot size={13} /><span>AI</span>
         </button>
       </div>
-
       {s.tool === 'text' && (
         <div className="fixed top-16 left-4 z-20 flex flex-wrap items-center gap-2 p-2.5 bg-[#fcfbf9]/95 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,0.06)] text-xs max-w-[92vw]">
           <div className="flex items-center gap-1 bg-[#f2efe8] p-0.5 rounded-xl">
-            {[
-              { label: 'Title', font: 'display' as FontFamily, fontSize: 44, bold: true, letterSpacing: -0.5 },
-              { label: 'Heading', font: 'sans' as FontFamily, fontSize: 28, bold: true, letterSpacing: -0.2 },
-              { label: 'Body', font: 'sans' as FontFamily, fontSize: 18, bold: false, letterSpacing: 0 },
-              { label: 'Code', font: 'mono' as FontFamily, fontSize: 15, bold: false, letterSpacing: 0 },
-            ].map((pr) => (
-              <button key={pr.label} onClick={() => s.set(pr)} className="px-2 py-1 rounded-lg hover:bg-white text-[11px] font-medium text-[#1f1e1d] transition-colors">
-                {pr.label}
-              </button>
-            ))}
+            <button onClick={() => s.applyTextPreset('big')} title={`Big Title (${s.shortcuts.titleBig?.key.toUpperCase()})`} className="px-2 py-1 rounded-lg hover:bg-white text-[11px] font-bold text-[#1f1e1d]">
+              Big Title <span className="opacity-50 font-mono">{s.shortcuts.titleBig?.key.toUpperCase()}</span>
+            </button>
+            <button onClick={() => s.applyTextPreset('medium')} title={`Medium Title (${s.shortcuts.titleMed?.key.toUpperCase()})`} className="px-2 py-1 rounded-lg hover:bg-white text-[11px] font-semibold text-[#1f1e1d]">
+              Med Title <span className="opacity-50 font-mono">{s.shortcuts.titleMed?.key.toUpperCase()}</span>
+            </button>
+            <button onClick={() => s.applyTextPreset('body')} title={`Text (${s.shortcuts.textBody?.key.toUpperCase()})`} className="px-2 py-1 rounded-lg hover:bg-white text-[11px] font-medium text-[#1f1e1d]">
+              Text <span className="opacity-50 font-mono">{s.shortcuts.textBody?.key.toUpperCase()}</span>
+            </button>
           </div>
 
           <select value={s.font} onChange={(e) => s.set({ font: e.target.value as FontFamily })} className="px-2 py-1 rounded-xl bg-white border border-[#e2dfd7] text-xs font-medium text-[#1f1e1d] outline-none">

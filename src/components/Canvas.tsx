@@ -5,10 +5,8 @@ import { compressImage, exportToSvg, getBounds, hitTest, renderElements } from '
 const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star'];
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
 
-
 export const Canvas: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
   const s = useBoardStore();
   const [mode, setMode] = useState<'none' | 'draw' | 'pan' | 'drag' | 'resize' | 'marquee' | 'erase'>('none');
   const [space, setSpace] = useState(false);
@@ -17,7 +15,6 @@ export const Canvas: React.FC = () => {
   const [touchMid, setTouchMid] = useState<{ x: number; y: number; dist: number } | null>(null);
   const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [laser, setLaser] = useState<{ x: number; y: number; t: number }[]>([]);
-  const [txt, setTxt] = useState<{ x: number; y: number; wx: number; wy: number; val: string; sticky?: boolean; editId?: string; isShape?: boolean } | null>(null);
   const camRef = useRef(s.camera);
   camRef.current = s.camera;
 
@@ -29,11 +26,10 @@ export const Canvas: React.FC = () => {
     c.width = window.innerWidth;
     c.height = window.innerHeight;
     const ctx = c.getContext('2d');
-    if (ctx) renderElements(ctx, s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, laser, draw);
-  }, [s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, laser]);
+    if (ctx) renderElements(ctx, s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, laser, s.editingTextId, draw);
+  }, [s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, laser, s.editingTextId]);
 
   useEffect(() => { draw(); }, [draw]);
-  useEffect(() => { if (txt) requestAnimationFrame(() => inputRef.current?.focus()); }, [txt?.x, txt?.y, txt?.editId]);
 
   useEffect(() => {
     if (!laser.length) return;
@@ -45,9 +41,10 @@ export const Canvas: React.FC = () => {
   }, [laser]);
 
   const zoomToFit = useCallback(() => {
-    const vis = new Set(s.layers.filter((l) => l.visible).map((l) => l.id));
-    const els = s.elements.filter((e) => vis.has(e.layerId));
-    if (!els.length) { s.set({ camera: { x: 0, y: 0, zoom: 1 } }); return; }
+    const st = useBoardStore.getState();
+    const vis = new Set(st.layers.filter((l) => l.visible).map((l) => l.id));
+    const els = st.elements.filter((e) => vis.has(e.layerId));
+    if (!els.length) { st.set({ camera: { x: 0, y: 0, zoom: 1 } }); return; }
     let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const el of els) {
       const b = getBounds(el);
@@ -56,36 +53,61 @@ export const Canvas: React.FC = () => {
     }
     const [bw, bh] = [Math.max(60, x1 - x0), Math.max(60, y1 - y0)];
     const zoom = Math.min(Math.max(Math.min((window.innerWidth - 140) / bw, (window.innerHeight - 160) / bh), 0.2), 2);
-    s.set({ camera: { zoom, x: (window.innerWidth - bw * zoom) / 2 - x0 * zoom, y: (window.innerHeight - bh * zoom) / 2 - y0 * zoom } });
-  }, [s]);
+    st.set({ camera: { zoom, x: (window.innerWidth - bw * zoom) / 2 - x0 * zoom, y: (window.innerHeight - bh * zoom) / 2 - y0 * zoom } });
+  }, []);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (txt || (e.target as HTMLElement)?.tagName === 'INPUT') return;
+      const st = useBoardStore.getState();
+      if (st.shortcutsOpen || (e.target as HTMLElement)?.tagName === 'INPUT') return;
+
+      // Direct on-canvas typing mode
+      if (st.editingTextId) {
+        if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
+          e.preventDefault();
+          const cur = st.elements.find((el) => el.id === st.editingTextId);
+          if (cur && cur.type === 'text' && !cur.text?.trim()) st.removeElements([cur.id]);
+          st.set({ editingTextId: null });
+        } else if (e.key === 'Backspace') {
+          e.preventDefault();
+          st.updateElements((el) => (el.id === st.editingTextId ? { ...el, text: (el.text || '').slice(0, -1) } : el));
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          st.updateElements((el) => (el.id === st.editingTextId ? { ...el, text: (el.text || '') + '\n' } : el));
+        } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          st.updateElements((el) => (el.id === st.editingTextId ? { ...el, text: (el.text || '') + e.key } : el));
+        }
+        return;
+      }
+
       const k = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? s.redo() : s.undo(); }
-      else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); s.redo(); }
-      else if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); s.duplicateSelected(); }
+      if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? st.redo() : st.undo(); }
+      else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); st.redo(); }
+      else if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); st.duplicateSelected(); }
       else if (e.shiftKey && e.code === 'Digit1') { e.preventDefault(); zoomToFit(); }
-      else if ((e.key === 'Delete' || e.key === 'Backspace') && s.selectedIds.length) { e.preventDefault(); s.removeElements(s.selectedIds); }
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && st.selectedIds.length) { e.preventDefault(); st.removeElements(st.selectedIds); }
       else if (e.code === 'Space' && !e.repeat) setSpace(true);
-      else if (!e.ctrlKey && !e.metaKey && !e.altKey && !s.shortcutsOpen) {
-        const match = Object.entries(s.shortcuts).find(([, cfg]) => cfg.enabled && cfg.key.toLowerCase() === k);
+      else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        const match = Object.entries(st.shortcuts).find(([, cfg]) => cfg.enabled && cfg.key.toLowerCase() === k);
         if (match) {
           e.preventDefault();
           const id = match[0];
-          if (id === 'snap') s.set({ snapToGrid: !s.snapToGrid });
-          else if (id === 'grid') s.cycleGrid();
-          else if (id === 'paper') s.cyclePaper();
-          else if (id === 'layers') s.set({ layersOpen: !s.layersOpen });
-          else if (id === 'ai') s.set({ aiOpen: !s.aiOpen });
-          else if (id === 'undo') s.undo();
-          else if (id === 'redo') s.redo();
-          else if (id === 'clear') s.clearBoard();
+          if (id === 'snap') st.set({ snapToGrid: !st.snapToGrid });
+          else if (id === 'grid') st.cycleGrid();
+          else if (id === 'paper') st.cyclePaper();
+          else if (id === 'layers') st.set({ layersOpen: !st.layersOpen });
+          else if (id === 'ai') st.set({ aiOpen: !st.aiOpen });
+          else if (id === 'titleBig') st.applyTextPreset('big');
+          else if (id === 'titleMed') st.applyTextPreset('medium');
+          else if (id === 'textBody') st.applyTextPreset('body');
+          else if (id === 'undo') st.undo();
+          else if (id === 'redo') st.redo();
+          else if (id === 'clear') st.clearBoard();
           else if (id === 'saveJson') {
             const a = document.createElement('a');
             a.download = `whiteboard-${Date.now()}.json`;
-            a.href = URL.createObjectURL(new Blob([JSON.stringify({ layers: s.layers, elements: s.elements, paper: s.paper })], { type: 'application/json' }));
+            a.href = URL.createObjectURL(new Blob([JSON.stringify({ layers: st.layers, elements: st.elements, paper: st.paper })], { type: 'application/json' }));
             a.click();
           } else if (id === 'openJson') {
             document.getElementById('open-json-input')?.click();
@@ -95,65 +117,71 @@ export const Canvas: React.FC = () => {
           } else if (id === 'exportSvg') {
             const a = document.createElement('a');
             a.download = `whiteboard-${Date.now()}.svg`;
-            a.href = URL.createObjectURL(new Blob([exportToSvg(s.elements, s.layers, s.paper)], { type: 'image/svg+xml' }));
+            a.href = URL.createObjectURL(new Blob([exportToSvg(st.elements, st.layers, st.paper)], { type: 'image/svg+xml' }));
             a.click();
           } else {
             const t = id as Tool;
-            s.set({ tool: t, selectedIds: [], ...(BRUSHES.includes(t as BrushType) ? { activeBrush: t as BrushType } : {}) });
+            st.set({ tool: t, selectedIds: [], ...(BRUSHES.includes(t as BrushType) ? { activeBrush: t as BrushType } : {}) });
           }
         }
       }
     };
     const up = (e: KeyboardEvent) => { if (e.code === 'Space') setSpace(false); };
     const onPaste = (e: ClipboardEvent) => {
+      const st = useBoardStore.getState();
+      if (st.editingTextId) {
+        const txt = e.clipboardData?.getData('text');
+        if (txt) {
+          e.preventDefault();
+          st.updateElements((el) => (el.id === st.editingTextId ? { ...el, text: (el.text || '') + txt } : el));
+        }
+        return;
+      }
       const file = Array.from(e.clipboardData?.items || []).find((i) => i.type.startsWith('image/'))?.getAsFile();
       if (!file) return;
       compressImage(file, (src, width, height) => {
-        s.addElement({
+        st.addElement({
           id: crypto.randomUUID(), type: 'image',
-          x: (window.innerWidth / 2 - s.camera.x) / s.camera.zoom - width / 2,
-          y: (window.innerHeight / 2 - s.camera.y) / s.camera.zoom - height / 2,
-          width, height, src, color: s.color, strokeWidth: s.strokeWidth,
+          x: (window.innerWidth / 2 - st.camera.x) / st.camera.zoom - width / 2,
+          y: (window.innerHeight / 2 - st.camera.y) / st.camera.zoom - height / 2,
+          width, height, src, color: st.color, strokeWidth: st.strokeWidth,
         });
       });
     };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('paste', onPaste);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('paste', onPaste); };
-  }, [s, txt, zoomToFit]);
+  }, [zoomToFit]);
 
   useEffect(() => {
     const onWheel = (e: WheelEvent) => {
+      const st = useBoardStore.getState();
+      if (st.shortcutsOpen || st.aiOpen || st.layersOpen) return;
       e.preventDefault();
       const c = camRef.current;
       const zoom = Math.min(Math.max(c.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.015 : 0.002)), 0.2), 5);
       const [wx, wy] = [(e.clientX - c.x) / c.zoom, (e.clientY - c.y) / c.zoom];
-      s.set({ camera: { zoom, x: e.clientX - wx * zoom, y: e.clientY - wy * zoom } });
+      st.set({ camera: { zoom, x: e.clientX - wx * zoom, y: e.clientY - wy * zoom } });
     };
     const onTouch = (e: TouchEvent) => { if (e.touches.length > 1) e.preventDefault(); };
     window.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('touchmove', onTouch, { passive: false });
     return () => { window.removeEventListener('wheel', onWheel); window.removeEventListener('touchmove', onTouch); };
-  }, [s]);
+  }, []);
   const toWorld = (cx: number, cy: number) => ({ x: (cx - s.camera.x) / s.camera.zoom, y: (cy - s.camera.y) / s.camera.zoom });
 
-  const commitTxt = () => {
-    if (txt) {
-      if (txt.editId) {
-        if (txt.isShape || txt.val.trim()) s.updateElements((el) => (el.id === txt.editId ? { ...el, text: txt.val.trim() } : el));
-        else s.removeElements([txt.editId]);
-      } else if (txt.val.trim()) {
-        if (txt.sticky) s.addElement({ id: crypto.randomUUID(), type: 'sticky', x: snap(txt.wx), y: snap(txt.wy), width: 170, height: 150, text: txt.val.trim(), color: s.color, strokeWidth: s.strokeWidth });
-        else s.addElement({ id: crypto.randomUUID(), type: 'text', x: snap(txt.wx), y: snap(txt.wy), text: txt.val.trim(), font: s.font, fontSize: s.fontSize, letterSpacing: s.letterSpacing, lineHeight: s.lineHeight, align: s.align, bold: s.bold, italic: s.italic, underline: s.underline, color: s.color, strokeWidth: s.strokeWidth });
-      }
-    }
-    setTxt(null);
+  const finishTextEdit = () => {
+    const st = useBoardStore.getState();
+    if (!st.editingTextId) return;
+    const cur = st.elements.find((el) => el.id === st.editingTextId);
+    if (cur && cur.type === 'text' && !cur.text?.trim()) st.removeElements([cur.id]);
+    st.set({ editingTextId: null });
   };
 
   const handleDoubleClick = (e: React.MouseEvent) => {
     const pos = toWorld(e.clientX, e.clientY);
     const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
     if (hit && (hit.type === 'text' || hit.type === 'sticky' || ['rect', 'circle', 'diamond', 'triangle', 'star'].includes(hit.type))) {
-      setTxt({ x: e.clientX, y: e.clientY, wx: hit.x, wy: hit.y, val: hit.text || '', sticky: hit.type === 'sticky', editId: hit.id, isShape: !['text', 'sticky'].includes(hit.type) });
+      s.set({ editingTextId: hit.id, selectedIds: [] });
     }
   };
 
@@ -176,7 +204,7 @@ export const Canvas: React.FC = () => {
 
   const handleDown = (e: React.PointerEvent) => {
     if (touchMid) return;
-    if (txt) { commitTxt(); return; }
+    if (s.editingTextId) { finishTextEdit(); return; }
     const pos = toWorld(e.clientX, e.clientY);
     if (e.button === 1 || space) { setMode('pan'); setLastPt({ x: e.clientX - s.camera.x, y: e.clientY - s.camera.y }); return; }
     if (s.tool === 'laser') { setLaser([{ x: pos.x, y: pos.y, t: performance.now() }]); setMode('draw'); return; }
@@ -211,7 +239,23 @@ export const Canvas: React.FC = () => {
       }
       return;
     }
-    if (s.tool === 'text' || s.tool === 'sticky') { e.preventDefault(); setTxt({ x: e.clientX, y: e.clientY, wx: pos.x, wy: pos.y, val: '', sticky: s.tool === 'sticky' }); return; }
+
+    if (s.tool === 'text') {
+      const id = s.addElement({
+        id: crypto.randomUUID(), type: 'text', x: snap(pos.x), y: snap(pos.y), text: '',
+        font: s.font, fontSize: s.fontSize, letterSpacing: s.letterSpacing, lineHeight: s.lineHeight, align: s.align, bold: s.bold, italic: s.italic, underline: s.underline, color: s.color, strokeWidth: s.strokeWidth,
+      });
+      s.set({ editingTextId: id });
+      return;
+    }
+
+    if (s.tool === 'sticky') {
+      const id = s.addElement({
+        id: crypto.randomUUID(), type: 'sticky', x: snap(pos.x), y: snap(pos.y), width: 170, height: 150, text: '', color: s.color, strokeWidth: s.strokeWidth,
+      });
+      s.set({ editingTextId: id });
+      return;
+    }
 
     setMode('draw');
     if (BRUSHES.includes(s.tool as BrushType)) {
@@ -283,18 +327,6 @@ export const Canvas: React.FC = () => {
         onTouchEnd={() => setTouchMid(null)}
         className={`block w-screen h-screen touch-none ${cursor}`}
       />
-      {txt && (
-        <input
-          ref={inputRef}
-          value={txt.val}
-          onPointerDown={(e) => e.stopPropagation()}
-          onChange={(e) => setTxt({ ...txt, val: e.target.value })}
-          onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') commitTxt(); if (e.key === 'Escape') setTxt(null); }}
-          style={{ left: txt.x, top: txt.y - 18, color: txt.sticky ? '#1f1e1d' : s.color, backgroundColor: txt.sticky ? '#fef08a' : '#fcfbf9' }}
-          placeholder={txt.isShape ? 'Shape label + Enter...' : txt.sticky ? 'Sticky note + Enter...' : 'Type text + Enter...'}
-          className="fixed z-30 select-text border border-[#d97757] rounded-lg shadow-md outline-none font-sans px-2.5 py-1 min-w-[180px]"
-        />
-      )}
     </div>
   );
 };

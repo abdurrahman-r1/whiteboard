@@ -19,13 +19,16 @@ export const DEFAULT_SHORTCUTS: Record<string, ShortcutConfig> = {
   eraser: { key: 'e', enabled: true, label: 'Stroke Eraser' },
   fill: { key: 'g', enabled: true, label: 'Bucket Fill' },
   sticky: { key: 's', enabled: true, label: 'Sticky Note' },
-  text: { key: 't', enabled: true, label: 'Text Note' },
+  text: { key: 't', enabled: true, label: 'Body Text' },
+  titleBig: { key: '1', enabled: true, label: 'Big Title' },
+  titleMed: { key: '2', enabled: true, label: 'Medium Title' },
+  textBody: { key: '3', enabled: true, label: 'Normal Text Preset' },
   eyedropper: { key: 'i', enabled: true, label: 'Eyedropper' },
   snap: { key: 'm', enabled: true, label: 'Toggle Snap to Grid' },
   grid: { key: 'q', enabled: true, label: 'Cycle Grid Mode' },
   paper: { key: 'b', enabled: true, label: 'Cycle Paper Colour' },
   layers: { key: 'y', enabled: true, label: 'Toggle Layers Drawer' },
-  ai: { key: 'a', enabled: true, label: 'Toggle Neural AI Copilot' },
+  ai: { key: 'a', enabled: true, label: 'Toggle AI Copilot Sidebar' },
   undo: { key: 'z', enabled: true, label: 'Undo' },
   redo: { key: 'r', enabled: true, label: 'Redo' },
   saveJson: { key: 'j', enabled: true, label: 'Save Project (.json)' },
@@ -35,7 +38,14 @@ export const DEFAULT_SHORTCUTS: Record<string, ShortcutConfig> = {
   clear: { key: 'w', enabled: false, label: 'Clear Board' },
 };
 
-const KEYS_STORAGE = 'whiteboard-keys-v3';
+export const UI_THEMES: Record<PaperTheme, { panel: string; card: string; sub: string; text: string; muted: string; border: string }> = {
+  alabaster: { panel: 'bg-[#fcfbf9]/95', card: 'bg-white/80', sub: 'bg-[#f4f2eb]', text: 'text-[#1f1e1d]', muted: 'text-[#5c5a55]', border: 'border-[#e6e3da]' },
+  white: { panel: 'bg-white/95', card: 'bg-slate-50/90', sub: 'bg-slate-100', text: 'text-slate-900', muted: 'text-slate-500', border: 'border-slate-200' },
+  blueprint: { panel: 'bg-[#172e4d]/95', card: 'bg-[#1e3a5f]/90', sub: 'bg-[#122540]', text: 'text-[#f0f6fc]', muted: 'text-[#9ec1e6]', border: 'border-[#2c5282]' },
+  dark: { panel: 'bg-[#1f1e1c]/95', card: 'bg-[#292724]/90', sub: 'bg-[#161514]', text: 'text-[#f5f4ef]', muted: 'text-[#a39f96]', border: 'border-[#36332f]' },
+};
+
+const KEYS_STORAGE = 'whiteboard-keys-v4';
 const loadKeys = (): Record<string, ShortcutConfig> => {
   try {
     const raw = JSON.parse(localStorage.getItem(KEYS_STORAGE) || 'null');
@@ -84,7 +94,6 @@ export interface BoardElement {
   strokeWidth: number;
   filled?: boolean;
 }
-
 interface BoardState {
   tool: Tool;
   activeBrush: BrushType;
@@ -104,6 +113,7 @@ interface BoardState {
   shortcutsOpen: boolean;
   layersOpen: boolean;
   aiOpen: boolean;
+  editingTextId: string | null;
   gridType: GridType;
   paper: PaperTheme;
   layers: Layer[];
@@ -113,6 +123,7 @@ interface BoardState {
   selectedIds: string[];
   camera: { x: number; y: number; zoom: number };
   set: (p: Partial<BoardState>) => void;
+  applyTextPreset: (preset: 'big' | 'medium' | 'body') => void;
   setShortcutKey: (tool: string, key: string) => boolean;
   toggleShortcut: (tool: string) => void;
   resetShortcuts: () => void;
@@ -122,7 +133,7 @@ interface BoardState {
   updateLayer: (id: string, p: Partial<Layer>) => void;
   moveLayer: (id: string, dir: -1 | 1) => void;
   deleteLayer: (id: string) => void;
-  addElement: (el: Omit<BoardElement, 'layerId'>) => void;
+  addElement: (el: Omit<BoardElement, 'layerId'>) => string;
   updateElements: (fn: (el: BoardElement) => BoardElement) => void;
   updateLast: (fn: (el: BoardElement) => BoardElement) => void;
   removeElements: (ids: string[]) => void;
@@ -132,6 +143,7 @@ interface BoardState {
   loadProject: (data: { layers: Layer[]; elements: BoardElement[]; paper?: PaperTheme }) => void;
   clearBoard: () => void;
 }
+
 const KEY = 'whiteboard-v3';
 const initLayers: Layer[] = [{ id: 'l1', name: 'Layer 1', visible: true, opacity: 1 }];
 const load = () => {
@@ -163,6 +175,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   shortcutsOpen: false,
   layersOpen: false,
   aiOpen: false,
+  editingTextId: null,
   gridType: 'dots',
   paper: saved.paper || 'alabaster',
   layers: saved.layers,
@@ -172,6 +185,11 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   selectedIds: [],
   camera: { x: 0, y: 0, zoom: 1 },
   set: (p) => set(p),
+  applyTextPreset: (preset) => set(() => {
+    if (preset === 'big') return { tool: 'text', font: 'display', fontSize: 48, bold: true, italic: false, letterSpacing: -0.5, lineHeight: 1.15 };
+    if (preset === 'medium') return { tool: 'text', font: 'sans', fontSize: 30, bold: true, italic: false, letterSpacing: -0.2, lineHeight: 1.25 };
+    return { tool: 'text', font: 'sans', fontSize: 18, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.35 };
+  }),
   setShortcutKey: (tool, key) => {
     const k = key.trim().toLowerCase().slice(0, 1);
     if (!k) return false;
@@ -226,11 +244,15 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     persist(layers, elements, s.paper);
     return { layers, elements, activeLayerId: s.activeLayerId === id ? layers[layers.length - 1].id : s.activeLayerId };
   }),
-  addElement: (el) => set((s) => {
-    const elements = [...s.elements, { ...el, layerId: s.activeLayerId }];
-    persist(s.layers, elements, s.paper);
-    return { elements, redoStack: [], selectedIds: [] };
-  }),
+  addElement: (el) => {
+    let createdId = el.id;
+    set((s) => {
+      const elements = [...s.elements, { ...el, layerId: s.activeLayerId }];
+      persist(s.layers, elements, s.paper);
+      return { elements, redoStack: [], selectedIds: [] };
+    });
+    return createdId;
+  },
   updateElements: (fn) => set((s) => {
     const elements = s.elements.map(fn);
     persist(s.layers, elements, s.paper);
@@ -284,10 +306,10 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       : [];
     const paper = validPapers.includes(data?.paper as PaperTheme) ? data.paper! : 'alabaster';
     persist(layers, elements, paper);
-    return { layers, activeLayerId: layers[0].id, elements, paper, selectedIds: [], redoStack: [] };
+    return { layers, activeLayerId: layers[0].id, elements, paper, selectedIds: [], redoStack: [], editingTextId: null };
   }),
   clearBoard: () => set((s) => {
     persist(s.layers, [], s.paper);
-    return { elements: [], redoStack: [], selectedIds: [] };
+    return { elements: [], redoStack: [], selectedIds: [], editingTextId: null };
   }),
 }));

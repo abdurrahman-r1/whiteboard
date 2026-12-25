@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Keyboard, RotateCcw, X } from 'lucide-react';
-import { useBoardStore } from '../store/useBoardStore';
+import { UI_THEMES, useBoardStore } from '../store/useBoardStore';
 
 export const ShortcutsModal: React.FC = () => {
   const s = useBoardStore();
   const [listening, setListening] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const th = UI_THEMES[s.paper];
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -50,36 +51,54 @@ export const ShortcutsModal: React.FC = () => {
   if (!s.shortcutsOpen) return null;
 
   return (
-    <div onClick={() => { setListening(null); setError(null); s.set({ shortcutsOpen: false }); }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-[2px] p-4">
-      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md max-h-[82vh] flex flex-col bg-[#fcfbf9]/95 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.12)] overflow-hidden text-[#1f1e1d]">
-        <div className="shrink-0 flex items-center justify-between px-4 py-3 border-b border-[#ece9e1]">
+    <div
+      onWheel={(e) => e.stopPropagation()}
+      onClick={() => { setListening(null); setError(null); s.set({ shortcutsOpen: false }); }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 backdrop-blur-[2px] p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`w-full max-w-md max-h-[82vh] flex flex-col ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.22)] overflow-hidden transition-colors`}
+      >
+        <div className={`shrink-0 flex items-center justify-between px-4 py-3 border-b ${th.border}`}>
           <div className="flex items-center gap-2 text-xs font-semibold tracking-wider">
             <Keyboard size={15} className="text-[#d97757]" />
             <span>KEYBOARD SHORTCUTS</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <button onClick={() => { setListening(null); setError(null); s.resetShortcuts(); }} className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#f0eee6] hover:bg-[#e6e3da] text-[11px] font-medium text-[#5c5a55] hover:text-[#1f1e1d]">
+            <button onClick={() => { setListening(null); setError(null); s.resetShortcuts(); }} className={`flex items-center gap-1 px-2.5 py-1 rounded-lg ${th.sub} ${th.muted} text-[11px] font-medium hover:opacity-85 transition-opacity`}>
               <RotateCcw size={12} /><span>Reset Defaults</span>
             </button>
-            <button onClick={() => { setListening(null); setError(null); s.set({ shortcutsOpen: false }); }} className="p-1 rounded-lg hover:bg-[#f0eee6] text-[#5c5a55]">
+            <button onClick={() => { setListening(null); setError(null); s.set({ shortcutsOpen: false }); }} className={`p-1 rounded-lg ${th.muted} hover:opacity-80`}>
               <X size={15} />
             </button>
           </div>
         </div>
 
-        {error && <div className="shrink-0 px-4 py-2 bg-red-50 border-b border-red-100 text-[11px] font-medium text-red-600">{error}</div>}
+        {error && <div className="shrink-0 px-4 py-2 bg-red-500/15 border-b border-red-500/30 text-[11px] font-medium text-red-400">{error}</div>}
 
         <div className="flex-1 min-h-0 p-3 overflow-y-auto overscroll-contain space-y-1.5">
           {Object.entries(s.shortcuts).map(([id, cfg]) => {
             const isRebinding = listening === id;
             return (
-              <div key={id} className={`flex items-center justify-between px-3 py-2 rounded-xl border text-xs ${cfg.enabled ? 'bg-white/70 border-[#ece9e1]' : 'bg-[#f4f2eb]/60 border-transparent opacity-60'}`}>
-                <span className="font-medium text-[#1f1e1d]">{cfg.label}</span>
+              <div key={id} className={`flex items-center justify-between px-3 py-2 rounded-xl border ${th.border} text-xs transition-colors ${cfg.enabled ? th.card : `${th.sub} opacity-55`}`}>
+                <span className="font-medium">{cfg.label}</span>
                 <div className="flex items-center gap-2.5">
-                  <button onClick={() => { setError(null); setListening(isRebinding ? null : id); }} className={`min-w-[34px] px-2 py-0.5 rounded-md font-mono text-[11px] uppercase border ${isRebinding ? 'bg-[#d97757] text-white border-[#d97757] animate-pulse' : 'bg-[#f5f3ec] hover:bg-[#ebe8df] text-[#1f1e1d] border-[#dcd9d0]'}`}>
+                  <button
+                    onClick={() => { setError(null); setListening(isRebinding ? null : id); }}
+                    className={`min-w-[34px] px-2 py-0.5 rounded-md font-mono text-[11px] uppercase border transition-all ${
+                      isRebinding ? 'bg-[#d97757] text-white border-[#d97757] animate-pulse' : `${th.sub} ${th.text} ${th.border}`
+                    }`}
+                  >
                     {isRebinding ? '...' : cfg.key}
                   </button>
-                  <button type="button" role="switch" aria-checked={cfg.enabled} onClick={() => s.toggleShortcut(id)} className={`w-8 h-4.5 rounded-full p-0.5 transition-colors flex items-center ${cfg.enabled ? 'bg-[#d97757] justify-end' : 'bg-[#d6d3cb] justify-start'}`}>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={cfg.enabled}
+                    onClick={() => s.toggleShortcut(id)}
+                    className={`w-8 h-4.5 rounded-full p-0.5 transition-colors flex items-center ${cfg.enabled ? 'bg-[#d97757] justify-end' : 'bg-neutral-500/40 justify-start'}`}
+                  >
                     <span className="w-3.5 h-3.5 rounded-full bg-white shadow-xs" />
                   </button>
                 </div>
@@ -88,9 +107,9 @@ export const ShortcutsModal: React.FC = () => {
           })}
         </div>
 
-        <div className="shrink-0 px-4 py-2.5 bg-[#f5f3ec]/80 border-t border-[#ece9e1] flex justify-between text-[11px] text-[#5c5a55]">
-          <span>Click any keycap to rebind (unique keys enforced)</span>
-          <span><kbd className="font-mono font-semibold">Alt + ?</kbd></span>
+        <div className={`shrink-0 px-4 py-2.5 ${th.sub} border-t ${th.border} flex justify-between text-[11px] ${th.muted}`}>
+          <span>Click any keycap to rebind</span>
+          <span>Toggle <kbd className="font-mono font-semibold">Alt + ?</kbd></span>
         </div>
       </div>
     </div>

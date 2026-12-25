@@ -89,6 +89,30 @@ export const PAPER_COLORS: Record<PaperTheme, { bg: string; grid: string }> = {
   dark: { bg: '#1a1918', grid: '#2e2c2a' },
 };
 
+export function rotatePoint(px: number, py: number, cx: number, cy: number, angle: number) {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const [dx, dy] = [px - cx, py - cy];
+  return { x: cx + dx * c - dy * s, y: cy + dx * s + dy * c };
+}
+
+export function getTransformHandles(b: { x: number; y: number; w: number; h: number }, rot = 0, zoom = 1) {
+  const [cx, cy] = [b.x + b.w / 2, b.y + b.h / 2];
+  const raw: Record<string, { x: number; y: number }> = {
+    nw: { x: b.x, y: b.y },
+    n: { x: cx, y: b.y },
+    ne: { x: b.x + b.w, y: b.y },
+    e: { x: b.x + b.w, y: cy },
+    se: { x: b.x + b.w, y: b.y + b.h },
+    s: { x: cx, y: b.y + b.h },
+    sw: { x: b.x, y: b.y + b.h },
+    w: { x: b.x, y: cy },
+    rot: { x: cx, y: b.y - 26 / zoom },
+  };
+  const out: Record<string, { x: number; y: number }> = {};
+  for (const [k, pt] of Object.entries(raw)) out[k] = rot ? rotatePoint(pt.x, pt.y, cx, cy, rot) : pt;
+  return out;
+}
+
 export function getBounds(el: BoardElement) {
   if (['pen', 'calligraphy', 'chalk', 'highlighter'].includes(el.type) && el.points?.length) {
     let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -127,8 +151,10 @@ export function hitTest(elements: BoardElement[], layers: Layer[], wx: number, w
   const vis = new Set(layers.filter((l) => l.visible).map((l) => l.id));
   for (let i = elements.length - 1; i >= 0; i--) {
     if (!vis.has(elements[i].layerId)) continue;
-    const b = getBounds(elements[i]);
-    if (wx >= b.x - 6 && wx <= b.x + b.w + 6 && wy >= b.y - 6 && wy <= b.y + b.h + 6) return elements[i];
+    const el = elements[i];
+    const b = getBounds(el);
+    const pt = el.rotation ? rotatePoint(wx, wy, b.x + b.w / 2, b.y + b.h / 2, -el.rotation) : { x: wx, y: wy };
+    if (pt.x >= b.x - 6 && pt.x <= b.x + b.w + 6 && pt.y >= b.y - 6 && pt.y <= b.y + b.h + 6) return el;
   }
   return null;
 }
@@ -200,6 +226,13 @@ export function renderElements(
     for (const el of elements) {
       if (el.layerId !== layer.id) continue;
       ctx.save();
+      const rawBounds = getBounds(el);
+      const [rcx, rcy] = [rawBounds.x + rawBounds.w / 2, rawBounds.y + rawBounds.h / 2];
+      if (el.rotation) {
+        ctx.translate(rcx, rcy);
+        ctx.rotate(el.rotation);
+        ctx.translate(-rcx, -rcy);
+      }
       ctx.fillStyle = el.color;
       ctx.strokeStyle = el.color;
       ctx.lineWidth = el.strokeWidth || 2;
@@ -317,15 +350,40 @@ export function renderElements(
         }
       }
       if (selectedIds.includes(el.id)) {
-        const b = getBounds({ ...el, x, y, width: w, height: h });
-        ctx.strokeStyle = '#d97757';
+        const b = rawBounds;
+        const isSlideBox = el.type === 'text' || el.type === 'math' || el.type === 'image' || el.type === 'sticky';
+        const accent = isSlideBox ? '#2563eb' : '#d97757';
+        ctx.strokeStyle = accent;
         ctx.lineWidth = 1.5 / camera.zoom;
-        ctx.setLineDash([4 / camera.zoom, 4 / camera.zoom]);
+        if (!isSlideBox) ctx.setLineDash([4 / camera.zoom, 4 / camera.zoom]);
         ctx.strokeRect(b.x, b.y, b.w, b.h);
         ctx.setLineDash([]);
-        if (selectedIds.length === 1 && el.width !== undefined && el.type !== 'arrow') {
-          ctx.fillStyle = '#d97757';
-          ctx.fillRect(b.x + b.w - 4 / camera.zoom, b.y + b.h - 4 / camera.zoom, 8 / camera.zoom, 8 / camera.zoom);
+        if (selectedIds.length === 1 && el.type !== 'arrow') {
+          const hs = 7 / camera.zoom;
+          if (isSlideBox) {
+            ctx.beginPath();
+            ctx.moveTo(b.x + b.w / 2, b.y);
+            ctx.lineTo(b.x + b.w / 2, b.y - 26 / camera.zoom);
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(b.x + b.w / 2, b.y - 26 / camera.zoom, 5 / camera.zoom, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            const pts = [
+              [b.x, b.y], [b.x + b.w / 2, b.y], [b.x + b.w, b.y],
+              [b.x + b.w, b.y + b.h / 2], [b.x + b.w, b.y + b.h],
+              [b.x + b.w / 2, b.y + b.h], [b.x, b.y + b.h], [b.x, b.y + b.h / 2],
+            ];
+            for (const [hx, hy] of pts) {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
+              ctx.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs);
+            }
+          } else if (el.width !== undefined) {
+            ctx.fillStyle = accent;
+            ctx.fillRect(b.x + b.w - hs / 2, b.y + b.h - hs / 2, hs, hs);
+          }
         }
       }
       ctx.restore();

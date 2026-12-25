@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useBoardStore, type BrushType, type ShapeType, type Tool } from '../store/useBoardStore';
-import { compressImage, exportToSvg, getBounds, hitTest, renderElements, renderLatexToImage } from '../utils/render';
+import { compressImage, exportToSvg, getBounds, getTransformHandles, hitTest, renderElements, renderLatexToImage, rotatePoint } from '../utils/render';
 
 const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star'];
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
@@ -8,7 +8,8 @@ const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
 export const Canvas: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const s = useBoardStore();
-  const [mode, setMode] = useState<'none' | 'draw' | 'pan' | 'drag' | 'resize' | 'marquee' | 'erase'>('none');
+  const [mode, setMode] = useState<'none' | 'draw' | 'pan' | 'drag' | 'resize' | 'rotate' | 'marquee' | 'erase'>('none');
+  const [resizeHandle, setResizeHandle] = useState<string>('se');
   const [space, setSpace] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [lastPt, setLastPt] = useState({ x: 0, y: 0 });
@@ -71,9 +72,18 @@ export const Canvas: React.FC = () => {
         } else if (e.key === 'Backspace') {
           e.preventDefault();
           st.updateElements((el) => (el.id === st.editingTextId ? { ...el, text: (el.text || '').slice(0, -1) } : el));
-        } else if (e.key === 'Enter') {
+        } else if (e.key === 'Enter' && e.shiftKey) {
           e.preventDefault();
           st.updateElements((el) => (el.id === st.editingTextId ? { ...el, text: (el.text || '') + '\n' } : el));
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          const cur = st.elements.find((el) => el.id === st.editingTextId);
+          if (cur && cur.type === 'text' && !cur.text?.trim()) {
+            st.removeElements([cur.id]);
+            st.set({ editingTextId: null });
+          } else {
+            st.set({ editingTextId: null, selectedIds: cur ? [cur.id] : [], tool: 'cursor' });
+          }
         } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
           e.preventDefault();
           st.updateElements((el) => (el.id === st.editingTextId ? { ...el, text: (el.text || '') + e.key } : el));
@@ -150,17 +160,19 @@ export const Canvas: React.FC = () => {
       if (!clipText) return;
       const isLatex = /^\$\$[\s\S]+\$\$$/.test(clipText) || /^\$[^\n]+\$$/.test(clipText) || /\\(frac|sqrt|sum|int|alpha|beta|gamma|theta|pi|infty|cdot|times|left|right|begin|end|vec|hat|bar|partial|nabla|lim|log|sin|cos|tan|matrix|pmatrix|bmatrix)/.test(clipText);
       const addPlainText = () => {
-        st.addElement({
+        const id = st.addElement({
           id: crypto.randomUUID(), type: 'text', x: cx - 80, y: cy, text: clipText,
           font: st.font, fontSize: st.fontSize, letterSpacing: st.letterSpacing, lineHeight: st.lineHeight, align: st.align, bold: st.bold, italic: st.italic, underline: st.underline, color: st.color, strokeWidth: st.strokeWidth,
         });
+        st.set({ selectedIds: [id], tool: 'cursor' });
       };
       if (isLatex) {
         renderLatexToImage(
           clipText,
           st.color,
           (src, width, height) => {
-            st.addElement({ id: crypto.randomUUID(), type: 'math', x: cx - width / 2, y: cy - height / 2, width, height, text: clipText, src, color: st.color, strokeWidth: st.strokeWidth });
+            const id = st.addElement({ id: crypto.randomUUID(), type: 'math', x: cx - width / 2, y: cy - height / 2, width, height, text: clipText, src, color: st.color, strokeWidth: st.strokeWidth });
+            st.set({ selectedIds: [id], tool: 'cursor' });
           },
           addPlainText
         );
@@ -228,16 +240,25 @@ export const Canvas: React.FC = () => {
     if (e.button === 1 || space) { setMode('pan'); setLastPt({ x: e.clientX - s.camera.x, y: e.clientY - s.camera.y }); return; }
     if (s.tool === 'laser') { setLaser([{ x: pos.x, y: pos.y, t: performance.now() }]); setMode('draw'); return; }
 
-    if (s.tool === 'cursor') {
-      if (s.selectedIds.length === 1) {
-        const sel = s.elements.find((el) => el.id === s.selectedIds[0]);
-        if (sel && sel.width !== undefined && sel.type !== 'arrow') {
-          const b = getBounds(sel);
-          if (Math.abs(pos.x - (b.x + b.w)) < 12 / s.camera.zoom && Math.abs(pos.y - (b.y + b.h)) < 12 / s.camera.zoom) {
-            setMode('resize'); setLastPt(pos); return;
+    // Check active single-element transform handles (rotate & 8 resize handles) first
+    if (s.selectedIds.length === 1) {
+      const sel = s.elements.find((el) => el.id === s.selectedIds[0]);
+      if (sel && sel.type !== 'arrow') {
+        const b = getBounds(sel);
+        const handles = getTransformHandles(b, sel.rotation || 0, s.camera.zoom);
+        const tol = 11 / s.camera.zoom;
+        if (Math.hypot(pos.x - handles.rot.x, pos.y - handles.rot.y) < tol) {
+          setMode('rotate'); setLastPt(pos); return;
+        }
+        for (const hName of ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']) {
+          if (Math.hypot(pos.x - handles[hName].x, pos.y - handles[hName].y) < tol) {
+            setResizeHandle(hName); setMode('resize'); setLastPt(pos); return;
           }
         }
       }
+    }
+
+    if (s.tool === 'cursor') {
       const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
       if (hit) {
         if (!s.selectedIds.includes(hit.id)) s.set({ selectedIds: [hit.id] });
@@ -261,8 +282,14 @@ export const Canvas: React.FC = () => {
 
     if (s.tool === 'text') {
       const existing = hitTest(s.elements, s.layers, pos.x, pos.y);
-      if (existing && (existing.type === 'text' || existing.type === 'sticky' || ['rect', 'circle', 'diamond', 'triangle', 'star'].includes(existing.type))) {
-        s.set({ editingTextId: existing.id, selectedIds: [] });
+      if (existing && (existing.type === 'text' || existing.type === 'math' || existing.type === 'sticky' || ['rect', 'circle', 'diamond', 'triangle', 'star'].includes(existing.type))) {
+        s.set({ selectedIds: [existing.id], editingTextId: null });
+        setMode('drag');
+        setLastPt(pos);
+        return;
+      }
+      if (s.selectedIds.length) {
+        s.set({ selectedIds: [] });
         return;
       }
       const id = s.addElement({
@@ -296,8 +323,33 @@ export const Canvas: React.FC = () => {
     if (mode === 'draw' && s.tool === 'laser') { setLaser((pts) => [...pts, { x: pos.x, y: pos.y, t: performance.now() }]); return; }
     if (mode === 'erase') { const hit = hitTest(s.elements, s.layers, pos.x, pos.y); if (hit) s.removeElements([hit.id]); }
     else if (mode === 'marquee' && marquee) setMarquee({ ...marquee, w: pos.x - marquee.x, h: pos.y - marquee.y });
-    else if (mode === 'resize' && s.selectedIds.length === 1) {
-      s.updateElements((el) => (el.id === s.selectedIds[0] ? { ...el, width: snap(pos.x, e.altKey) - el.x, height: snap(pos.y, e.altKey) - el.y } : el));
+    else if (mode === 'rotate' && s.selectedIds.length === 1) {
+      s.updateElements((el) => {
+        if (el.id !== s.selectedIds[0]) return el;
+        const b = getBounds(el);
+        const [cx, cy] = [b.x + b.w / 2, b.y + b.h / 2];
+        let angle = Math.atan2(pos.y - cy, pos.x - cx) + Math.PI / 2;
+        if (e.shiftKey) angle = Math.round(angle / (Math.PI / 12)) * (Math.PI / 12);
+        return { ...el, rotation: angle };
+      });
+    } else if (mode === 'resize' && s.selectedIds.length === 1) {
+      const [dx, dy] = [pos.x - lastPt.x, pos.y - lastPt.y];
+      s.updateElements((el) => {
+        if (el.id !== s.selectedIds[0]) return el;
+        const b = getBounds(el);
+        const local = el.rotation ? rotatePoint(dx, dy, 0, 0, -el.rotation) : { x: dx, y: dy };
+        const sx = resizeHandle.includes('w') ? -local.x : resizeHandle.includes('e') ? local.x : 0;
+        const sy = resizeHandle.includes('n') ? -local.y : resizeHandle.includes('s') ? local.y : 0;
+        if (el.type === 'text') {
+          const curFs = el.fontSize || 20;
+          const scale = Math.max(0.25, (b.h + sy) / Math.max(16, b.h));
+          const nextFs = Math.min(220, Math.max(10, Math.round(curFs * scale)));
+          const nextTrack = resizeHandle === 'e' || resizeHandle === 'w' ? Math.max(-4, Math.min(30, Number(((el.letterSpacing || 0) + sx * 0.08).toFixed(1)))) : el.letterSpacing;
+          return { ...el, fontSize: nextFs, letterSpacing: nextTrack };
+        }
+        return { ...el, width: Math.max(20, (el.width || b.w) + sx), height: Math.max(20, (el.height || b.h) + sy) };
+      });
+      setLastPt(pos);
     } else if (mode === 'drag' && s.selectedIds.length) {
       const [dx, dy] = [pos.x - lastPt.x, pos.y - lastPt.y];
       const selSet = new Set(s.selectedIds);

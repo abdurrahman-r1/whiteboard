@@ -94,6 +94,7 @@ export interface BoardElement {
   color: string;
   strokeWidth: number;
   filled?: boolean;
+  rotation?: number;
 }
 interface BoardState {
   tool: Tool;

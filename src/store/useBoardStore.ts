@@ -71,7 +71,7 @@ export interface Layer { id: string; name: string; visible: boolean; opacity: nu
 export interface BoardElement {
   id: string;
   layerId: string;
-  type: BrushType | ShapeType | 'text' | 'sticky' | 'image';
+  type: BrushType | ShapeType | 'text' | 'sticky' | 'image' | 'math';
   x: number;
   y: number;
   width?: number;
@@ -184,11 +184,39 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   redoStack: [],
   selectedIds: [],
   camera: { x: 0, y: 0, zoom: 1 },
-  set: (p) => set(p),
+  set: (p) => set((s) => {
+    let elements = s.elements;
+    let changed = false;
+    const styleKeys = ['color', 'font', 'fontSize', 'letterSpacing', 'lineHeight', 'align', 'bold', 'italic', 'underline'] as const;
+    const hasStyle = styleKeys.some((k) => k in p);
+    const targetIds = new Set([...s.selectedIds, ...(s.editingTextId ? [s.editingTextId] : [])]);
+    if (hasStyle && targetIds.size) {
+      elements = s.elements.map((el) => {
+        if (!targetIds.has(el.id)) return el;
+        changed = true;
+        return {
+          ...el,
+          ...(p.color !== undefined ? { color: p.color } : {}),
+          ...(el.type === 'text' ? {
+            ...(p.font !== undefined ? { font: p.font } : {}),
+            ...(p.fontSize !== undefined ? { fontSize: p.fontSize } : {}),
+            ...(p.letterSpacing !== undefined ? { letterSpacing: p.letterSpacing } : {}),
+            ...(p.lineHeight !== undefined ? { lineHeight: p.lineHeight } : {}),
+            ...(p.align !== undefined ? { align: p.align } : {}),
+            ...(p.bold !== undefined ? { bold: p.bold } : {}),
+            ...(p.italic !== undefined ? { italic: p.italic } : {}),
+            ...(p.underline !== undefined ? { underline: p.underline } : {}),
+          } : {}),
+        };
+      });
+      if (changed) persist(s.layers, elements, s.paper);
+    }
+    return { ...p, ...(changed ? { elements } : {}) };
+  }),
   applyTextPreset: (preset) => set(() => {
-    if (preset === 'big') return { tool: 'text', font: 'display', fontSize: 48, bold: true, italic: false, letterSpacing: -0.5, lineHeight: 1.15 };
-    if (preset === 'medium') return { tool: 'text', font: 'sans', fontSize: 30, bold: true, italic: false, letterSpacing: -0.2, lineHeight: 1.25 };
-    return { tool: 'text', font: 'sans', fontSize: 18, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.35 };
+    if (preset === 'big') return { tool: 'text', font: 'display', fontSize: 72, bold: true, italic: false, letterSpacing: -1, lineHeight: 1.1 };
+    if (preset === 'medium') return { tool: 'text', font: 'sans', fontSize: 42, bold: true, italic: false, letterSpacing: -0.4, lineHeight: 1.2 };
+    return { tool: 'text', font: 'sans', fontSize: 20, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.35 };
   }),
   setShortcutKey: (tool, key) => {
     const k = key.trim().toLowerCase().slice(0, 1);

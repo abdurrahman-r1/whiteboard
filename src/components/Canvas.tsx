@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useBoardStore, type BrushType, type ShapeType, type Tool } from '../store/useBoardStore';
-import { compressImage, exportToSvg, getBounds, hitTest, renderElements } from '../utils/render';
+import { compressImage, exportToSvg, getBounds, hitTest, renderElements, renderLatexToImage } from '../utils/render';
 
 const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star'];
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
@@ -138,15 +138,35 @@ export const Canvas: React.FC = () => {
         return;
       }
       const file = Array.from(e.clipboardData?.items || []).find((i) => i.type.startsWith('image/'))?.getAsFile();
-      if (!file) return;
-      compressImage(file, (src, width, height) => {
-        st.addElement({
-          id: crypto.randomUUID(), type: 'image',
-          x: (window.innerWidth / 2 - st.camera.x) / st.camera.zoom - width / 2,
-          y: (window.innerHeight / 2 - st.camera.y) / st.camera.zoom - height / 2,
-          width, height, src, color: st.color, strokeWidth: st.strokeWidth,
+      const cx = (window.innerWidth / 2 - st.camera.x) / st.camera.zoom;
+      const cy = (window.innerHeight / 2 - st.camera.y) / st.camera.zoom;
+      if (file) {
+        compressImage(file, (src, width, height) => {
+          st.addElement({ id: crypto.randomUUID(), type: 'image', x: cx - width / 2, y: cy - height / 2, width, height, src, color: st.color, strokeWidth: st.strokeWidth });
         });
-      });
+        return;
+      }
+      const clipText = e.clipboardData?.getData('text')?.trim();
+      if (!clipText) return;
+      const isLatex = /^\$\$[\s\S]+\$\$$/.test(clipText) || /^\$[^\n]+\$$/.test(clipText) || /\\(frac|sqrt|sum|int|alpha|beta|gamma|theta|pi|infty|cdot|times|left|right|begin|end|vec|hat|bar|partial|nabla|lim|log|sin|cos|tan|matrix|pmatrix|bmatrix)/.test(clipText);
+      const addPlainText = () => {
+        st.addElement({
+          id: crypto.randomUUID(), type: 'text', x: cx - 80, y: cy, text: clipText,
+          font: st.font, fontSize: st.fontSize, letterSpacing: st.letterSpacing, lineHeight: st.lineHeight, align: st.align, bold: st.bold, italic: st.italic, underline: st.underline, color: st.color, strokeWidth: st.strokeWidth,
+        });
+      };
+      if (isLatex) {
+        renderLatexToImage(
+          clipText,
+          st.color,
+          (src, width, height) => {
+            st.addElement({ id: crypto.randomUUID(), type: 'math', x: cx - width / 2, y: cy - height / 2, width, height, text: clipText, src, color: st.color, strokeWidth: st.strokeWidth });
+          },
+          addPlainText
+        );
+      } else {
+        addPlainText();
+      }
     };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('paste', onPaste);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('paste', onPaste); };
@@ -240,6 +260,11 @@ export const Canvas: React.FC = () => {
     }
 
     if (s.tool === 'text') {
+      const existing = hitTest(s.elements, s.layers, pos.x, pos.y);
+      if (existing && (existing.type === 'text' || existing.type === 'sticky' || ['rect', 'circle', 'diamond', 'triangle', 'star'].includes(existing.type))) {
+        s.set({ editingTextId: existing.id, selectedIds: [] });
+        return;
+      }
       const id = s.addElement({
         id: crypto.randomUUID(), type: 'text', x: snap(pos.x), y: snap(pos.y), text: '',
         font: s.font, fontSize: s.fontSize, letterSpacing: s.letterSpacing, lineHeight: s.lineHeight, align: s.align, bold: s.bold, italic: s.italic, underline: s.underline, color: s.color, strokeWidth: s.strokeWidth,

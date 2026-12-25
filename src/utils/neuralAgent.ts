@@ -1,37 +1,32 @@
 import { useBoardStore, type PaperTheme, type ShapeType } from '../store/useBoardStore';
 
-type Intent = 'draw_shape' | 'write_text' | 'write_title' | 'add_sticky' | 'diagram' | 'theme' | 'clear' | 'undo' | 'help';
+type Intent = 'mermaid' | 'draw_shape' | 'write_text' | 'write_title' | 'add_sticky' | 'diagram' | 'mindmap' | 'theme' | 'clear' | 'undo' | 'help';
 
 const VOCAB = [
-  'draw', 'create', 'make', 'add', 'circle', 'rect', 'rectangle', 'square', 'diamond', 'triangle', 'star', 'arrow',
-  'radius', 'size', 'write', 'text', 'type', 'title', 'heading', 'header', 'sticky', 'note', 'flowchart', 'diagram',
-  'theme', 'dark', 'light', 'blueprint', 'alabaster', 'grid', 'clear', 'wipe', 'reset', 'undo', 'help', 'what'
+  'mermaid', 'graph', 'td', 'lr', 'draw', 'create', 'make', 'add', 'circle', 'rect', 'rectangle', 'square',
+  'diamond', 'triangle', 'star', 'arrow', 'radius', 'size', 'write', 'text', 'type', 'title', 'heading',
+  'sticky', 'note', 'flowchart', 'diagram', 'mindmap', 'theme', 'dark', 'light', 'blueprint', 'alabaster',
+  'grid', 'clear', 'wipe', 'reset', 'undo', 'help'
 ];
 
 const SAMPLES: { text: string; intent: Intent }[] = [
+  { text: 'mermaid graph TD A[Start] --> B{Check} --> C[End]', intent: 'mermaid' },
+  { text: 'flowchart LR Input --> Model --> Output', intent: 'mermaid' },
   { text: 'draw circle top left radius 8', intent: 'draw_shape' },
   { text: 'create a red rectangle in the center', intent: 'draw_shape' },
   { text: 'draw star bottom right size 60', intent: 'draw_shape' },
-  { text: 'make a diamond shape', intent: 'draw_shape' },
-  { text: 'draw triangle top right', intent: 'draw_shape' },
   { text: 'write hello world', intent: 'write_text' },
-  { text: 'type project roadmap at center', intent: 'write_text' },
-  { text: 'write notes on the left', intent: 'write_text' },
   { text: 'title Q4 Architecture', intent: 'write_title' },
-  { text: 'add heading System Design', intent: 'write_title' },
   { text: 'sticky remember to deploy', intent: 'add_sticky' },
-  { text: 'add sticky note review PR', intent: 'add_sticky' },
+  { text: 'mindmap Core Idea: Branch 1, Branch 2, Branch 3', intent: 'mindmap' },
   { text: 'create flowchart Idea -> Build -> Ship', intent: 'diagram' },
-  { text: 'diagram Input -> Neural Net -> Output', intent: 'diagram' },
   { text: 'switch to dark theme', intent: 'theme' },
-  { text: 'blueprint paper with grid', intent: 'theme' },
   { text: 'clear board', intent: 'clear' },
   { text: 'undo last action', intent: 'undo' },
   { text: 'help', intent: 'help' },
-  { text: 'what can you do', intent: 'help' },
 ];
 
-const INTENTS: Intent[] = ['draw_shape', 'write_text', 'write_title', 'add_sticky', 'diagram', 'theme', 'clear', 'undo', 'help'];
+const INTENTS: Intent[] = ['mermaid', 'draw_shape', 'write_text', 'write_title', 'add_sticky', 'diagram', 'mindmap', 'theme', 'clear', 'undo', 'help'];
 
 function vectorize(text: string): number[] {
   const words = text.toLowerCase().replace(/[^a-z0-9\s->]/g, ' ').split(/\s+/);
@@ -96,7 +91,7 @@ class MiniMLP {
   }
 }
 
-const mlp = new MiniMLP(VOCAB.length, 18, INTENTS.length);
+const mlp = new MiniMLP(VOCAB.length, 20, INTENTS.length);
 const COLOR_MAP: Record<string, string> = {
   red: '#ef4444', orange: '#f97316', yellow: '#eab308', green: '#22c55e',
   blue: '#3b82f6', purple: '#a855f7', black: '#000000', white: '#ffffff',
@@ -113,16 +108,88 @@ function parsePosition(q: string, cam: { x: number; y: number; zoom: number }) {
 }
 
 export const HELP_TEXT = `Canvas AI Commands:
-• Draw shapes: "draw circle top left radius 12", "draw red star bottom right size 80", "draw diamond center"
-• Write text: "write Hello World", "write Notes top right"
-• Styled Titles: "title Project Roadmap"
-• Sticky notes: "sticky Buy milk"
-• Flowcharts: "flowchart Input -> Hidden Layer -> Output"
-• Canvas style: "dark theme", "blueprint grid", "undo", "clear"`;
+• Mermaid Diagrams:
+  "mermaid graph TD; A[Start] --> B{Valid?}; B --> C[Success]; B --> D[Retry]"
+  (Supports graph TD / LR, [Rect], (Round), {Diamond}, ((Circle)))
+• Mindmaps: "mindmap Launch Plan: Design, Engineering, Marketing, QA"
+• Shapes: "draw circle top left radius 25", "draw red star bottom right size 80"
+• Typography & Notes: "title Q4 Roadmap", "write Hello World", "sticky Review PR"
+• Canvas: "dark theme", "blueprint grid", "undo", "clear"`;
 
+function parseMermaidNode(token: string): { key: string; label: string; shape: ShapeType } {
+  const t = token.trim();
+  const mCircle = t.match(/^([A-Za-z0-9_]+)\(\((.+?)\)\)$/);
+  if (mCircle) return { key: mCircle[1], label: mCircle[2], shape: 'circle' };
+  const mDiamond = t.match(/^([A-Za-z0-9_]+)\{(.+?)\}$/);
+  if (mDiamond) return { key: mDiamond[1], label: mDiamond[2], shape: 'diamond' };
+  const mRect = t.match(/^([A-Za-z0-9_]+)\[(.+?)\]$/);
+  if (mRect) return { key: mRect[1], label: mRect[2], shape: 'rect' };
+  const mRound = t.match(/^([A-Za-z0-9_]+)\((.+?)\)$/);
+  if (mRound) return { key: mRound[1], label: mRound[2], shape: 'rect' };
+  return { key: t, label: t, shape: 'rect' };
+}
+
+function buildMermaid(raw: string, origin: { x: number; y: number }, color: string) {
+  const s = useBoardStore.getState();
+  const isLR = /\b(LR|RL)\b/i.test(raw);
+  const body = raw.replace(/^(mermaid\s*)?(graph|flowchart)\s*(TD|TB|LR|RL)?\s*;?/i, '');
+  const lines = body.split(/;|\n/).map((l) => l.trim()).filter(Boolean);
+
+  const nodes = new Map<string, { key: string; label: string; shape: ShapeType; depth: number; id: string }>();
+  const edges: { from: string; to: string }[] = [];
+
+  for (const line of lines) {
+    const parts = line.split(/-->|->/).map((p) => p.replace(/\|[^|]*\|/g, '').trim()).filter(Boolean);
+    for (let i = 0; i < parts.length; i++) {
+      const parsed = parseMermaidNode(parts[i]);
+      if (!nodes.has(parsed.key)) {
+        nodes.set(parsed.key, { ...parsed, depth: i, id: crypto.randomUUID() });
+      }
+      if (i > 0) {
+        const prev = parseMermaidNode(parts[i - 1]);
+        const prevNode = nodes.get(prev.key)!;
+        const curNode = nodes.get(parsed.key)!;
+        curNode.depth = Math.max(curNode.depth, prevNode.depth + 1);
+        edges.push({ from: prevNode.id, to: curNode.id });
+      }
+    }
+  }
+
+  if (!nodes.size) return 'Could not parse Mermaid nodes. Example: mermaid graph TD; A[Start] --> B{Decision} --> C[Done]';
+
+  const byDepth = new Map<number, typeof nodes extends Map<string, infer V> ? V[] : never>();
+  nodes.forEach((n) => {
+    const arr = byDepth.get(n.depth) || [];
+    arr.push(n);
+    byDepth.set(n.depth, arr);
+  });
+
+  byDepth.forEach((group, depth) => {
+    group.forEach((node, idx) => {
+      const offset = (idx - (group.length - 1) / 2) * (isLR ? 120 : 190);
+      const bx = isLR ? origin.x - 160 + depth * 210 : origin.x + offset;
+      const by = isLR ? origin.y + offset : origin.y - 120 + depth * 130;
+      const w = node.shape === 'diamond' ? 130 : 150;
+      const h = node.shape === 'diamond' ? 95 : 64;
+      s.addElement({
+        id: node.id, type: node.shape, x: bx - w / 2, y: by - h / 2, width: w, height: h,
+        text: node.label, color, strokeWidth: 2, filled: true,
+      });
+    });
+  });
+
+  edges.forEach((e) => {
+    s.addElement({
+      id: crypto.randomUUID(), type: 'arrow', x: origin.x, y: origin.y, width: 40, height: 0,
+      fromId: e.from, toId: e.to, color, strokeWidth: 2,
+    });
+  });
+
+  return `Rendered Mermaid diagram (${nodes.size} nodes, ${edges.length} connections).`;
+}
 export function runNeuralCommand(raw: string): string {
   const q = raw.trim();
-  if (!q) return 'Type a command or "help".';
+  if (!q) return "Type 'help' for commands.";
   const low = q.toLowerCase();
   const { intent, confidence } = mlp.predict(low);
   const s = useBoardStore.getState();
@@ -134,6 +201,28 @@ export function runNeuralCommand(raw: string): string {
   if (intent === 'help' || low === 'help') return HELP_TEXT;
   if (intent === 'clear') { s.clearBoard(); return 'Cleared the board.'; }
   if (intent === 'undo') { s.undo(); return 'Undid last element.'; }
+
+  if (intent === 'mermaid' || low.startsWith('mermaid') || /-->/.test(q) || /^graph\s+(td|lr)/i.test(q)) {
+    return buildMermaid(q, pos, color);
+  }
+
+  if (intent === 'mindmap' || low.startsWith('mindmap')) {
+    const clean = q.replace(/^mindmap\s*/i, '');
+    const [centerRaw, rest] = clean.split(':');
+    const centerLabel = (centerRaw || 'Central Idea').trim();
+    const branches = (rest || 'Branch 1, Branch 2, Branch 3').split(',').map((b) => b.trim()).filter(Boolean);
+    const rootId = crypto.randomUUID();
+    s.addElement({ id: rootId, type: 'circle', x: pos.x - 75, y: pos.y - 45, width: 150, height: 90, text: centerLabel, color, strokeWidth: 2.5, filled: true });
+    branches.forEach((b, i) => {
+      const angle = (i / branches.length) * Math.PI * 2 - Math.PI / 2;
+      const bx = pos.x + Math.cos(angle) * 210;
+      const by = pos.y + Math.sin(angle) * 165;
+      const bid = crypto.randomUUID();
+      s.addElement({ id: bid, type: 'rect', x: bx - 65, y: by - 28, width: 130, height: 56, text: b, color, strokeWidth: 2, filled: true });
+      s.addElement({ id: crypto.randomUUID(), type: 'arrow', x: pos.x, y: pos.y, width: 40, height: 0, fromId: rootId, toId: bid, color, strokeWidth: 2 });
+    });
+    return `Created mindmap "${centerLabel}" with ${branches.length} branches.`;
+  }
 
   if (intent === 'theme') {
     let paper: PaperTheme = s.paper;
@@ -153,7 +242,8 @@ export function runNeuralCommand(raw: string): string {
     const clean = q.replace(/^(create|make|draw)?\s*(a\s*)?(flowchart|diagram)\s*/i, '');
     const steps = clean.split(/->|→|,/).map((x) => x.trim()).filter(Boolean);
     if (steps.length < 2) return 'Try: "flowchart Step 1 -> Step 2 -> Step 3"';
-    const boxW = 140; const gap = 65;
+    const boxW = 140;
+    const gap = 65;
     const startX = pos.x - ((steps.length * boxW + (steps.length - 1) * gap) / 2);
     let prevId: string | undefined;
     steps.forEach((label, i) => {
@@ -170,9 +260,9 @@ export function runNeuralCommand(raw: string): string {
     const content = q.replace(/^(add|write|create|make)?\s*(a\s*)?(title|heading|header)\s*/i, '').trim() || 'Untitled';
     s.addElement({
       id: crypto.randomUUID(), type: 'text', x: pos.x, y: pos.y, text: content,
-      font: 'display', fontSize: 44, letterSpacing: -0.5, lineHeight: 1.2, align: 'center', bold: true, color, strokeWidth: 3,
+      font: 'display', fontSize: 72, letterSpacing: -1, lineHeight: 1.1, align: 'center', bold: true, color, strokeWidth: 3,
     });
-    return `Added display title "${content}".`;
+    return `Added Big Title "${content}".`;
   }
 
   if (intent === 'add_sticky') {

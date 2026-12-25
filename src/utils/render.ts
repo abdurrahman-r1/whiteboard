@@ -41,6 +41,47 @@ export const FONT_STACKS: Record<string, string> = {
   condensed: '"Arial Narrow", "Roboto Condensed", Impact, sans-serif',
 };
 
+export function renderLatexToImage(latex: string, color: string, onDone: (src: string, w: number, h: number) => void, onFail: () => void) {
+  const wWin = window as unknown as { katex?: { renderToString: (tex: string, opts: Record<string, unknown>) => string } };
+  if (!wWin.katex) { onFail(); return; }
+  try {
+    const clean = latex.replace(/^\$\$|\$\$$/g, '').replace(/^\$|\$$/g, '').trim();
+    const html = wWin.katex.renderToString(clean, { throwOnError: true, displayMode: true });
+    const div = document.createElement('div');
+    div.style.cssText = `position:fixed;left:-9999px;top:-9999px;padding:12px 18px;font-size:26px;color:${color};display:inline-block;`;
+    div.innerHTML = html;
+    document.body.appendChild(div);
+    const rect = div.getBoundingClientRect();
+    const w = Math.max(40, Math.ceil(rect.width));
+    const h = Math.max(30, Math.ceil(rect.height));
+    document.body.removeChild(div);
+
+    const svg = `<svg xmlns="http://w3.org" width="${w}" height="${h}">
+      <foreignObject width="100%" height="100%">
+        <div xmlns="http://w3.org" style="font-size:26px;color:${color};padding:12px 18px;font-family:KaTeX_Main,Times New Roman,serif;">
+          <link rel="stylesheet" href="https://jsdelivr.net" />
+          ${html}
+        </div>
+      </foreignObject>
+    </svg>`;
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = w * 2; c.height = h * 2;
+      const ctx = c.getContext('2d');
+      if (ctx) { ctx.scale(2, 2); ctx.drawImage(img, 0, 0); }
+      URL.revokeObjectURL(url);
+      onDone(c.toDataURL('image/png'), w, h);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); onFail(); };
+    img.src = url;
+  } catch {
+    onFail();
+  }
+}
+
 export const PAPER_COLORS: Record<PaperTheme, { bg: string; grid: string }> = {
   alabaster: { bg: '#f5f4ef', grid: '#dcd9d0' },
   white: { bg: '#ffffff', grid: '#e5e7eb' },
@@ -243,7 +284,7 @@ export function renderElements(
           ctx.font = '15px Inter, system-ui, sans-serif';
           wrapText(ctx, el.text, x + 14, y + 28, Math.abs(sw) - 28, 20);
         }
-      } else if (el.type === 'image' && el.src) {
+      } else if ((el.type === 'image' || el.type === 'math') && el.src) {
         const img = getCachedImage(el.src, redraw);
         if (img.complete && img.naturalWidth) ctx.drawImage(img, x, y, w || img.naturalWidth, h || img.naturalHeight);
       } else if (w || h) {

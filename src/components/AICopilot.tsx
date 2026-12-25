@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Bot, Check, Copy, CornerDownLeft, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { UI_THEMES, useBoardStore } from '../store/useBoardStore';
-import { runNeuralCommand } from '../utils/neuralAgent';
+import { HELP_GROUPS, HELP_TEXT, runNeuralCommand } from '../utils/neuralAgent';
 
 export const AICopilot: React.FC = () => {
   const s = useBoardStore();
@@ -73,17 +73,41 @@ export const AICopilot: React.FC = () => {
         {log.map((m, i) => (
           <div key={i} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
             <span className={`text-[10px] mb-1 px-1 ${th.muted}`}>{m.role === 'user' ? 'You' : 'AI'}</span>
-            <div className={`group relative max-w-[90%] ${m.role === 'user' ? 'px-3.5 py-2.5 pr-12 rounded-2xl rounded-tr-xs bg-[#d97757] text-white shadow-xs whitespace-pre-wrap break-words' : `p-3.5 pr-12 rounded-2xl rounded-tl-xs border ${th.border} ${th.card} ${th.text} whitespace-pre-line leading-relaxed`}`}>
-              <span>{m.text}</span>
-              <div className="absolute top-1.5 right-1.5 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button type="button" onClick={() => copyMsg(m.text, i)} title="Copy" className={`p-1 rounded-lg ${m.role === 'user' ? 'hover:bg-white/20 text-white' : `${th.sub} ${th.text}`}`}>
-                  {copiedIdx === i ? <Check size={11} /> : <Copy size={11} />}
-                </button>
-                <button type="button" onClick={() => setPrompt(m.text)} title="Reuse" className={`p-1 rounded-lg ${m.role === 'user' ? 'hover:bg-white/20 text-white' : `${th.sub} ${th.text}`}`}>
-                  <CornerDownLeft size={11} />
-                </button>
+            {m.text === HELP_TEXT ? (
+              <div className={`w-full p-3 rounded-2xl rounded-tl-xs border ${th.border} ${th.card} space-y-2.5`}>
+                <div className="text-[11px] font-semibold tracking-wide text-[#d97757]">COMMAND GUIDE (Click any chip to run)</div>
+                {HELP_GROUPS.map((g) => (
+                  <div key={g.title} className={`pt-2 border-t ${th.border} first:pt-0 first:border-t-0`}>
+                    <div className="text-[11px] font-semibold mb-1">{g.title}</div>
+                    <div className="flex flex-wrap gap-1">
+                      {g.examples.map((ex) => (
+                        <button
+                          key={ex}
+                          type="button"
+                          onClick={() => run(ex)}
+                          className={`text-left px-2 py-1 rounded-lg border ${th.border} ${th.sub} ${th.muted} hover:border-[#d97757] hover:text-[#d97757] font-mono text-[10px] transition-colors break-all`}
+                        >
+                          {ex}
+                        </button>
+                      ))}
+                    </div>
+                    {g.note && <div className={`text-[10px] mt-1 ${th.muted} opacity-80`}>{g.note}</div>}
+                  </div>
+                ))}
               </div>
-            </div>
+            ) : (
+              <div className={`group relative max-w-[90%] ${m.role === 'user' ? 'px-3.5 py-2.5 pr-12 rounded-2xl rounded-tr-xs bg-[#d97757] text-white shadow-xs whitespace-pre-wrap break-words' : `p-3.5 pr-12 rounded-2xl rounded-tl-xs border ${th.border} ${th.card} ${th.text} whitespace-pre-line leading-relaxed`}`}>
+                <span>{m.text}</span>
+                <div className="absolute top-1.5 right-1.5 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button type="button" onClick={() => copyMsg(m.text, i)} title="Copy" className={`p-1 rounded-lg ${m.role === 'user' ? 'hover:bg-white/20 text-white' : `${th.sub} ${th.text}`}`}>
+                    {copiedIdx === i ? <Check size={11} /> : <Copy size={11} />}
+                  </button>
+                  <button type="button" onClick={() => setPrompt(m.text)} title="Reuse" className={`p-1 rounded-lg ${m.role === 'user' ? 'hover:bg-white/20 text-white' : `${th.sub} ${th.text}`}`}>
+                    <CornerDownLeft size={11} />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         ))}
       </div>

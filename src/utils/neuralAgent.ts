@@ -114,16 +114,31 @@ function parsePosition(q: string, cam: { x: number; y: number; zoom: number }) {
   return { x: (sx - cam.x) / cam.zoom, y: (sy - cam.y) / cam.zoom };
 }
 
-export const HELP_TEXT = `AI Commands:
-• Mermaid Diagrams:
-  "mermaid graph TD; A[Start] --> B{Valid?}; B --> C[Success]; B --> D[Retry]"
-  (Supports graph TD / LR, [Rect], (Round), {Diamond}, ((Circle)))
-• Tables: "table 3x3" or "table Name, Role, Status | Alice, Dev, Active"
-• Charts: "bar chart Q1: 30, Q2: 65, Q3: 90", "pie chart Stocks: 60, Bonds: 40", "line chart 12, 28, 19, 45", "donut chart", "scatter chart"
-• Mindmaps: "mindmap Launch Plan: Design, Engineering, Marketing, QA"
-• Shapes: "draw circle top left radius 25", "draw red star bottom right size 80"
-• Typography & Notes: "title Q4 Roadmap", "write Hello World", "sticky Review PR"
-• Canvas & Chat: "dark theme", "blueprint grid", "undo", "clear board", "clear chat"`;
+export const HELP_GROUPS: { title: string; examples: string[]; note?: string }[] = [
+  {
+    title: 'Mermaid Diagrams',
+    examples: ['mermaid graph TD; A[Start] --> B{Valid?}; B --> C[Success]; B --> D[Retry]'],
+    note: 'Supports TD/LR, [Rect], (Round), {Diamond}, ((Circle))',
+  },
+  {
+    title: 'Tables & Charts',
+    examples: ['table 3x3', 'bar chart Revenue', 'pie chart Stocks: 60, Bonds: 40', 'line chart 12, 28, 19, 45'],
+  },
+  {
+    title: 'Mindmaps & Shapes',
+    examples: ['mindmap Launch: Design, Code, QA', 'draw circle top left radius 25', 'draw red star bottom right size 80'],
+  },
+  {
+    title: 'Typography & Notes',
+    examples: ['title Q4 Roadmap', 'write Hello World', 'sticky Review PR'],
+  },
+  {
+    title: 'Canvas & Chat',
+    examples: ['dark theme', 'blueprint grid', 'undo', 'clear board', 'clear chat'],
+  },
+];
+
+export const HELP_TEXT = '__HELP_CARD__';
 
 export function runNeuralCommand(raw: string): string {
   const q = raw.trim();

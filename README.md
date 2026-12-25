@@ -1,32 +1,13 @@
 # Whiteboard
 
-Infinite canvas whiteboard built with React, TypeScript, and HTML5 Canvas.
+An infinite-canvas whiteboard, diagramming studio, and offline-first visual workspace built with **React**, **TypeScript**, **Vite**, **Tailwind CSS**, and **Zustand**.
 
-Live: https://abdurrahman-r1.github.io/whiteboard/
+## Highlights
+* **Infinite Canvas & Multi-Layer System:** Smooth pan/zoom, `Shift + 1` Zoom to Fit, 4 paper themes (`Alabaster`, `White`, `Blueprint`, `Dark`), 3 grid modes (`Dots`, `Grid`, `Isometric`), and full layer reordering/opacity controls.
+* **Google Slides–Style Transform Controls:** Select, stretch, resize, and freely rotate text, math equations, images, tables, and charts using a `#2563eb` bounding box with 8 stretch handles and a top rotation knob.
+* **Typography Studio & Offline KaTeX Math:** 6 font families, quick presets (**Big Title `1`**, **Medium Title `2`**, **Text `3`**), native selectable on-canvas text, and automatic LaTeX/KaTeX clipboard rendering—100% offline.
+* **Interactive Tables & Charts:** Uniform `3×3` (or custom) tables with hover `+` row/column insertion and right-click context menus, plus `Bar`, `Pie`, `Line`, `Donut`, and `Scatter` charts with editable titles.
+* **AI Diagramming Assistant (`A`):** Built-in neural NLP engine supporting full **Mermaid** flowcharts (`subgraph`, `direction TB`, `graph TD/LR`), mindmaps, charts, tables, and natural-language drawing commands.
+* **Offline-First Storage:** Backed by **IndexedDB** and a local **Service Worker** so boards, images, and camera positions persist across tab closes and zero-Wi-Fi sessions.
 
-## Tools & Features
-
-- **Navigation:** Trackpad pinch-to-zoom, two-finger touch pan, `Space` + drag pan, Zoom-to-Fit (`Shift + 1`).
-- **Drawing:** Ink pen, calligraphy nib, chalk, highlighter, and stroke eraser.
-- **Shapes & Fill:** Rectangle, circle, diamond, triangle, arrow, star (`Shift` for equal proportions), and bucket fill.
-- **Notes & Media:** Inline text (`sans`, `serif`, `mono`, bold, italic), sticky notes, eyedropper, and image upload / `Ctrl + V` paste.
-- **Layers:** Multiple layers with live thumbnails, renaming, reordering, visibility toggles, and opacity sliders.
-- **Canvas:** Dot, rectilinear, and isometric grids across 4 paper themes.
-- **Storage:** Auto-saves to `localStorage`, `.json` project export/import, and PNG download.
-
-## Shortcuts
-
-| Shortcut | Action |
-| :--- | :--- |
-| `V` | Select / Marquee / Resize |
-| `P` / `H` | Pen / Highlighter |
-| `E` / `G` | Eraser / Bucket Fill |
-| `R` / `O` | Rectangle / Circle |
-| `S` / `T` | Sticky Note / Text |
-| `I` | Eyedropper |
-| `Shift` (while drawing) | Straight line / Equal proportions |
-| `Double-click` | Edit text or sticky note |
-| `Ctrl + D` | Duplicate selected |
-| `Delete` / `Backspace` | Delete selected |
-| `Ctrl + Z` / `Ctrl + Y` | Undo / Redo |
-| `Shift + 1` | Zoom to fit all |
+See [CHANGELOG.md](./CHANGELOG.md) for the complete release history.

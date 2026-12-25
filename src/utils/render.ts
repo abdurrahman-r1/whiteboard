@@ -1,3 +1,5 @@
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
 import getStroke from 'perfect-freehand';
 import type { BoardElement, GridType, Layer, PaperTheme } from '../store/useBoardStore';
 
@@ -42,11 +44,9 @@ export const FONT_STACKS: Record<string, string> = {
 };
 
 export function renderLatexToImage(latex: string, color: string, onDone: (src: string, w: number, h: number) => void, onFail: () => void) {
-  const wWin = window as unknown as { katex?: { renderToString: (tex: string, opts: Record<string, unknown>) => string } };
-  if (!wWin.katex) { onFail(); return; }
   try {
     const clean = latex.replace(/^\$\$|\$\$$/g, '').replace(/^\$|\$$/g, '').trim();
-    const html = wWin.katex.renderToString(clean, { throwOnError: true, displayMode: true });
+    const html = katex.renderToString(clean, { throwOnError: true, displayMode: true });
     const div = document.createElement('div');
     div.style.cssText = `position:fixed;left:-9999px;top:-9999px;padding:12px 18px;font-size:26px;color:${color};display:inline-block;`;
     div.innerHTML = html;
@@ -59,7 +59,6 @@ export function renderLatexToImage(latex: string, color: string, onDone: (src: s
     const svg = `<svg xmlns="http://w3.org" width="${w}" height="${h}">
       <foreignObject width="100%" height="100%">
         <div xmlns="http://w3.org" style="font-size:26px;color:${color};padding:12px 18px;font-family:KaTeX_Main,Times New Roman,serif;">
-          <link rel="stylesheet" href="https://jsdelivr.net" />
           ${html}
         </div>
       </foreignObject>

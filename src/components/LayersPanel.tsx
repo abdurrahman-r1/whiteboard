@@ -1,172 +1,132 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Layers, Plus, Eye, EyeOff, ArrowUp, ArrowDown, Download, FolderUp, Trash2 } from 'lucide-react';
-import { useBoardStore, type BoardElement, type Layer } from '../store/useBoardStore';
-import { getBounds, renderElements } from '../utils/render';
-
-const LayerPreview: React.FC<{ layer: Layer; elements: BoardElement[] }> = ({ layer, elements }) => {
-  const ref = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const ctx = c.getContext('2d');
-    if (!ctx) return;
-    ctx.clearRect(0, 0, c.width, c.height);
-
-    const layerEls = elements.filter((e) => e.layerId === layer.id);
-    if (!layerEls.length) return;
-
-    let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const el of layerEls) {
-      const b = getBounds(el);
-      if (b.x < minX) minX = b.x;
-      if (b.y < minY) minY = b.y;
-      if (b.x + b.w > maxX) maxX = b.x + b.w;
-      if (b.y + b.h > maxY) maxY = b.y + b.h;
-    }
-
-    const bw = Math.max(40, maxX - minX);
-    const bh = Math.max(30, maxY - minY);
-    const zoom = Math.min((c.width - 8) / bw, (c.height - 8) / bh, 1);
-    const cam = {
-      zoom,
-      x: (c.width - bw * zoom) / 2 - minX * zoom,
-      y: (c.height - bh * zoom) / 2 - minY * zoom,
-    };
-
-    renderElements(ctx, layerEls, [{ ...layer, visible: true, opacity: 1 }], cam, 'dots', 'white', [], null, [], null, null, null, null, null, () => {});
-  }, [layer, elements]);
-
-  return (
-    <canvas
-      ref={ref}
-      width={52}
-      height={38}
-      style={{
-        backgroundImage: 'radial-gradient(#d6d3cb 0.75px, transparent 0.75px)',
-        backgroundSize: '6px 6px',
-      }}
-      className="w-[52px] h-[38px] rounded-lg border border-[#e2dfd7] bg-[#faf9f5] shrink-0 object-contain"
-    />
-  );
-};
+import React, { useEffect, useRef } from 'react';
+import { Layers, Plus, Eye, EyeOff, ArrowUp, ArrowDown, Trash2, FolderOpen, Save } from 'lucide-react';
+import { UI_THEMES, useBoardStore } from '../store/useBoardStore';
+import { renderElements } from '../utils/render';
 
 export const LayersPanel: React.FC = () => {
   const s = useBoardStore();
-  const open = s.layersOpen; const setOpen = (v: boolean) => s.set({ layersOpen: v });
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const open = s.layersOpen;
+  const setOpen = (v: boolean) => s.set({ layersOpen: v });
   const jsonInput = useRef<HTMLInputElement | null>(null);
+  const th = UI_THEMES[s.paper];
 
   const saveJson = () => {
     const a = document.createElement('a');
     a.download = `whiteboard-${Date.now()}.json`;
-    const blob = new Blob([JSON.stringify({ layers: s.layers, elements: s.elements, paper: s.paper })], { type: 'application/json' });
-    a.href = URL.createObjectURL(blob);
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ layers: s.layers, elements: s.elements, paper: s.paper })], { type: 'application/json' }));
     a.click();
   };
 
-  const loadJson = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try { s.loadProject(JSON.parse(reader.result as string)); } catch {}
-    };
-    reader.readAsText(file);
+  const openJson = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { try { s.loadProject(JSON.parse(r.result as string)); } catch {} };
+    r.readAsText(f);
     e.target.value = '';
   };
 
-  const pillBtn =
-    'p-2 bg-[#fcfbf9]/90 backdrop-blur-xl border border-[#e6e3da] rounded-xl text-[#5c5a55] hover:text-[#1f1e1d] hover:bg-[#f5f3ec] active:scale-95 transition-all shadow-[0_2px_10px_rgba(0,0,0,0.04)]';
+  const keyCap = (id: string) => (s.shortcuts[id]?.enabled ? s.shortcuts[id].key : undefined);
 
   return (
-    <div className="fixed top-4 right-4 z-20 flex flex-col items-end gap-2.5">
+    <div className="fixed top-4 right-4 z-20 flex flex-col items-end gap-2">
       <div className="flex items-center gap-1.5">
-        <button onClick={saveJson} title="Save Project (.json)" className={pillBtn}>
-          <Download size={15} />
-        </button>
-        <button onClick={() => jsonInput.current?.click()} title="Open Project (.json)" className={pillBtn}>
-          <FolderUp size={15} />
-        </button>
-        <button
-          onClick={() => setOpen(!open)}
-          className="flex items-center gap-2 px-3.5 py-2 bg-[#fcfbf9]/90 backdrop-blur-xl border border-[#e6e3da] rounded-xl text-xs font-medium text-[#1f1e1d] hover:bg-[#f5f3ec] active:scale-95 transition-all shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
-        >
-          <Layers size={15} className="text-[#d97757]" />
-          <span>Layers</span>
-          <span className="px-1.5 py-0.5 text-[10px] rounded-md bg-[#f0eee6] text-[#5c5a55]">{s.layers.length}</span>
-        </button>
+        <div className="relative group/tip inline-flex">
+          <button
+            onClick={saveJson}
+            className={`p-2 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-xl shadow-[0_2px_10px_rgba(0,0,0,0.06)] hover:border-[#d97757] transition-colors`}
+          >
+            <Save size={15} />
+          </button>
+          <div className={`pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 z-50 opacity-0 group-hover/tip:opacity-100 transition-opacity px-2.5 py-1.5 rounded-lg border ${th.border} ${th.panel} ${th.text} backdrop-blur-xl shadow-lg whitespace-nowrap flex flex-col items-center gap-1`}>
+            <span className="text-[11px] font-medium leading-none">Save Project</span>
+            {keyCap('saveJson') && <kbd className={`px-1.5 py-0.5 rounded border ${th.border} ${th.sub} ${th.text} font-mono text-[11px] leading-none uppercase`}>{keyCap('saveJson')}</kbd>}
+          </div>
+        </div>
+
+        <div className="relative group/tip inline-flex">
+          <button
+            onClick={() => jsonInput.current?.click()}
+            className={`p-2 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-xl shadow-[0_2px_10px_rgba(0,0,0,0.06)] hover:border-[#d97757] transition-colors`}
+          >
+            <FolderOpen size={15} />
+          </button>
+          <div className={`pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 z-50 opacity-0 group-hover/tip:opacity-100 transition-opacity px-2.5 py-1.5 rounded-lg border ${th.border} ${th.panel} ${th.text} backdrop-blur-xl shadow-lg whitespace-nowrap flex flex-col items-center gap-1`}>
+            <span className="text-[11px] font-medium leading-none">Open Project</span>
+            {keyCap('openJson') && <kbd className={`px-1.5 py-0.5 rounded border ${th.border} ${th.sub} ${th.text} font-mono text-[11px] leading-none uppercase`}>{keyCap('openJson')}</kbd>}
+          </div>
+        </div>
+
+        <div className="relative group/tip inline-flex">
+          <button
+            onClick={() => setOpen(!open)}
+            className={`flex items-center gap-1.5 px-3 py-2 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-xl text-xs font-medium shadow-[0_2px_10px_rgba(0,0,0,0.06)] hover:border-[#d97757] transition-colors`}
+          >
+            <Layers size={15} className="text-[#d97757]" />
+            <span>Layers ({s.layers.length})</span>
+          </button>
+          <div className={`pointer-events-none absolute top-full mt-2 right-0 z-50 opacity-0 group-hover/tip:opacity-100 transition-opacity px-2.5 py-1.5 rounded-lg border ${th.border} ${th.panel} ${th.text} backdrop-blur-xl shadow-lg whitespace-nowrap flex flex-col items-center gap-1`}>
+            <span className="text-[11px] font-medium leading-none">Layers</span>
+            {keyCap('layers') && <kbd className={`px-1.5 py-0.5 rounded border ${th.border} ${th.sub} ${th.text} font-mono text-[11px] leading-none uppercase`}>{keyCap('layers')}</kbd>}
+          </div>
+        </div>
       </div>
 
       {open && (
-        <div className="w-76 p-3 bg-[#fcfbf9]/95 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.08)] flex flex-col gap-2">
-          <div className="flex items-center justify-between px-1 pb-1.5 border-b border-[#ece9e1]">
-            <span className="text-[11px] font-semibold tracking-wider text-[#8c8982]">LAYERS</span>
-            <button
-              onClick={s.addLayer}
-              title="New Layer"
-              className="p-1 rounded-lg bg-[#f0eee6] hover:bg-[#d97757] hover:text-white text-[#1f1e1d] transition-colors"
-            >
-              <Plus size={14} />
+        <div className={`w-64 p-3 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.12)] space-y-2 text-xs transition-colors`}>
+          <div className="flex items-center justify-between pb-1">
+            <span className={`font-semibold ${th.muted}`}>LAYERS</span>
+            <button onClick={s.addLayer} className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#d97757] text-white hover:opacity-90">
+              <Plus size={12} /> Add
             </button>
           </div>
-
-          <div className="max-h-80 overflow-y-auto space-y-1.5 pr-0.5">
-            {[...s.layers].reverse().map((l, idx) => {
-              const active = s.activeLayerId === l.id;
+          <div className="space-y-1.5 max-h-60 overflow-y-auto">
+            {[...s.layers].reverse().map((l, revIdx) => {
+              const realIdx = s.layers.length - 1 - revIdx;
+              const active = l.id === s.activeLayerId;
               return (
                 <div
                   key={l.id}
                   onClick={() => s.set({ activeLayerId: l.id })}
-                  className={`p-2 rounded-xl text-xs cursor-pointer transition-all border flex items-center gap-2.5 ${
-                    active
-                      ? 'bg-[#d97757]/10 border-[#d97757]/40 text-[#1f1e1d]'
-                      : 'bg-white/60 border-transparent hover:border-[#e6e3da] text-[#5c5a55]'
+                  className={`p-2 rounded-xl border transition-all cursor-pointer ${
+                    active ? 'border-[#d97757] bg-[#d97757]/10' : `${th.border} ${th.card}`
                   }`}
                 >
-                  <LayerPreview layer={l} elements={s.elements} />
-
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between font-medium">
-                      {editingId === l.id ? (
-                        <input
-                          autoFocus
-                          defaultValue={l.name}
-                          onClick={(e) => e.stopPropagation()}
-                          onBlur={(e) => {
-                            if (e.target.value.trim()) s.updateLayer(l.id, { name: e.target.value.trim() });
-                            setEditingId(null);
-                          }}
-                          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-                          className="bg-white px-1.5 py-0.5 rounded border border-[#d97757] outline-none text-xs w-24"
-                        />
-                      ) : (
-                        <span onDoubleClick={() => setEditingId(l.id)} title="Double-click to rename" className="truncate flex items-center gap-1.5">
-                          {active && <span className="w-1.5 h-1.5 rounded-full bg-[#d97757] shrink-0" />}
-                          {l.name}
-                        </span>
-                      )}
-
-                      <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                        <button onClick={() => s.moveLayer(l.id, 1)} disabled={idx === 0} className="p-1 rounded hover:bg-[#f0eee6] disabled:opacity-25"><ArrowUp size={12} /></button>
-                        <button onClick={() => s.moveLayer(l.id, -1)} disabled={idx === s.layers.length - 1} className="p-1 rounded hover:bg-[#f0eee6] disabled:opacity-25"><ArrowDown size={12} /></button>
-                        <button onClick={() => s.updateLayer(l.id, { visible: !l.visible })} className="p-1 rounded hover:bg-[#f0eee6]">{l.visible ? <Eye size={12} /> : <EyeOff size={12} className="opacity-40" />}</button>
-                        {s.layers.length > 1 && <button onClick={() => s.deleteLayer(l.id)} className="p-1 rounded hover:bg-red-50 hover:text-red-600"><Trash2 size={12} /></button>}
-                      </div>
+                  <div className="flex items-center justify-between gap-1">
+                    <LayerThumb layerId={l.id} />
+                    <input
+                      value={l.name}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => s.updateLayer(l.id, { name: e.target.value })}
+                      className={`bg-transparent font-medium ${th.text} w-20 outline-none truncate`}
+                    />
+                    <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+                      <button onClick={() => s.updateLayer(l.id, { visible: !l.visible })} className={`p-1 ${th.muted} hover:opacity-80`}>
+                        {l.visible ? <Eye size={13} /> : <EyeOff size={13} />}
+                      </button>
+                      <button onClick={() => s.moveLayer(l.id, 1)} disabled={realIdx === s.layers.length - 1} className={`p-1 ${th.muted} disabled:opacity-30`}>
+                        <ArrowUp size={13} />
+                      </button>
+                      <button onClick={() => s.moveLayer(l.id, -1)} disabled={realIdx === 0} className={`p-1 ${th.muted} disabled:opacity-30`}>
+                        <ArrowDown size={13} />
+                      </button>
+                      <button onClick={() => s.deleteLayer(l.id)} disabled={s.layers.length <= 1} className={`p-1 ${th.muted} hover:text-red-500 disabled:opacity-30`}>
+                        <Trash2 size={13} />
+                      </button>
                     </div>
-
-                    <div className="flex items-center gap-1.5 mt-1.5" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="range"
-                        min={0.1}
-                        max={1}
-                        step={0.05}
-                        value={l.opacity ?? 1}
-                        onChange={(e) => s.updateLayer(l.id, { opacity: Number(e.target.value) })}
-                        className="w-full h-1 accent-[#d97757] cursor-pointer"
-                      />
-                      <span className="text-[10px] font-mono text-[#5c5a55] w-7 text-right">{Math.round((l.opacity ?? 1) * 100)}%</span>
-                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 mt-1.5" onClick={(e) => e.stopPropagation()}>
+                    <span className={`text-[10px] ${th.muted}`}>Opacity</span>
+                    <input
+                      type="range"
+                      min={0.1}
+                      max={1}
+                      step={0.05}
+                      value={l.opacity}
+                      onChange={(e) => s.updateLayer(l.id, { opacity: Number(e.target.value) })}
+                      className="flex-1 h-1 accent-[#d97757]"
+                    />
+                    <span className={`text-[10px] font-mono ${th.muted} w-7`}>{Math.round(l.opacity * 100)}%</span>
                   </div>
                 </div>
               );
@@ -174,7 +134,24 @@ export const LayersPanel: React.FC = () => {
           </div>
         </div>
       )}
-      <input id="open-json-input" ref={jsonInput} type="file" accept=".json" onChange={loadJson} className="hidden" />
+      <input id="open-json-input" ref={jsonInput} type="file" accept=".json" onChange={openJson} className="hidden" />
     </div>
   );
+};
+
+const LayerThumb: React.FC<{ layerId: string }> = ({ layerId }) => {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  const elements = useBoardStore((s) => s.elements);
+  const layer = useBoardStore((s) => s.layers.find((l) => l.id === layerId));
+
+  useEffect(() => {
+    const c = ref.current;
+    if (!c || !layer) return;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    const els = elements.filter((e) => e.layerId === layerId);
+    renderElements(ctx, els, [{ ...layer, visible: true }], { x: 4, y: 4, zoom: 0.03 }, 'dots', 'white', [], null, [], null, null, null, null, null, () => {});
+  }, [elements, layer, layerId]);
+
+  return <canvas ref={ref} width={34} height={24} className="rounded border border-[#e2dfd7] bg-white shrink-0" />;
 };

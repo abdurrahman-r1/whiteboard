@@ -4,7 +4,47 @@ All notable changes, architectural upgrades, UI refinements, and bug fixes to **
 
 ---
 
+## - 2026-12-25 — Offline KaTeX Bundling, Full UI Theme Sync, Keycap Tooltips & Slim AI Sidebar
+
+### Added
+* **100% Offline KaTeX Math Rendering (`package.json`, `src/utils/render.ts`):**
+  * Installed `katex` locally and bundled its stylesheet/fonts directly in the build so pasted LaTeX/KaTeX equations render formatted even when completely offline with Wi-Fi disabled.
+* **Custom Hover Tooltips with Matching-Font `<kbd>` Keycaps (`src/components/TipBtn.tsx`, `src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Replaced plain browser `title` attributes across the bottom dock, top scaling pill, Typography Studio presets, Layers drawer, Save/Open buttons, and AI trigger with custom two-line floating tooltips.
+  * Displays the active keyboard shortcut underneath the button name inside a `<kbd>` keycap styled at the exact same `11px` font size as the label.
+* **Repository `README.md`:**
+  * Added a clean GitHub landing page summarizing all canvas, transform, typography, table/chart, AI Mermaid, and offline IndexedDB/Service Worker capabilities with a link to `CHANGELOG.md`.
+
+### Changed
+* **Full Theme-Adaptive UI Chrome (`src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Synchronized the bottom toolbar dock, brush/shape flyout menus, top-left Whiteboard zoom pill, Typography Studio bar, Layers drawer, and Save/Open Project buttons with all four paper themes (`alabaster`, `white`, `blueprint`, `dark`).
+* **Slimmer, Sharper AI Sidebar & Direct-to-Canvas Example Chips (`src/components/AICopilot.tsx`):**
+  * Narrowed the AI sidebar (`w-72 sm:w-80`) with sharper `rounded-lg`/`rounded-xl` geometry and a compact prompt bar.
+  * Styled `help` command chips into crisp, slim pills that execute directly onto the canvas when clicked.
+
+---
+
 ## - 2026-12-25 — Interactive Tables, Professional Charts, Native Text Selection & Conversational AI
+
+## - 2026-12-25 — Offline KaTeX Bundling, Full UI Theme Sync, Keycap Tooltips & Slim AI Sidebar
+
+### Added
+* **100% Offline KaTeX Math Rendering (`package.json`, `src/utils/render.ts`):**
+  * Installed `katex` locally and bundled its stylesheet/fonts directly in the build so pasted LaTeX/KaTeX equations render formatted even when completely offline with Wi-Fi disabled.
+* **Custom Hover Tooltips with Matching-Font `<kbd>` Keycaps (`src/components/TipBtn.tsx`, `src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Replaced plain browser `title` attributes across the bottom dock, top scaling pill, Typography Studio presets, Layers drawer, Save/Open buttons, and AI trigger with custom two-line floating tooltips.
+  * Displays the active keyboard shortcut underneath the button name inside a `<kbd>` keycap styled at the exact same `11px` font size as the label.
+* **Repository `README.md`:**
+  * Added a clean GitHub landing page summarizing all canvas, transform, typography, table/chart, AI Mermaid, and offline IndexedDB/Service Worker capabilities with a link to `CHANGELOG.md`.
+
+### Changed
+* **Full Theme-Adaptive UI Chrome (`src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Synchronized the bottom toolbar dock, brush/shape flyout menus, top-left Whiteboard zoom pill, Typography Studio bar, Layers drawer, and Save/Open Project buttons with all four paper themes (`alabaster`, `white`, `blueprint`, `dark`).
+* **Slimmer, Sharper AI Sidebar & Direct-to-Canvas Example Chips (`src/components/AICopilot.tsx`):**
+  * Narrowed the AI sidebar (`w-72 sm:w-80`) with sharper `rounded-lg`/`rounded-xl` geometry and a compact prompt bar.
+  * Styled `help` command chips into crisp, slim pills that execute directly onto the canvas when clicked.
+
+---
 
 ### Added
 * **Uniform Interactive Tables (`src/utils/render.ts`, `src/components/Canvas.tsx`, `src/App.tsx`):**
@@ -27,13 +67,73 @@ All notable changes, architectural upgrades, UI refinements, and bug fixes to **
   * Added **Background-Contrast-Aware AI Styling**: AI-generated titles, text, tables, and charts automatically select `#f5f4ef` off-white on `dark`/`blueprint` themes and `#1f1e1d` charcoal on `alabaster`/`white` themes unless an explicit color is named.
   * Replaced the plain-text `help` dump with categorized cards (**Mermaid Diagrams**, **Tables & Charts**, **Mindmaps & Shapes**, **Typography & Notes**, **Canvas & Chat**) featuring one-click executable example chips.
 
+## - 2026-12-25 — Offline KaTeX Bundling, Full UI Theme Sync, Keycap Tooltips & Slim AI Sidebar
+
+### Added
+* **100% Offline KaTeX Math Rendering (`package.json`, `src/utils/render.ts`):**
+  * Installed `katex` locally and bundled its stylesheet/fonts directly in the build so pasted LaTeX/KaTeX equations render formatted even when completely offline with Wi-Fi disabled.
+* **Custom Hover Tooltips with Matching-Font `<kbd>` Keycaps (`src/components/TipBtn.tsx`, `src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Replaced plain browser `title` attributes across the bottom dock, top scaling pill, Typography Studio presets, Layers drawer, Save/Open buttons, and AI trigger with custom two-line floating tooltips.
+  * Displays the active keyboard shortcut underneath the button name inside a `<kbd>` keycap styled at the exact same `11px` font size as the label.
+* **Repository `README.md`:**
+  * Added a clean GitHub landing page summarizing all canvas, transform, typography, table/chart, AI Mermaid, and offline IndexedDB/Service Worker capabilities with a link to `CHANGELOG.md`.
+
+### Changed
+* **Full Theme-Adaptive UI Chrome (`src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Synchronized the bottom toolbar dock, brush/shape flyout menus, top-left Whiteboard zoom pill, Typography Studio bar, Layers drawer, and Save/Open Project buttons with all four paper themes (`alabaster`, `white`, `blueprint`, `dark`).
+* **Slimmer, Sharper AI Sidebar & Direct-to-Canvas Example Chips (`src/components/AICopilot.tsx`):**
+  * Narrowed the AI sidebar (`w-72 sm:w-80`) with sharper `rounded-lg`/`rounded-xl` geometry and a compact prompt bar.
+  * Styled `help` command chips into crisp, slim pills that execute directly onto the canvas when clicked.
+
+---
+
 ### Fixed
 * Mapped table `hoverEdge` directions (`row-top` / `row-bottom`) cleanly to `mutateTable` actions (`row-above` / `row-below`) and removed unused loop variables in `src/App.tsx`.
 * Removed duplicate helper declarations in `src/utils/neuralAgent.ts`.
 
 ---
 
+## - 2026-12-25 — Offline KaTeX Bundling, Full UI Theme Sync, Keycap Tooltips & Slim AI Sidebar
+
+### Added
+* **100% Offline KaTeX Math Rendering (`package.json`, `src/utils/render.ts`):**
+  * Installed `katex` locally and bundled its stylesheet/fonts directly in the build so pasted LaTeX/KaTeX equations render formatted even when completely offline with Wi-Fi disabled.
+* **Custom Hover Tooltips with Matching-Font `<kbd>` Keycaps (`src/components/TipBtn.tsx`, `src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Replaced plain browser `title` attributes across the bottom dock, top scaling pill, Typography Studio presets, Layers drawer, Save/Open buttons, and AI trigger with custom two-line floating tooltips.
+  * Displays the active keyboard shortcut underneath the button name inside a `<kbd>` keycap styled at the exact same `11px` font size as the label.
+* **Repository `README.md`:**
+  * Added a clean GitHub landing page summarizing all canvas, transform, typography, table/chart, AI Mermaid, and offline IndexedDB/Service Worker capabilities with a link to `CHANGELOG.md`.
+
+### Changed
+* **Full Theme-Adaptive UI Chrome (`src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Synchronized the bottom toolbar dock, brush/shape flyout menus, top-left Whiteboard zoom pill, Typography Studio bar, Layers drawer, and Save/Open Project buttons with all four paper themes (`alabaster`, `white`, `blueprint`, `dark`).
+* **Slimmer, Sharper AI Sidebar & Direct-to-Canvas Example Chips (`src/components/AICopilot.tsx`):**
+  * Narrowed the AI sidebar (`w-72 sm:w-80`) with sharper `rounded-lg`/`rounded-xl` geometry and a compact prompt bar.
+  * Styled `help` command chips into crisp, slim pills that execute directly onto the canvas when clicked.
+
+---
+
 ## - 2026-12-25 — Google Slides Transform Box, LaTeX/KaTeX Paste & Offline IndexedDB Persistence
+
+## - 2026-12-25 — Offline KaTeX Bundling, Full UI Theme Sync, Keycap Tooltips & Slim AI Sidebar
+
+### Added
+* **100% Offline KaTeX Math Rendering (`package.json`, `src/utils/render.ts`):**
+  * Installed `katex` locally and bundled its stylesheet/fonts directly in the build so pasted LaTeX/KaTeX equations render formatted even when completely offline with Wi-Fi disabled.
+* **Custom Hover Tooltips with Matching-Font `<kbd>` Keycaps (`src/components/TipBtn.tsx`, `src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Replaced plain browser `title` attributes across the bottom dock, top scaling pill, Typography Studio presets, Layers drawer, Save/Open buttons, and AI trigger with custom two-line floating tooltips.
+  * Displays the active keyboard shortcut underneath the button name inside a `<kbd>` keycap styled at the exact same `11px` font size as the label.
+* **Repository `README.md`:**
+  * Added a clean GitHub landing page summarizing all canvas, transform, typography, table/chart, AI Mermaid, and offline IndexedDB/Service Worker capabilities with a link to `CHANGELOG.md`.
+
+### Changed
+* **Full Theme-Adaptive UI Chrome (`src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Synchronized the bottom toolbar dock, brush/shape flyout menus, top-left Whiteboard zoom pill, Typography Studio bar, Layers drawer, and Save/Open Project buttons with all four paper themes (`alabaster`, `white`, `blueprint`, `dark`).
+* **Slimmer, Sharper AI Sidebar & Direct-to-Canvas Example Chips (`src/components/AICopilot.tsx`):**
+  * Narrowed the AI sidebar (`w-72 sm:w-80`) with sharper `rounded-lg`/`rounded-xl` geometry and a compact prompt bar.
+  * Styled `help` command chips into crisp, slim pills that execute directly onto the canvas when clicked.
+
+---
 
 ### Added
 * **Google Slides–Style Blue Transform Box (`src/utils/render.ts`, `src/components/Canvas.tsx`):**
@@ -48,13 +148,73 @@ All notable changes, architectural upgrades, UI refinements, and bug fixes to **
   * Migrated board state persistence from `localStorage` (5 MB limit, which previously caused silent `QuotaExceededError` drops on images/diagrams) to **IndexedDB** (`whiteboard-db`) with automatic legacy migration and saved camera `(x, y, zoom)` coordinates.
   * Added an offline **Service Worker (`public/sw.js`)** and removed blocking external CDN tags from `index.html` so the app loads instantaneously and works **100% offline** with Wi-Fi turned off.
 
+## - 2026-12-25 — Offline KaTeX Bundling, Full UI Theme Sync, Keycap Tooltips & Slim AI Sidebar
+
+### Added
+* **100% Offline KaTeX Math Rendering (`package.json`, `src/utils/render.ts`):**
+  * Installed `katex` locally and bundled its stylesheet/fonts directly in the build so pasted LaTeX/KaTeX equations render formatted even when completely offline with Wi-Fi disabled.
+* **Custom Hover Tooltips with Matching-Font `<kbd>` Keycaps (`src/components/TipBtn.tsx`, `src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Replaced plain browser `title` attributes across the bottom dock, top scaling pill, Typography Studio presets, Layers drawer, Save/Open buttons, and AI trigger with custom two-line floating tooltips.
+  * Displays the active keyboard shortcut underneath the button name inside a `<kbd>` keycap styled at the exact same `11px` font size as the label.
+* **Repository `README.md`:**
+  * Added a clean GitHub landing page summarizing all canvas, transform, typography, table/chart, AI Mermaid, and offline IndexedDB/Service Worker capabilities with a link to `CHANGELOG.md`.
+
+### Changed
+* **Full Theme-Adaptive UI Chrome (`src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Synchronized the bottom toolbar dock, brush/shape flyout menus, top-left Whiteboard zoom pill, Typography Studio bar, Layers drawer, and Save/Open Project buttons with all four paper themes (`alabaster`, `white`, `blueprint`, `dark`).
+* **Slimmer, Sharper AI Sidebar & Direct-to-Canvas Example Chips (`src/components/AICopilot.tsx`):**
+  * Narrowed the AI sidebar (`w-72 sm:w-80`) with sharper `rounded-lg`/`rounded-xl` geometry and a compact prompt bar.
+  * Styled `help` command chips into crisp, slim pills that execute directly onto the canvas when clicked.
+
+---
+
 ### Changed
 * Set **`cursor` (`V`)** as the default tool on startup instead of `pen`.
 * Global **`Esc`** now exits any active text/cell/title editor or modal and returns directly to Cursor mode.
 
 ---
 
+## - 2026-12-25 — Offline KaTeX Bundling, Full UI Theme Sync, Keycap Tooltips & Slim AI Sidebar
+
+### Added
+* **100% Offline KaTeX Math Rendering (`package.json`, `src/utils/render.ts`):**
+  * Installed `katex` locally and bundled its stylesheet/fonts directly in the build so pasted LaTeX/KaTeX equations render formatted even when completely offline with Wi-Fi disabled.
+* **Custom Hover Tooltips with Matching-Font `<kbd>` Keycaps (`src/components/TipBtn.tsx`, `src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Replaced plain browser `title` attributes across the bottom dock, top scaling pill, Typography Studio presets, Layers drawer, Save/Open buttons, and AI trigger with custom two-line floating tooltips.
+  * Displays the active keyboard shortcut underneath the button name inside a `<kbd>` keycap styled at the exact same `11px` font size as the label.
+* **Repository `README.md`:**
+  * Added a clean GitHub landing page summarizing all canvas, transform, typography, table/chart, AI Mermaid, and offline IndexedDB/Service Worker capabilities with a link to `CHANGELOG.md`.
+
+### Changed
+* **Full Theme-Adaptive UI Chrome (`src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Synchronized the bottom toolbar dock, brush/shape flyout menus, top-left Whiteboard zoom pill, Typography Studio bar, Layers drawer, and Save/Open Project buttons with all four paper themes (`alabaster`, `white`, `blueprint`, `dark`).
+* **Slimmer, Sharper AI Sidebar & Direct-to-Canvas Example Chips (`src/components/AICopilot.tsx`):**
+  * Narrowed the AI sidebar (`w-72 sm:w-80`) with sharper `rounded-lg`/`rounded-xl` geometry and a compact prompt bar.
+  * Styled `help` command chips into crisp, slim pills that execute directly onto the canvas when clicked.
+
+---
+
 ## - 2026-12-25 — Full Mermaid Flowchart Parser, Typography Studio & Theme-Adaptive UI
+
+## - 2026-12-25 — Offline KaTeX Bundling, Full UI Theme Sync, Keycap Tooltips & Slim AI Sidebar
+
+### Added
+* **100% Offline KaTeX Math Rendering (`package.json`, `src/utils/render.ts`):**
+  * Installed `katex` locally and bundled its stylesheet/fonts directly in the build so pasted LaTeX/KaTeX equations render formatted even when completely offline with Wi-Fi disabled.
+* **Custom Hover Tooltips with Matching-Font `<kbd>` Keycaps (`src/components/TipBtn.tsx`, `src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Replaced plain browser `title` attributes across the bottom dock, top scaling pill, Typography Studio presets, Layers drawer, Save/Open buttons, and AI trigger with custom two-line floating tooltips.
+  * Displays the active keyboard shortcut underneath the button name inside a `<kbd>` keycap styled at the exact same `11px` font size as the label.
+* **Repository `README.md`:**
+  * Added a clean GitHub landing page summarizing all canvas, transform, typography, table/chart, AI Mermaid, and offline IndexedDB/Service Worker capabilities with a link to `CHANGELOG.md`.
+
+### Changed
+* **Full Theme-Adaptive UI Chrome (`src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Synchronized the bottom toolbar dock, brush/shape flyout menus, top-left Whiteboard zoom pill, Typography Studio bar, Layers drawer, and Save/Open Project buttons with all four paper themes (`alabaster`, `white`, `blueprint`, `dark`).
+* **Slimmer, Sharper AI Sidebar & Direct-to-Canvas Example Chips (`src/components/AICopilot.tsx`):**
+  * Narrowed the AI sidebar (`w-72 sm:w-80`) with sharper `rounded-lg`/`rounded-xl` geometry and a compact prompt bar.
+  * Styled `help` command chips into crisp, slim pills that execute directly onto the canvas when clicked.
+
+---
 
 ### Added
 * **Advanced Mermaid Diagram Engine (`src/utils/mermaidParser.ts`):**
@@ -69,7 +229,47 @@ All notable changes, architectural upgrades, UI refinements, and bug fixes to **
 
 ---
 
+## - 2026-12-25 — Offline KaTeX Bundling, Full UI Theme Sync, Keycap Tooltips & Slim AI Sidebar
+
+### Added
+* **100% Offline KaTeX Math Rendering (`package.json`, `src/utils/render.ts`):**
+  * Installed `katex` locally and bundled its stylesheet/fonts directly in the build so pasted LaTeX/KaTeX equations render formatted even when completely offline with Wi-Fi disabled.
+* **Custom Hover Tooltips with Matching-Font `<kbd>` Keycaps (`src/components/TipBtn.tsx`, `src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Replaced plain browser `title` attributes across the bottom dock, top scaling pill, Typography Studio presets, Layers drawer, Save/Open buttons, and AI trigger with custom two-line floating tooltips.
+  * Displays the active keyboard shortcut underneath the button name inside a `<kbd>` keycap styled at the exact same `11px` font size as the label.
+* **Repository `README.md`:**
+  * Added a clean GitHub landing page summarizing all canvas, transform, typography, table/chart, AI Mermaid, and offline IndexedDB/Service Worker capabilities with a link to `CHANGELOG.md`.
+
+### Changed
+* **Full Theme-Adaptive UI Chrome (`src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Synchronized the bottom toolbar dock, brush/shape flyout menus, top-left Whiteboard zoom pill, Typography Studio bar, Layers drawer, and Save/Open Project buttons with all four paper themes (`alabaster`, `white`, `blueprint`, `dark`).
+* **Slimmer, Sharper AI Sidebar & Direct-to-Canvas Example Chips (`src/components/AICopilot.tsx`):**
+  * Narrowed the AI sidebar (`w-72 sm:w-80`) with sharper `rounded-lg`/`rounded-xl` geometry and a compact prompt bar.
+  * Styled `help` command chips into crisp, slim pills that execute directly onto the canvas when clicked.
+
+---
+
 ## - 2026-12-25 — Custom Keyboard Shortcuts (`Alt + ?`) & In-Browser Neural AI
+
+## - 2026-12-25 — Offline KaTeX Bundling, Full UI Theme Sync, Keycap Tooltips & Slim AI Sidebar
+
+### Added
+* **100% Offline KaTeX Math Rendering (`package.json`, `src/utils/render.ts`):**
+  * Installed `katex` locally and bundled its stylesheet/fonts directly in the build so pasted LaTeX/KaTeX equations render formatted even when completely offline with Wi-Fi disabled.
+* **Custom Hover Tooltips with Matching-Font `<kbd>` Keycaps (`src/components/TipBtn.tsx`, `src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Replaced plain browser `title` attributes across the bottom dock, top scaling pill, Typography Studio presets, Layers drawer, Save/Open buttons, and AI trigger with custom two-line floating tooltips.
+  * Displays the active keyboard shortcut underneath the button name inside a `<kbd>` keycap styled at the exact same `11px` font size as the label.
+* **Repository `README.md`:**
+  * Added a clean GitHub landing page summarizing all canvas, transform, typography, table/chart, AI Mermaid, and offline IndexedDB/Service Worker capabilities with a link to `CHANGELOG.md`.
+
+### Changed
+* **Full Theme-Adaptive UI Chrome (`src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Synchronized the bottom toolbar dock, brush/shape flyout menus, top-left Whiteboard zoom pill, Typography Studio bar, Layers drawer, and Save/Open Project buttons with all four paper themes (`alabaster`, `white`, `blueprint`, `dark`).
+* **Slimmer, Sharper AI Sidebar & Direct-to-Canvas Example Chips (`src/components/AICopilot.tsx`):**
+  * Narrowed the AI sidebar (`w-72 sm:w-80`) with sharper `rounded-lg`/`rounded-xl` geometry and a compact prompt bar.
+  * Styled `help` command chips into crisp, slim pills that execute directly onto the canvas when clicked.
+
+---
 
 ### Added
 * **Customizable Shortcuts Modal (`src/components/ShortcutsModal.tsx`):**
@@ -80,12 +280,72 @@ All notable changes, architectural upgrades, UI refinements, and bug fixes to **
 * **In-Browser Neural MLP & Spatial NLP Engine (`src/utils/neuralAgent.ts`):**
   * Lazy-loaded multi-layer perceptron (MLP) trained on intent vectors with spatial slot extraction (`top left`, `center`, `bottom right`, `radius`, `size`, colors) for shapes, mindmaps, flowcharts, titles, sticky notes, and theme/grid controls.
 
+## - 2026-12-25 — Offline KaTeX Bundling, Full UI Theme Sync, Keycap Tooltips & Slim AI Sidebar
+
+### Added
+* **100% Offline KaTeX Math Rendering (`package.json`, `src/utils/render.ts`):**
+  * Installed `katex` locally and bundled its stylesheet/fonts directly in the build so pasted LaTeX/KaTeX equations render formatted even when completely offline with Wi-Fi disabled.
+* **Custom Hover Tooltips with Matching-Font `<kbd>` Keycaps (`src/components/TipBtn.tsx`, `src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Replaced plain browser `title` attributes across the bottom dock, top scaling pill, Typography Studio presets, Layers drawer, Save/Open buttons, and AI trigger with custom two-line floating tooltips.
+  * Displays the active keyboard shortcut underneath the button name inside a `<kbd>` keycap styled at the exact same `11px` font size as the label.
+* **Repository `README.md`:**
+  * Added a clean GitHub landing page summarizing all canvas, transform, typography, table/chart, AI Mermaid, and offline IndexedDB/Service Worker capabilities with a link to `CHANGELOG.md`.
+
+### Changed
+* **Full Theme-Adaptive UI Chrome (`src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Synchronized the bottom toolbar dock, brush/shape flyout menus, top-left Whiteboard zoom pill, Typography Studio bar, Layers drawer, and Save/Open Project buttons with all four paper themes (`alabaster`, `white`, `blueprint`, `dark`).
+* **Slimmer, Sharper AI Sidebar & Direct-to-Canvas Example Chips (`src/components/AICopilot.tsx`):**
+  * Narrowed the AI sidebar (`w-72 sm:w-80`) with sharper `rounded-lg`/`rounded-xl` geometry and a compact prompt bar.
+  * Styled `help` command chips into crisp, slim pills that execute directly onto the canvas when clicked.
+
+---
+
 ### Fixed
 * Isolated wheel-zoom listeners strictly to the `<canvas>` element so scrolling inside the Shortcuts Modal or AI Sidebar never zooms the background grid.
 
 ---
 
+## - 2026-12-25 — Offline KaTeX Bundling, Full UI Theme Sync, Keycap Tooltips & Slim AI Sidebar
+
+### Added
+* **100% Offline KaTeX Math Rendering (`package.json`, `src/utils/render.ts`):**
+  * Installed `katex` locally and bundled its stylesheet/fonts directly in the build so pasted LaTeX/KaTeX equations render formatted even when completely offline with Wi-Fi disabled.
+* **Custom Hover Tooltips with Matching-Font `<kbd>` Keycaps (`src/components/TipBtn.tsx`, `src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Replaced plain browser `title` attributes across the bottom dock, top scaling pill, Typography Studio presets, Layers drawer, Save/Open buttons, and AI trigger with custom two-line floating tooltips.
+  * Displays the active keyboard shortcut underneath the button name inside a `<kbd>` keycap styled at the exact same `11px` font size as the label.
+* **Repository `README.md`:**
+  * Added a clean GitHub landing page summarizing all canvas, transform, typography, table/chart, AI Mermaid, and offline IndexedDB/Service Worker capabilities with a link to `CHANGELOG.md`.
+
+### Changed
+* **Full Theme-Adaptive UI Chrome (`src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Synchronized the bottom toolbar dock, brush/shape flyout menus, top-left Whiteboard zoom pill, Typography Studio bar, Layers drawer, and Save/Open Project buttons with all four paper themes (`alabaster`, `white`, `blueprint`, `dark`).
+* **Slimmer, Sharper AI Sidebar & Direct-to-Canvas Example Chips (`src/components/AICopilot.tsx`):**
+  * Narrowed the AI sidebar (`w-72 sm:w-80`) with sharper `rounded-lg`/`rounded-xl` geometry and a compact prompt bar.
+  * Styled `help` command chips into crisp, slim pills that execute directly onto the canvas when clicked.
+
+---
+
 ## - 2026-12-25 — Core Infinite Canvas Whiteboard
+
+## - 2026-12-25 — Offline KaTeX Bundling, Full UI Theme Sync, Keycap Tooltips & Slim AI Sidebar
+
+### Added
+* **100% Offline KaTeX Math Rendering (`package.json`, `src/utils/render.ts`):**
+  * Installed `katex` locally and bundled its stylesheet/fonts directly in the build so pasted LaTeX/KaTeX equations render formatted even when completely offline with Wi-Fi disabled.
+* **Custom Hover Tooltips with Matching-Font `<kbd>` Keycaps (`src/components/TipBtn.tsx`, `src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Replaced plain browser `title` attributes across the bottom dock, top scaling pill, Typography Studio presets, Layers drawer, Save/Open buttons, and AI trigger with custom two-line floating tooltips.
+  * Displays the active keyboard shortcut underneath the button name inside a `<kbd>` keycap styled at the exact same `11px` font size as the label.
+* **Repository `README.md`:**
+  * Added a clean GitHub landing page summarizing all canvas, transform, typography, table/chart, AI Mermaid, and offline IndexedDB/Service Worker capabilities with a link to `CHANGELOG.md`.
+
+### Changed
+* **Full Theme-Adaptive UI Chrome (`src/App.tsx`, `src/components/LayersPanel.tsx`):**
+  * Synchronized the bottom toolbar dock, brush/shape flyout menus, top-left Whiteboard zoom pill, Typography Studio bar, Layers drawer, and Save/Open Project buttons with all four paper themes (`alabaster`, `white`, `blueprint`, `dark`).
+* **Slimmer, Sharper AI Sidebar & Direct-to-Canvas Example Chips (`src/components/AICopilot.tsx`):**
+  * Narrowed the AI sidebar (`w-72 sm:w-80`) with sharper `rounded-lg`/`rounded-xl` geometry and a compact prompt bar.
+  * Styled `help` command chips into crisp, slim pills that execute directly onto the canvas when clicked.
+
+---
 
 ### Added
 * **Infinite HTML5 Canvas (`src/components/Canvas.tsx`):** Pan, wheel/pinch zoom (`0.2x–5x`), `Shift + 1` Zoom to Fit, marquee multi-select, single-element resize, `Ctrl/Cmd + D` duplicate, and `Delete/Backspace` removal.

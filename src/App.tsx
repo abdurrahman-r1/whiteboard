@@ -9,6 +9,7 @@ import { Canvas } from './components/Canvas';
 import { LayersPanel } from './components/LayersPanel';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { AICopilot } from './components/AICopilot';
+import { TipBtn } from './components/TipBtn';
 import { UI_THEMES, useBoardStore, type BrushType, type ChartType, type FontFamily, type ShapeType, type Tool } from './store/useBoardStore';
 import { compressImage, exportToSvg, getBounds } from './utils/render';
 
@@ -30,20 +31,21 @@ const SHAPES: { id: ShapeType; icon: React.ReactNode; label: string }[] = [
 
 export function App() {
   const s = useBoardStore();
+  const th = UI_THEMES[s.paper];
   const [menu, setMenu] = useState<'none' | 'brushes' | 'shapes'>('none');
   const [tblRows, setTblRows] = useState(3);
   const [tblCols, setTblCols] = useState(3);
   const [chartKind, setChartKind] = useState<ChartType>('bar');
   const [chartTitle, setChartTitle] = useState('');
   const [chartRaw, setChartRaw] = useState('');
-  const th = UI_THEMES[s.paper];
+  const imgInput = useRef<HTMLInputElement | null>(null);
+
+  const keyCap = (id: string) => (s.shortcuts[id]?.enabled ? s.shortcuts[id].key : undefined);
 
   const insertCustomTable = () => {
     const r = Math.min(12, Math.max(1, tblRows));
     const c = Math.min(10, Math.max(1, tblCols));
-    const tableData = Array.from({ length: r }, () =>
-      Array.from({ length: c }, () => '')
-    );
+    const tableData = Array.from({ length: r }, () => Array.from({ length: c }, () => ''));
     const [w, h] = [c * 115, r * 44];
     const cx = (window.innerWidth / 2 - s.camera.x) / s.camera.zoom;
     const cy = (window.innerHeight / 2 - s.camera.y) / s.camera.zoom;
@@ -64,11 +66,10 @@ export function App() {
     const cy = (window.innerHeight / 2 - s.camera.y) / s.camera.zoom;
     const id = s.addElement({
       id: crypto.randomUUID(), type: 'chart', x: cx - 180, y: cy - 115, width: 360, height: 230,
-      chartType: chartKind, chartData, text: chartTitle.trim() || undefined, color: s.color, strokeWidth: 2,
+      chartType: chartKind, chartData, text: chartTitle.trim() || 'Untitled Chart', color: s.color, strokeWidth: 2,
     });
     s.set({ selectedIds: [id], tool: 'cursor', insertModal: 'none' });
   };
-  const imgInput = useRef<HTMLInputElement | null>(null);
 
   const isBrush = BRUSHES.some((b) => b.id === s.tool);
   const isShape = SHAPES.some((x) => x.id === s.tool);
@@ -80,7 +81,7 @@ export function App() {
     `p-2 rounded-xl transition-all duration-150 active:scale-95 ${
       active
         ? 'bg-[#d97757] text-white shadow-[0_2px_8px_rgba(217,119,87,0.35)]'
-        : 'text-[#5c5a55] hover:text-[#1f1e1d] hover:bg-[#f2efe8]'
+        : `${th.muted} hover:opacity-90`
     }`;
 
   const zoomToFit = () => {
@@ -129,32 +130,34 @@ export function App() {
 
   return (
     <main className="relative w-screen h-screen overflow-hidden select-none font-sans antialiased">
-      <div className="fixed top-4 left-4 z-20 flex items-center gap-1.5 px-3 py-1.5 bg-[#fcfbf9]/90 backdrop-blur-xl border border-[#e6e3da] rounded-xl text-xs font-medium text-[#1f1e1d] shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+      <div className={`fixed top-4 left-4 z-20 flex items-center gap-1.5 px-3 py-1.5 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-xl text-xs font-medium shadow-[0_2px_10px_rgba(0,0,0,0.06)] transition-colors`}>
         <span className="w-2 h-2 rounded-full bg-[#d97757]" />
         <span>Whiteboard</span>
-        <button onClick={() => s.set({ camera: { x: 0, y: 0, zoom: 1 } })} title="Reset View" className="px-2 py-0.5 rounded-md bg-[#f0eee6] hover:bg-[#e6e3da] text-[#5c5a55] font-mono">
+        <TipBtn label="Reset View" placement="bottom" onClick={() => s.set({ camera: { x: 0, y: 0, zoom: 1 } })} className={`px-2 py-0.5 rounded-md ${th.sub} ${th.muted} font-mono`}>
           {Math.round(s.camera.zoom * 100)}%
-        </button>
-        <button onClick={zoomToFit} title="Zoom to Fit (Shift+1)" className="p-1 rounded-md hover:bg-[#f0eee6] text-[#5c5a55]"><Maximize2 size={13} /></button>
-        <button onClick={() => s.set({ shortcutsOpen: !s.shortcutsOpen })} title="Keyboard Shortcuts (Alt + ?)" className="p-1 rounded-md hover:bg-[#f0eee6] text-[#5c5a55] hover:text-[#1f1e1d]">
+        </TipBtn>
+        <TipBtn label="Zoom to Fit" shortcut="Shift+1" placement="bottom" onClick={zoomToFit} className={`p-1 rounded-md ${th.muted} hover:opacity-80`}>
+          <Maximize2 size={13} />
+        </TipBtn>
+        <TipBtn label="Keyboard Shortcuts" shortcut="Alt+?" placement="bottom" onClick={() => s.set({ shortcutsOpen: !s.shortcutsOpen })} className={`p-1 rounded-md ${th.muted} hover:opacity-80`}>
           <HelpCircle size={13} />
-        </button>
+        </TipBtn>
       </div>
       {s.tool === 'text' && (
-        <div className="fixed top-16 left-4 z-20 flex flex-wrap items-center gap-2 p-2.5 bg-[#fcfbf9]/95 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,0.06)] text-xs max-w-[92vw]">
-          <div className="flex items-center gap-1 bg-[#f2efe8] p-0.5 rounded-xl">
-            <button onClick={() => s.applyTextPreset('big')} title={`Big Title (${s.shortcuts.titleBig?.key.toUpperCase()})`} className="px-2 py-1 rounded-lg hover:bg-white text-[11px] font-bold text-[#1f1e1d]">
-              Big Title <span className="opacity-50 font-mono">{s.shortcuts.titleBig?.key.toUpperCase()}</span>
-            </button>
-            <button onClick={() => s.applyTextPreset('medium')} title={`Medium Title (${s.shortcuts.titleMed?.key.toUpperCase()})`} className="px-2 py-1 rounded-lg hover:bg-white text-[11px] font-semibold text-[#1f1e1d]">
-              Med Title <span className="opacity-50 font-mono">{s.shortcuts.titleMed?.key.toUpperCase()}</span>
-            </button>
-            <button onClick={() => s.applyTextPreset('body')} title={`Text (${s.shortcuts.textBody?.key.toUpperCase()})`} className="px-2 py-1 rounded-lg hover:bg-white text-[11px] font-medium text-[#1f1e1d]">
-              Text <span className="opacity-50 font-mono">{s.shortcuts.textBody?.key.toUpperCase()}</span>
-            </button>
+        <div className={`fixed top-16 left-4 z-20 flex flex-wrap items-center gap-2 p-2.5 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,0.08)] text-xs max-w-[92vw] transition-colors`}>
+          <div className={`flex items-center gap-1 ${th.sub} p-0.5 rounded-xl`}>
+            <TipBtn label="Big Title" shortcut={keyCap('titleBig')} placement="bottom" onClick={() => s.applyTextPreset('big')} className={`px-2 py-1 rounded-lg hover:bg-[#d97757]/15 text-[11px] font-bold ${th.text}`}>
+              Big Title
+            </TipBtn>
+            <TipBtn label="Medium Title" shortcut={keyCap('titleMed')} placement="bottom" onClick={() => s.applyTextPreset('medium')} className={`px-2 py-1 rounded-lg hover:bg-[#d97757]/15 text-[11px] font-semibold ${th.text}`}>
+              Med Title
+            </TipBtn>
+            <TipBtn label="Body Text" shortcut={keyCap('textBody')} placement="bottom" onClick={() => s.applyTextPreset('body')} className={`px-2 py-1 rounded-lg hover:bg-[#d97757]/15 text-[11px] font-medium ${th.text}`}>
+              Text
+            </TipBtn>
           </div>
 
-          <select value={s.font} onChange={(e) => s.set({ font: e.target.value as FontFamily })} className="px-2 py-1 rounded-xl bg-white border border-[#e2dfd7] text-xs font-medium text-[#1f1e1d] outline-none">
+          <select value={s.font} onChange={(e) => s.set({ font: e.target.value as FontFamily })} className={`px-2 py-1 rounded-xl ${th.card} border ${th.border} text-xs font-medium ${th.text} outline-none`}>
             <option value="sans">Sans (Inter)</option>
             <option value="serif">Editorial Serif</option>
             <option value="display">Display Title</option>
@@ -163,31 +166,31 @@ export function App() {
             <option value="condensed">Condensed</option>
           </select>
 
-          <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-white border border-[#e2dfd7]" title="Font Size (px)">
-            <span className="text-[10px] text-[#8c8982]">Size</span>
-            <input type="number" min={10} max={120} value={s.fontSize} onChange={(e) => s.set({ fontSize: Math.max(10, Number(e.target.value)) })} className="w-10 text-center font-mono outline-none" />
+          <div className={`flex items-center gap-1 px-2 py-1 rounded-xl ${th.card} border ${th.border}`}>
+            <span className={`text-[10px] ${th.muted}`}>Size</span>
+            <input type="number" min={10} max={120} value={s.fontSize} onChange={(e) => s.set({ fontSize: Math.max(10, Number(e.target.value)) })} className="w-10 text-center font-mono bg-transparent outline-none" />
           </div>
 
-          <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-white border border-[#e2dfd7]" title="Letter Tracking (px)">
-            <span className="text-[10px] text-[#8c8982]">Track</span>
-            <input type="number" min={-4} max={20} step={0.5} value={s.letterSpacing} onChange={(e) => s.set({ letterSpacing: Number(e.target.value) })} className="w-10 text-center font-mono outline-none" />
+          <div className={`flex items-center gap-1 px-2 py-1 rounded-xl ${th.card} border ${th.border}`}>
+            <span className={`text-[10px] ${th.muted}`}>Track</span>
+            <input type="number" min={-4} max={20} step={0.5} value={s.letterSpacing} onChange={(e) => s.set({ letterSpacing: Number(e.target.value) })} className="w-10 text-center font-mono bg-transparent outline-none" />
           </div>
 
-          <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-white border border-[#e2dfd7]" title="Line Height">
-            <span className="text-[10px] text-[#8c8982]">Lead</span>
-            <input type="number" min={0.8} max={3} step={0.1} value={s.lineHeight} onChange={(e) => s.set({ lineHeight: Number(e.target.value) })} className="w-10 text-center font-mono outline-none" />
+          <div className={`flex items-center gap-1 px-2 py-1 rounded-xl ${th.card} border ${th.border}`}>
+            <span className={`text-[10px] ${th.muted}`}>Lead</span>
+            <input type="number" min={0.8} max={3} step={0.1} value={s.lineHeight} onChange={(e) => s.set({ lineHeight: Number(e.target.value) })} className="w-10 text-center font-mono bg-transparent outline-none" />
           </div>
 
-          <div className="flex items-center gap-0.5 bg-[#f2efe8] p-0.5 rounded-xl">
-            <button onClick={() => s.set({ bold: !s.bold })} className={`px-2 py-1 font-bold rounded-lg ${s.bold ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}>B</button>
-            <button onClick={() => s.set({ italic: !s.italic })} className={`px-2 py-1 italic rounded-lg ${s.italic ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}>I</button>
-            <button onClick={() => s.set({ underline: !s.underline })} className={`p-1.5 rounded-lg ${s.underline ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}><Underline size={13} /></button>
+          <div className={`flex items-center gap-0.5 ${th.sub} p-0.5 rounded-xl`}>
+            <button onClick={() => s.set({ bold: !s.bold })} className={`px-2 py-1 font-bold rounded-lg ${s.bold ? 'bg-[#d97757] text-white' : th.muted}`}>B</button>
+            <button onClick={() => s.set({ italic: !s.italic })} className={`px-2 py-1 italic rounded-lg ${s.italic ? 'bg-[#d97757] text-white' : th.muted}`}>I</button>
+            <button onClick={() => s.set({ underline: !s.underline })} className={`p-1.5 rounded-lg ${s.underline ? 'bg-[#d97757] text-white' : th.muted}`}><Underline size={13} /></button>
           </div>
 
-          <div className="flex items-center gap-0.5 bg-[#f2efe8] p-0.5 rounded-xl">
-            <button onClick={() => s.set({ align: 'left' })} className={`p-1.5 rounded-lg ${s.align === 'left' ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}><AlignLeft size={13} /></button>
-            <button onClick={() => s.set({ align: 'center' })} className={`p-1.5 rounded-lg ${s.align === 'center' ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}><AlignCenter size={13} /></button>
-            <button onClick={() => s.set({ align: 'right' })} className={`p-1.5 rounded-lg ${s.align === 'right' ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}><AlignRight size={13} /></button>
+          <div className={`flex items-center gap-0.5 ${th.sub} p-0.5 rounded-xl`}>
+            <button onClick={() => s.set({ align: 'left' })} className={`p-1.5 rounded-lg ${s.align === 'left' ? 'bg-[#d97757] text-white' : th.muted}`}><AlignLeft size={13} /></button>
+            <button onClick={() => s.set({ align: 'center' })} className={`p-1.5 rounded-lg ${s.align === 'center' ? 'bg-[#d97757] text-white' : th.muted}`}><AlignCenter size={13} /></button>
+            <button onClick={() => s.set({ align: 'right' })} className={`p-1.5 rounded-lg ${s.align === 'right' ? 'bg-[#d97757] text-white' : th.muted}`}><AlignRight size={13} /></button>
           </div>
         </div>
       )}
@@ -228,8 +231,8 @@ export function App() {
                   </button>
                 ))}
               </div>
-              <input value={chartTitle} onChange={(e) => setChartTitle(e.target.value)} placeholder="Chart Title" className={`w-full px-2.5 py-1.5 rounded-xl border ${th.border} ${th.card} outline-none`} />
-              <input value={chartRaw} onChange={(e) => setChartRaw(e.target.value)} placeholder="Label: Value, Label: Value" className={`w-full px-2.5 py-1.5 rounded-xl border ${th.border} ${th.card} font-mono text-[11px] outline-none`} />
+              <input value={chartTitle} onChange={(e) => setChartTitle(e.target.value)} placeholder="Chart Title (optional)" className={`w-full px-2.5 py-1.5 rounded-xl border ${th.border} ${th.card} outline-none`} />
+              <input value={chartRaw} onChange={(e) => setChartRaw(e.target.value)} placeholder="Label: Value, Label: Value (optional)" className={`w-full px-2.5 py-1.5 rounded-xl border ${th.border} ${th.card} font-mono text-[11px] outline-none`} />
               <button onClick={insertCustomChart} className="w-full py-2 rounded-xl bg-[#d97757] text-white font-medium hover:opacity-95">
                 Insert {chartKind.toUpperCase()} Chart
               </button>
@@ -242,72 +245,75 @@ export function App() {
       <ShortcutsModal />
       <AICopilot />
       <Canvas />
-      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-3 py-2 bg-[#fcfbf9]/90 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.08)] max-w-[97vw]">
-        <button onClick={() => pick('cursor')} title="Select / Move" className={btn(s.tool === 'cursor')}><MousePointer2 size={16} /></button>
+      <div className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-3 py-2 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.12)] max-w-[97vw] transition-colors`}>
+        <TipBtn label="Select / Move" shortcut={keyCap('cursor')} onClick={() => pick('cursor')} className={btn(s.tool === 'cursor')}>
+          <MousePointer2 size={16} />
+        </TipBtn>
 
         <div className="relative">
-          <button onClick={() => { if (!isBrush) s.set({ tool: s.activeBrush }); setMenu(menu === 'brushes' ? 'none' : 'brushes'); }} title="Brushes" className={`${btn(isBrush)} flex items-center gap-0.5`}>
+          <TipBtn label="Brushes" shortcut={keyCap(s.activeBrush)} onClick={() => { if (!isBrush) s.set({ tool: s.activeBrush }); setMenu(menu === 'brushes' ? 'none' : 'brushes'); }} className={`${btn(isBrush)} flex items-center gap-0.5`}>
             {brushIcon}<ChevronUp size={10} className="opacity-70" />
-          </button>
+          </TipBtn>
           {menu === 'brushes' && (
-            <div className="absolute bottom-full mb-2.5 left-0 flex gap-1 p-1.5 bg-[#fcfbf9]/95 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-lg z-30">
+            <div className={`absolute bottom-full mb-2.5 left-0 flex gap-1 p-1.5 ${th.panel} backdrop-blur-xl border ${th.border} rounded-2xl shadow-lg z-30`}>
               {BRUSHES.map((b) => (
                 <button key={b.id} onClick={() => { s.set({ activeBrush: b.id, tool: b.id }); setMenu('none'); }} className={`${btn(s.tool === b.id)} flex items-center gap-1.5 px-2 text-xs`}>
                   {b.icon}<span>{b.label}</span>
+                  {keyCap(b.id) && <kbd className={`px-1 py-0.5 rounded border ${th.border} ${th.sub} font-mono text-[10px] uppercase`}>{keyCap(b.id)}</kbd>}
                 </button>
               ))}
             </div>
           )}
         </div>
 
-        <button onClick={() => pick('laser')} title={`Laser Pointer (${s.shortcuts.laser?.key.toUpperCase()})`} className={btn(s.tool === 'laser')}><Flame size={16} /></button>
-        <button onClick={() => pick('eraser')} title="Stroke Eraser" className={btn(s.tool === 'eraser')}><Eraser size={16} /></button>
+        <TipBtn label="Laser Pointer" shortcut={keyCap('laser')} onClick={() => pick('laser')} className={btn(s.tool === 'laser')}><Flame size={16} /></TipBtn>
+        <TipBtn label="Stroke Eraser" shortcut={keyCap('eraser')} onClick={() => pick('eraser')} className={btn(s.tool === 'eraser')}><Eraser size={16} /></TipBtn>
 
         <div className="relative">
-          <button onClick={() => { if (!isShape) s.set({ tool: s.activeShape }); setMenu(menu === 'shapes' ? 'none' : 'shapes'); }} title="Shapes & Smart Connectors" className={`${btn(isShape)} flex items-center gap-0.5`}>
+          <TipBtn label="Shapes" onClick={() => { if (!isShape) s.set({ tool: s.activeShape }); setMenu(menu === 'shapes' ? 'none' : 'shapes'); }} className={`${btn(isShape)} flex items-center gap-0.5`}>
             {shapeIcon}<ChevronUp size={10} className="opacity-70" />
-          </button>
+          </TipBtn>
           {menu === 'shapes' && (
-            <div className="absolute bottom-full mb-2.5 left-1/2 -translate-x-1/2 flex gap-1 p-1.5 bg-[#fcfbf9]/95 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-lg z-30">
+            <div className={`absolute bottom-full mb-2.5 left-1/2 -translate-x-1/2 flex gap-1 p-1.5 ${th.panel} backdrop-blur-xl border ${th.border} rounded-2xl shadow-lg z-30`}>
               {SHAPES.map((sh) => (
-                <button key={sh.id} onClick={() => { s.set({ activeShape: sh.id, tool: sh.id }); setMenu('none'); }} title={sh.label} className={btn(s.tool === sh.id)}>{sh.icon}</button>
+                <TipBtn key={sh.id} label={sh.label} onClick={() => { s.set({ activeShape: sh.id, tool: sh.id }); setMenu('none'); }} className={btn(s.tool === sh.id)}>{sh.icon}</TipBtn>
               ))}
             </div>
           )}
         </div>
 
-        <button onClick={() => pick('fill')} title="Bucket Fill" className={btn(s.tool === 'fill')}><PaintBucket size={16} /></button>
-        <button onClick={() => pick('sticky')} title="Sticky Note" className={btn(s.tool === 'sticky')}><StickyNote size={16} /></button>
-        <button onClick={() => pick('text')} title="Text" className={btn(s.tool === 'text')}><Type size={16} /></button>
-        <button onClick={() => s.set({ insertModal: s.insertModal === 'table' ? 'none' : 'table' })} title={`Insert Table (${s.shortcuts.table?.key.toUpperCase()})`} className={btn(s.insertModal === 'table')}><Table2 size={16} /></button>
-        <button onClick={() => s.set({ insertModal: s.insertModal === 'chart' ? 'none' : 'chart' })} title={`Insert Chart (${s.shortcuts.chart?.key.toUpperCase()})`} className={btn(s.insertModal === 'chart')}><BarChart3 size={16} /></button>
-        <button onClick={() => imgInput.current?.click()} title="Insert Image" className={btn(false)}><ImagePlus size={16} /></button>
-        <button onClick={() => pick('eyedropper')} title="Eyedropper" className={btn(s.tool === 'eyedropper')}><Pipette size={16} /></button>
+        <TipBtn label="Bucket Fill" shortcut={keyCap('fill')} onClick={() => pick('fill')} className={btn(s.tool === 'fill')}><PaintBucket size={16} /></TipBtn>
+        <TipBtn label="Sticky Note" shortcut={keyCap('sticky')} onClick={() => pick('sticky')} className={btn(s.tool === 'sticky')}><StickyNote size={16} /></TipBtn>
+        <TipBtn label="Text" shortcut={keyCap('text')} onClick={() => pick('text')} className={btn(s.tool === 'text')}><Type size={16} /></TipBtn>
+        <TipBtn label="Insert Table" shortcut={keyCap('table')} onClick={() => s.set({ insertModal: s.insertModal === 'table' ? 'none' : 'table' })} className={btn(s.insertModal === 'table')}><Table2 size={16} /></TipBtn>
+        <TipBtn label="Insert Chart" shortcut={keyCap('chart')} onClick={() => s.set({ insertModal: s.insertModal === 'chart' ? 'none' : 'chart' })} className={btn(s.insertModal === 'chart')}><BarChart3 size={16} /></TipBtn>
+        <TipBtn label="Insert Image" onClick={() => imgInput.current?.click()} className={btn(false)}><ImagePlus size={16} /></TipBtn>
+        <TipBtn label="Eyedropper" shortcut={keyCap('eyedropper')} onClick={() => pick('eyedropper')} className={btn(s.tool === 'eyedropper')}><Pipette size={16} /></TipBtn>
 
         <div className="flex items-center gap-1 px-1">
           {COLORS.map((c) => (
             <button key={c} onClick={() => s.set({ color: c })} style={{ backgroundColor: c }} className={`w-4 h-4 rounded-full shrink-0 transition-transform ${s.color === c ? 'scale-125 ring-2 ring-offset-1 ring-[#d97757]' : 'hover:scale-110'}`} />
           ))}
-          <label title="Custom Color" className="w-4 h-4 rounded-full shrink-0 overflow-hidden cursor-pointer border border-[#d0cdc4]" style={{ background: 'conic-gradient(red,yellow,lime,aqua,blue,magenta,red)' }}>
+          <label title="Custom Color" className={`w-4 h-4 rounded-full shrink-0 overflow-hidden cursor-pointer border ${th.border}`} style={{ background: 'conic-gradient(red,yellow,lime,aqua,blue,magenta,red)' }}>
             <input type="color" value={s.color} onChange={(e) => s.set({ color: e.target.value })} className="opacity-0 w-full h-full cursor-pointer" />
           </label>
         </div>
 
-        <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-[#f5f3ec]/80 border border-[#ece9e1]" title="Thickness">
+        <div className={`flex items-center gap-1.5 px-2 py-1 rounded-xl ${th.sub} border ${th.border}`}>
           <input type="range" min={1} max={24} value={s.strokeWidth} onChange={(e) => s.set({ strokeWidth: Number(e.target.value) })} className="w-14 h-1 accent-[#d97757] cursor-pointer" />
-          <span className="text-[10px] font-mono text-[#5c5a55] w-5 text-right">{s.strokeWidth}</span>
+          <span className={`text-[10px] font-mono ${th.muted} w-5 text-right`}>{s.strokeWidth}</span>
         </div>
 
-        <button onClick={s.undo} disabled={!s.elements.length} title="Undo" className="p-2 text-[#5c5a55] hover:bg-[#f2efe8] disabled:opacity-30 rounded-xl"><Undo2 size={16} /></button>
-        <button onClick={s.redo} disabled={!s.redoStack.length} title="Redo" className="p-2 text-[#5c5a55] hover:bg-[#f2efe8] disabled:opacity-30 rounded-xl"><Redo2 size={16} /></button>
-        <button onClick={() => s.set({ snapToGrid: !s.snapToGrid })} title="Snap to Grid" className={`p-2 rounded-xl ${s.snapToGrid ? 'bg-[#f2efe8] text-[#d97757]' : 'text-[#5c5a55] hover:bg-[#f2efe8]'}`}><Magnet size={16} /></button>
-        <button onClick={s.cycleGrid} title="Grid Mode" className={`p-2 rounded-xl flex items-center gap-1 text-xs ${s.gridType !== 'dots' ? 'bg-[#f2efe8] text-[#d97757]' : 'text-[#5c5a55]'}`}>
+        <TipBtn label="Undo" shortcut={keyCap('undo')} onClick={s.undo} disabled={!s.elements.length} className={`p-2 ${th.muted} disabled:opacity-30 rounded-xl`}><Undo2 size={16} /></TipBtn>
+        <TipBtn label="Redo" shortcut={keyCap('redo')} onClick={s.redo} disabled={!s.redoStack.length} className={`p-2 ${th.muted} disabled:opacity-30 rounded-xl`}><Redo2 size={16} /></TipBtn>
+        <TipBtn label="Snap to Grid" shortcut={keyCap('snap')} onClick={() => s.set({ snapToGrid: !s.snapToGrid })} className={`p-2 rounded-xl ${s.snapToGrid ? 'bg-[#d97757]/15 text-[#d97757]' : th.muted}`}><Magnet size={16} /></TipBtn>
+        <TipBtn label="Grid Mode" shortcut={keyCap('grid')} onClick={s.cycleGrid} className={`p-2 rounded-xl flex items-center gap-1 text-xs ${s.gridType !== 'dots' ? 'bg-[#d97757]/15 text-[#d97757]' : th.muted}`}>
           <Grid size={16} />{s.gridType === 'dots' ? '' : s.gridType === 'grid' ? 'Grid' : 'Iso'}
-        </button>
-        <button onClick={s.cyclePaper} title={`Paper: ${s.paper}`} className="p-2 text-[#5c5a55] hover:bg-[#f2efe8] rounded-xl"><Sun size={16} /></button>
-        <button onClick={() => exportFile('png')} title="Export PNG" className="p-2 text-[#5c5a55] hover:bg-[#f2efe8] rounded-xl"><Download size={16} /></button>
-        <button onClick={() => exportFile('svg')} title="Export Vector SVG" className="px-2 py-1.5 text-[11px] font-mono text-[#5c5a55] hover:bg-[#f2efe8] rounded-xl">SVG</button>
-        <button onClick={s.clearBoard} title="Clear Board" className="p-2 text-[#5c5a55] hover:text-red-600 hover:bg-red-50 rounded-xl"><Trash2 size={16} /></button>
+        </TipBtn>
+        <TipBtn label={`Paper: ${s.paper}`} shortcut={keyCap('paper')} onClick={s.cyclePaper} className={`p-2 ${th.muted} rounded-xl`}><Sun size={16} /></TipBtn>
+        <TipBtn label="Export PNG" shortcut={keyCap('exportPng')} onClick={() => exportFile('png')} className={`p-2 ${th.muted} rounded-xl`}><Download size={16} /></TipBtn>
+        <TipBtn label="Export SVG" shortcut={keyCap('exportSvg')} onClick={() => exportFile('svg')} className={`px-2 py-1.5 text-[11px] font-mono ${th.muted} rounded-xl`}>SVG</TipBtn>
+        <TipBtn label="Clear Board" shortcut={keyCap('clear')} onClick={s.clearBoard} className={`p-2 ${th.muted} hover:text-red-500 rounded-xl`}><Trash2 size={16} /></TipBtn>
       </div>
 
       <input ref={imgInput} type="file" accept="image/*" onChange={onImage} className="hidden" />

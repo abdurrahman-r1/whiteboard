@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useBoardStore, type BrushType, type ShapeType, type Tool } from '../store/useBoardStore';
-import { compressImage, getBounds, hitTest, renderElements } from '../utils/render';
+import { compressImage, exportToSvg, getBounds, hitTest, renderElements } from '../utils/render';
 
 const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star'];
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
@@ -72,8 +72,34 @@ export const Canvas: React.FC = () => {
       else if (!e.ctrlKey && !e.metaKey && !e.altKey && !s.shortcutsOpen) {
         const match = Object.entries(s.shortcuts).find(([, cfg]) => cfg.enabled && cfg.key.toLowerCase() === k);
         if (match) {
-          const t = match[0] as Tool;
-          s.set({ tool: t, selectedIds: [], ...(BRUSHES.includes(t as BrushType) ? { activeBrush: t as BrushType } : {}), ...(SHAPES.includes(t as ShapeType) ? { activeShape: t as ShapeType } : {}) });
+          e.preventDefault();
+          const id = match[0];
+          if (id === 'snap') s.set({ snapToGrid: !s.snapToGrid });
+          else if (id === 'grid') s.cycleGrid();
+          else if (id === 'paper') s.cyclePaper();
+          else if (id === 'layers') s.set({ layersOpen: !s.layersOpen });
+          else if (id === 'undo') s.undo();
+          else if (id === 'redo') s.redo();
+          else if (id === 'clear') s.clearBoard();
+          else if (id === 'saveJson') {
+            const a = document.createElement('a');
+            a.download = `whiteboard-${Date.now()}.json`;
+            a.href = URL.createObjectURL(new Blob([JSON.stringify({ layers: s.layers, elements: s.elements, paper: s.paper })], { type: 'application/json' }));
+            a.click();
+          } else if (id === 'openJson') {
+            document.getElementById('open-json-input')?.click();
+          } else if (id === 'exportPng') {
+            const c = document.getElementById('board-canvas') as HTMLCanvasElement | null;
+            if (c) { const a = document.createElement('a'); a.download = `whiteboard-${Date.now()}.png`; a.href = c.toDataURL('image/png'); a.click(); }
+          } else if (id === 'exportSvg') {
+            const a = document.createElement('a');
+            a.download = `whiteboard-${Date.now()}.svg`;
+            a.href = URL.createObjectURL(new Blob([exportToSvg(s.elements, s.layers, s.paper)], { type: 'image/svg+xml' }));
+            a.click();
+          } else {
+            const t = id as Tool;
+            s.set({ tool: t, selectedIds: [], ...(BRUSHES.includes(t as BrushType) ? { activeBrush: t as BrushType } : {}) });
+          }
         }
       }
     };

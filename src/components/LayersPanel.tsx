@@ -53,7 +53,7 @@ const LayerPreview: React.FC<{ layer: Layer; elements: BoardElement[] }> = ({ la
 
 export const LayersPanel: React.FC = () => {
   const s = useBoardStore();
-  const [open, setOpen] = useState(false);
+  const open = s.layersOpen; const setOpen = (v: boolean) => s.set({ layersOpen: v });
   const [editingId, setEditingId] = useState<string | null>(null);
   const jsonInput = useRef<HTMLInputElement | null>(null);
 
@@ -174,7 +174,7 @@ export const LayersPanel: React.FC = () => {
           </div>
         </div>
       )}
-      <input ref={jsonInput} type="file" accept=".json" onChange={loadJson} className="hidden" />
+      <input id="open-json-input" ref={jsonInput} type="file" accept=".json" onChange={loadJson} className="hidden" />
     </div>
   );
 };

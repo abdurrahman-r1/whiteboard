@@ -11,24 +11,32 @@ export const ShortcutsModal: React.FC = () => {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey && (e.key === '?' || e.key === '/')) {
         e.preventDefault();
+        e.stopImmediatePropagation();
         s.set({ shortcutsOpen: !s.shortcutsOpen });
         setListening(null);
         setError(null);
         return;
       }
       if (!s.shortcutsOpen) return;
+      e.stopImmediatePropagation();
+
       if (e.key === 'Escape') {
         e.preventDefault();
         if (listening) { setListening(null); setError(null); }
         else s.set({ shortcutsOpen: false });
         return;
       }
+
       if (listening && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
-        const k = e.key.toLowerCase();
-        const taken = Object.entries(s.shortcuts).find(([id, cfg]) => id !== listening && cfg.key.toLowerCase() === k);
+        const k = e.key.trim().toLowerCase();
+        if (!k) return;
+        const current = useBoardStore.getState().shortcuts;
+        const taken = Object.entries(current).find(
+          ([id, cfg]) => id !== listening && cfg.key.trim().toLowerCase() === k
+        );
         if (taken) {
-          setError(`"${k.toUpperCase()}" is already used by ${taken[1].label}`);
+          setError(`"${k.toUpperCase()}" is already assigned to ${taken[1].label}`);
           return;
         }
         s.setShortcutKey(listening, k);
@@ -36,8 +44,8 @@ export const ShortcutsModal: React.FC = () => {
         setError(null);
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [s, listening]);
 
   if (!s.shortcutsOpen) return null;
@@ -63,7 +71,7 @@ export const ShortcutsModal: React.FC = () => {
               className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#f0eee6] hover:bg-[#e6e3da] text-[11px] font-medium text-[#5c5a55] hover:text-[#1f1e1d] transition-colors"
             >
               <RotateCcw size={12} />
-              <span>Reset</span>
+              <span>Reset Defaults</span>
             </button>
             <button
               onClick={() => { setListening(null); setError(null); s.set({ shortcutsOpen: false }); }}
@@ -75,7 +83,7 @@ export const ShortcutsModal: React.FC = () => {
         </div>
 
         {error && (
-          <div className="shrink-0 px-4 py-1.5 bg-red-50 border-b border-red-100 text-[11px] font-medium text-red-600">
+          <div className="shrink-0 px-4 py-2 bg-red-50 border-b border-red-100 text-[11px] font-medium text-red-600">
             {error}
           </div>
         )}

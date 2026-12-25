@@ -5,6 +5,8 @@ export type BrushType = 'pen' | 'calligraphy' | 'chalk' | 'highlighter';
 export type Tool = 'cursor' | BrushType | 'eraser' | ShapeType | 'fill' | 'sticky' | 'text' | 'laser' | 'eyedropper';
 export type GridType = 'dots' | 'grid' | 'isometric';
 export type PaperTheme = 'alabaster' | 'white' | 'blueprint' | 'dark';
+export type FontFamily = 'sans' | 'serif' | 'mono' | 'display' | 'hand' | 'condensed';
+export type TextAlign = 'left' | 'center' | 'right';
 
 export interface ShortcutConfig { key: string; enabled: boolean; label: string; }
 export const DEFAULT_SHORTCUTS: Record<string, ShortcutConfig> = {
@@ -23,6 +25,7 @@ export const DEFAULT_SHORTCUTS: Record<string, ShortcutConfig> = {
   grid: { key: 'q', enabled: true, label: 'Cycle Grid Mode' },
   paper: { key: 'b', enabled: true, label: 'Cycle Paper Colour' },
   layers: { key: 'y', enabled: true, label: 'Toggle Layers Drawer' },
+  ai: { key: 'a', enabled: true, label: 'Toggle Neural AI Copilot' },
   undo: { key: 'z', enabled: true, label: 'Undo' },
   redo: { key: 'r', enabled: true, label: 'Redo' },
   saveJson: { key: 'j', enabled: true, label: 'Save Project (.json)' },
@@ -32,7 +35,7 @@ export const DEFAULT_SHORTCUTS: Record<string, ShortcutConfig> = {
   clear: { key: 'w', enabled: false, label: 'Clear Board' },
 };
 
-const KEYS_STORAGE = 'whiteboard-keys-v2';
+const KEYS_STORAGE = 'whiteboard-keys-v3';
 const loadKeys = (): Record<string, ShortcutConfig> => {
   try {
     const raw = JSON.parse(localStorage.getItem(KEYS_STORAGE) || 'null');
@@ -41,12 +44,13 @@ const loadKeys = (): Record<string, ShortcutConfig> => {
     const used = new Set<string>();
     for (const k of Object.keys(DEFAULT_SHORTCUTS)) {
       const candidate = { ...DEFAULT_SHORTCUTS[k], ...(raw[k] || {}) };
-      const keyNorm = String(candidate.key || DEFAULT_SHORTCUTS[k].key).trim().toLowerCase().slice(0, 1);
-      if (used.has(keyNorm)) {
+      const norm = String(candidate.key || DEFAULT_SHORTCUTS[k].key).trim().toLowerCase().slice(0, 1);
+      if (!norm || used.has(norm)) {
         out[k] = { ...DEFAULT_SHORTCUTS[k] };
+        used.add(DEFAULT_SHORTCUTS[k].key);
       } else {
-        used.add(keyNorm);
-        out[k] = { ...candidate, key: keyNorm };
+        used.add(norm);
+        out[k] = { ...candidate, key: norm };
       }
     }
     return out;
@@ -67,9 +71,14 @@ export interface BoardElement {
   fromId?: string;
   toId?: string;
   text?: string;
-  font?: 'sans' | 'serif' | 'mono';
+  font?: FontFamily;
+  fontSize?: number;
+  letterSpacing?: number;
+  lineHeight?: number;
+  align?: TextAlign;
   bold?: boolean;
   italic?: boolean;
+  underline?: boolean;
   src?: string;
   color: string;
   strokeWidth: number;
@@ -82,13 +91,19 @@ interface BoardState {
   activeShape: ShapeType;
   color: string;
   strokeWidth: number;
-  font: 'sans' | 'serif' | 'mono';
+  font: FontFamily;
+  fontSize: number;
+  letterSpacing: number;
+  lineHeight: number;
+  align: TextAlign;
   bold: boolean;
   italic: boolean;
+  underline: boolean;
   snapToGrid: boolean;
   shortcuts: Record<string, ShortcutConfig>;
   shortcutsOpen: boolean;
   layersOpen: boolean;
+  aiOpen: boolean;
   gridType: GridType;
   paper: PaperTheme;
   layers: Layer[];
@@ -98,7 +113,7 @@ interface BoardState {
   selectedIds: string[];
   camera: { x: number; y: number; zoom: number };
   set: (p: Partial<BoardState>) => void;
-  setShortcutKey: (tool: string, key: string) => void;
+  setShortcutKey: (tool: string, key: string) => boolean;
   toggleShortcut: (tool: string) => void;
   resetShortcuts: () => void;
   cycleGrid: () => void;
@@ -129,19 +144,25 @@ const persist = (layers: Layer[], elements: BoardElement[], paper: PaperTheme) =
 
 const saved = load();
 
-export const useBoardStore = create<BoardState>((set) => ({
+export const useBoardStore = create<BoardState>((set, get) => ({
   tool: 'pen',
   activeBrush: 'pen',
   activeShape: 'rect',
   color: '#000000',
   strokeWidth: 4,
   font: 'sans',
+  fontSize: 20,
+  letterSpacing: 0,
+  lineHeight: 1.3,
+  align: 'left',
   bold: false,
   italic: false,
+  underline: false,
   snapToGrid: false,
   shortcuts: loadKeys(),
   shortcutsOpen: false,
   layersOpen: false,
+  aiOpen: false,
   gridType: 'dots',
   paper: saved.paper || 'alabaster',
   layers: saved.layers,
@@ -151,15 +172,17 @@ export const useBoardStore = create<BoardState>((set) => ({
   selectedIds: [],
   camera: { x: 0, y: 0, zoom: 1 },
   set: (p) => set(p),
-  setShortcutKey: (tool, key) => set((s) => {
+  setShortcutKey: (tool, key) => {
     const k = key.trim().toLowerCase().slice(0, 1);
-    if (!k) return s;
-    const duplicate = Object.entries(s.shortcuts).some(([id, cfg]) => id !== tool && cfg.key.trim().toLowerCase() === k);
-    if (duplicate) return s;
-    const shortcuts = { ...s.shortcuts, [tool]: { ...s.shortcuts[tool], key: k, enabled: true } };
+    if (!k) return false;
+    const current = get().shortcuts;
+    const conflict = Object.entries(current).some(([id, cfg]) => id !== tool && cfg.key.trim().toLowerCase() === k);
+    if (conflict) return false;
+    const shortcuts = { ...current, [tool]: { ...current[tool], key: k, enabled: true } };
     try { localStorage.setItem(KEYS_STORAGE, JSON.stringify(shortcuts)); } catch {}
-    return { shortcuts };
-  }),
+    set({ shortcuts });
+    return true;
+  },
   toggleShortcut: (tool) => set((s) => {
     const shortcuts = { ...s.shortcuts, [tool]: { ...s.shortcuts[tool], enabled: !s.shortcuts[tool].enabled } };
     try { localStorage.setItem(KEYS_STORAGE, JSON.stringify(shortcuts)); } catch {}

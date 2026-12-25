@@ -2,12 +2,13 @@ import React, { useRef, useState } from 'react';
 import {
   MousePointer2, Pencil, Highlighter, Feather, Sparkles, Flame, Eraser, Square, Circle, Diamond,
   Triangle, ArrowUpRight, Star, PaintBucket, StickyNote, Type, Pipette, ImagePlus,
-  Undo2, Redo2, Grid, Magnet, Sun, Download, Trash2, ChevronUp, Maximize2, HelpCircle
+  Undo2, Redo2, Grid, Magnet, Sun, Download, Trash2, ChevronUp, Maximize2, HelpCircle, Bot, AlignLeft, AlignCenter, AlignRight, Underline
 } from 'lucide-react';
 import { Canvas } from './components/Canvas';
 import { LayersPanel } from './components/LayersPanel';
 import { ShortcutsModal } from './components/ShortcutsModal';
-import { useBoardStore, type BrushType, type ShapeType, type Tool } from './store/useBoardStore';
+import { AICopilot } from './components/AICopilot';
+import { useBoardStore, type BrushType, type FontFamily, type ShapeType, type Tool } from './store/useBoardStore';
 import { compressImage, exportToSvg, getBounds } from './utils/render';
 
 const COLORS = ['#000000', '#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'];
@@ -101,19 +102,67 @@ export function App() {
           <HelpCircle size={13} />
         </button>
 
-        {s.tool === 'text' && (
-          <div className="flex items-center gap-1 pl-2 ml-1 border-l border-[#e6e3da]">
-            {(['sans', 'serif', 'mono'] as const).map((f) => (
-              <button key={f} onClick={() => s.set({ font: f })} className={`px-2 py-0.5 rounded-md capitalize ${s.font === f ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}>{f}</button>
-            ))}
-            <button onClick={() => s.set({ bold: !s.bold })} className={`px-2 py-0.5 font-bold rounded-md ${s.bold ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}>B</button>
-            <button onClick={() => s.set({ italic: !s.italic })} className={`px-2 py-0.5 italic rounded-md ${s.italic ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}>I</button>
-          </div>
-        )}
+        <button onClick={() => s.set({ aiOpen: !s.aiOpen })} title={`Neural AI Copilot (${s.shortcuts.ai?.key.toUpperCase()})`} className={`flex items-center gap-1 px-2 py-0.5 rounded-md transition-colors ${s.aiOpen ? 'bg-[#d97757] text-white' : 'bg-[#f0eee6] hover:bg-[#e6e3da] text-[#5c5a55]'}`}>
+          <Bot size={13} /><span>AI</span>
+        </button>
       </div>
+
+      {s.tool === 'text' && (
+        <div className="fixed top-16 left-4 z-20 flex flex-wrap items-center gap-2 p-2.5 bg-[#fcfbf9]/95 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,0.06)] text-xs max-w-[92vw]">
+          <div className="flex items-center gap-1 bg-[#f2efe8] p-0.5 rounded-xl">
+            {[
+              { label: 'Title', font: 'display' as FontFamily, fontSize: 44, bold: true, letterSpacing: -0.5 },
+              { label: 'Heading', font: 'sans' as FontFamily, fontSize: 28, bold: true, letterSpacing: -0.2 },
+              { label: 'Body', font: 'sans' as FontFamily, fontSize: 18, bold: false, letterSpacing: 0 },
+              { label: 'Code', font: 'mono' as FontFamily, fontSize: 15, bold: false, letterSpacing: 0 },
+            ].map((pr) => (
+              <button key={pr.label} onClick={() => s.set(pr)} className="px-2 py-1 rounded-lg hover:bg-white text-[11px] font-medium text-[#1f1e1d] transition-colors">
+                {pr.label}
+              </button>
+            ))}
+          </div>
+
+          <select value={s.font} onChange={(e) => s.set({ font: e.target.value as FontFamily })} className="px-2 py-1 rounded-xl bg-white border border-[#e2dfd7] text-xs font-medium text-[#1f1e1d] outline-none">
+            <option value="sans">Sans (Inter)</option>
+            <option value="serif">Editorial Serif</option>
+            <option value="display">Display Title</option>
+            <option value="mono">Monospace</option>
+            <option value="hand">Handwriting</option>
+            <option value="condensed">Condensed</option>
+          </select>
+
+          <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-white border border-[#e2dfd7]" title="Font Size (px)">
+            <span className="text-[10px] text-[#8c8982]">Size</span>
+            <input type="number" min={10} max={120} value={s.fontSize} onChange={(e) => s.set({ fontSize: Math.max(10, Number(e.target.value)) })} className="w-10 text-center font-mono outline-none" />
+          </div>
+
+          <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-white border border-[#e2dfd7]" title="Letter Tracking (px)">
+            <span className="text-[10px] text-[#8c8982]">Track</span>
+            <input type="number" min={-4} max={20} step={0.5} value={s.letterSpacing} onChange={(e) => s.set({ letterSpacing: Number(e.target.value) })} className="w-10 text-center font-mono outline-none" />
+          </div>
+
+          <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-white border border-[#e2dfd7]" title="Line Height">
+            <span className="text-[10px] text-[#8c8982]">Lead</span>
+            <input type="number" min={0.8} max={3} step={0.1} value={s.lineHeight} onChange={(e) => s.set({ lineHeight: Number(e.target.value) })} className="w-10 text-center font-mono outline-none" />
+          </div>
+
+          <div className="flex items-center gap-0.5 bg-[#f2efe8] p-0.5 rounded-xl">
+            <button onClick={() => s.set({ bold: !s.bold })} className={`px-2 py-1 font-bold rounded-lg ${s.bold ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}>B</button>
+            <button onClick={() => s.set({ italic: !s.italic })} className={`px-2 py-1 italic rounded-lg ${s.italic ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}>I</button>
+            <button onClick={() => s.set({ underline: !s.underline })} className={`p-1.5 rounded-lg ${s.underline ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}><Underline size={13} /></button>
+          </div>
+
+          <div className="flex items-center gap-0.5 bg-[#f2efe8] p-0.5 rounded-xl">
+            <button onClick={() => s.set({ align: 'left' })} className={`p-1.5 rounded-lg ${s.align === 'left' ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}><AlignLeft size={13} /></button>
+            <button onClick={() => s.set({ align: 'center' })} className={`p-1.5 rounded-lg ${s.align === 'center' ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}><AlignCenter size={13} /></button>
+            <button onClick={() => s.set({ align: 'right' })} className={`p-1.5 rounded-lg ${s.align === 'right' ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}><AlignRight size={13} /></button>
+          </div>
+        </div>
+      )}
 
       <LayersPanel />
       <ShortcutsModal />
+      <AICopilot />
       <Canvas />
       <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-3 py-2 bg-[#fcfbf9]/90 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.08)] max-w-[97vw]">
         <button onClick={() => pick('cursor')} title="Select / Move" className={btn(s.tool === 'cursor')}><MousePointer2 size={16} /></button>

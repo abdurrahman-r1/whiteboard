@@ -1,0 +1,212 @@
+import { useBoardStore, type PaperTheme, type ShapeType } from '../store/useBoardStore';
+
+type Intent = 'draw_shape' | 'write_text' | 'write_title' | 'add_sticky' | 'diagram' | 'theme' | 'clear' | 'undo' | 'help';
+
+const VOCAB = [
+  'draw', 'create', 'make', 'add', 'circle', 'rect', 'rectangle', 'square', 'diamond', 'triangle', 'star', 'arrow',
+  'radius', 'size', 'write', 'text', 'type', 'title', 'heading', 'header', 'sticky', 'note', 'flowchart', 'diagram',
+  'theme', 'dark', 'light', 'blueprint', 'alabaster', 'grid', 'clear', 'wipe', 'reset', 'undo', 'help', 'what'
+];
+
+const SAMPLES: { text: string; intent: Intent }[] = [
+  { text: 'draw circle top left radius 8', intent: 'draw_shape' },
+  { text: 'create a red rectangle in the center', intent: 'draw_shape' },
+  { text: 'draw star bottom right size 60', intent: 'draw_shape' },
+  { text: 'make a diamond shape', intent: 'draw_shape' },
+  { text: 'draw triangle top right', intent: 'draw_shape' },
+  { text: 'write hello world', intent: 'write_text' },
+  { text: 'type project roadmap at center', intent: 'write_text' },
+  { text: 'write notes on the left', intent: 'write_text' },
+  { text: 'title Q4 Architecture', intent: 'write_title' },
+  { text: 'add heading System Design', intent: 'write_title' },
+  { text: 'sticky remember to deploy', intent: 'add_sticky' },
+  { text: 'add sticky note review PR', intent: 'add_sticky' },
+  { text: 'create flowchart Idea -> Build -> Ship', intent: 'diagram' },
+  { text: 'diagram Input -> Neural Net -> Output', intent: 'diagram' },
+  { text: 'switch to dark theme', intent: 'theme' },
+  { text: 'blueprint paper with grid', intent: 'theme' },
+  { text: 'clear board', intent: 'clear' },
+  { text: 'undo last action', intent: 'undo' },
+  { text: 'help', intent: 'help' },
+  { text: 'what can you do', intent: 'help' },
+];
+
+const INTENTS: Intent[] = ['draw_shape', 'write_text', 'write_title', 'add_sticky', 'diagram', 'theme', 'clear', 'undo', 'help'];
+
+function vectorize(text: string): number[] {
+  const words = text.toLowerCase().replace(/[^a-z0-9\s->]/g, ' ').split(/\s+/);
+  return VOCAB.map((v) => (words.includes(v) ? 1 : 0));
+}
+
+class MiniMLP {
+  w1: number[][];
+  b1: number[];
+  w2: number[][];
+  b2: number[];
+
+  constructor(inDim: number, hidDim: number, outDim: number) {
+    let seed = 42;
+    const rand = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return (seed / 4294967296 - 0.5) * 0.4; };
+    this.w1 = Array.from({ length: hidDim }, () => Array.from({ length: inDim }, rand));
+    this.b1 = new Array(hidDim).fill(0);
+    this.w2 = Array.from({ length: outDim }, () => Array.from({ length: hidDim }, rand));
+    this.b2 = new Array(outDim).fill(0);
+    this.train();
+  }
+
+  forward(x: number[]) {
+    const h = this.w1.map((row, i) => Math.max(0, row.reduce((acc, w, j) => acc + w * x[j], this.b1[i])));
+    const logits = this.w2.map((row, i) => row.reduce((acc, w, j) => acc + w * h[j], this.b2[i]));
+    const maxL = Math.max(...logits);
+    const exps = logits.map((l) => Math.exp(l - maxL));
+    const sum = exps.reduce((a, b) => a + b, 0);
+    return { h, probs: exps.map((e) => e / sum) };
+  }
+
+  train() {
+    const lr = 0.18;
+    for (let epoch = 0; epoch < 140; epoch++) {
+      for (const sample of SAMPLES) {
+        const x = vectorize(sample.text);
+        const yIdx = INTENTS.indexOf(sample.intent);
+        const { h, probs } = this.forward(x);
+        const dLogits = probs.map((p, i) => p - (i === yIdx ? 1 : 0));
+        const dH = new Array(h.length).fill(0);
+        for (let i = 0; i < this.w2.length; i++) {
+          for (let j = 0; j < h.length; j++) {
+            dH[j] += dLogits[i] * this.w2[i][j];
+            this.w2[i][j] -= lr * dLogits[i] * h[j];
+          }
+          this.b2[i] -= lr * dLogits[i];
+        }
+        for (let j = 0; j < h.length; j++) {
+          if (h[j] <= 0) continue;
+          for (let k = 0; k < x.length; k++) if (x[k]) this.w1[j][k] -= lr * dH[j] * x[k];
+          this.b1[j] -= lr * dH[j];
+        }
+      }
+    }
+  }
+
+  predict(text: string): { intent: Intent; confidence: number } {
+    const { probs } = this.forward(vectorize(text));
+    let best = 0;
+    for (let i = 1; i < probs.length; i++) if (probs[i] > probs[best]) best = i;
+    return { intent: INTENTS[best], confidence: probs[best] };
+  }
+}
+
+const mlp = new MiniMLP(VOCAB.length, 18, INTENTS.length);
+const COLOR_MAP: Record<string, string> = {
+  red: '#ef4444', orange: '#f97316', yellow: '#eab308', green: '#22c55e',
+  blue: '#3b82f6', purple: '#a855f7', black: '#000000', white: '#ffffff',
+};
+
+function parsePosition(q: string, cam: { x: number; y: number; zoom: number }) {
+  const [W, H] = [window.innerWidth, window.innerHeight];
+  let [sx, sy] = [W * 0.5, H * 0.45];
+  if (q.includes('left')) sx = W * 0.2;
+  if (q.includes('right')) sx = W * 0.8;
+  if (q.includes('top')) sy = H * 0.22;
+  if (q.includes('bottom')) sy = H * 0.72;
+  return { x: (sx - cam.x) / cam.zoom, y: (sy - cam.y) / cam.zoom };
+}
+
+export const HELP_TEXT = `Neural Canvas Copilot Commands:
+• Draw shapes: "draw circle top left radius 12", "draw red star bottom right size 80", "draw diamond center"
+• Write text: "write Hello World", "write Notes top right"
+• Styled Titles: "title Project Roadmap"
+• Sticky notes: "sticky Buy milk"
+• Flowcharts: "flowchart Input -> Hidden Layer -> Output"
+• Canvas style: "dark theme", "blueprint grid", "undo", "clear"`;
+
+export function runNeuralCommand(raw: string): string {
+  const q = raw.trim();
+  if (!q) return 'Type a command or "help".';
+  const low = q.toLowerCase();
+  const { intent, confidence } = mlp.predict(low);
+  const s = useBoardStore.getState();
+  const pos = parsePosition(low, s.camera);
+
+  const colorKey = Object.keys(COLOR_MAP).find((c) => new RegExp(`\\b${c}\\b`).test(low));
+  const color = colorKey ? COLOR_MAP[colorKey] : s.color;
+
+  if (intent === 'help' || low === 'help') return HELP_TEXT;
+  if (intent === 'clear') { s.clearBoard(); return 'Cleared the board.'; }
+  if (intent === 'undo') { s.undo(); return 'Undid last element.'; }
+
+  if (intent === 'theme') {
+    let paper: PaperTheme = s.paper;
+    if (low.includes('dark')) paper = 'dark';
+    else if (low.includes('blueprint')) paper = 'blueprint';
+    else if (low.includes('white') || low.includes('light')) paper = 'white';
+    else if (low.includes('alabaster')) paper = 'alabaster';
+    s.set({
+      paper,
+      color: paper === 'dark' || paper === 'blueprint' ? '#f5f4ef' : '#000000',
+      ...(low.includes('grid') ? { gridType: 'grid' } : low.includes('iso') ? { gridType: 'isometric' } : {}),
+    });
+    return `Switched canvas to ${paper} theme (${Math.round(confidence * 100)}% conf).`;
+  }
+
+  if (intent === 'diagram') {
+    const clean = q.replace(/^(create|make|draw)?\s*(a\s*)?(flowchart|diagram)\s*/i, '');
+    const steps = clean.split(/->|→|,/).map((x) => x.trim()).filter(Boolean);
+    if (steps.length < 2) return 'Try: "flowchart Step 1 -> Step 2 -> Step 3"';
+    const boxW = 140; const gap = 65;
+    const startX = pos.x - ((steps.length * boxW + (steps.length - 1) * gap) / 2);
+    let prevId: string | undefined;
+    steps.forEach((label, i) => {
+      const id = crypto.randomUUID();
+      const bx = startX + i * (boxW + gap);
+      s.addElement({ id, type: 'rect', x: bx, y: pos.y - 30, width: boxW, height: 60, text: label, color, strokeWidth: 2, filled: true });
+      if (prevId) s.addElement({ id: crypto.randomUUID(), type: 'arrow', x: bx - gap, y: pos.y, width: gap, height: 0, fromId: prevId, toId: id, color, strokeWidth: 2 });
+      prevId = id;
+    });
+    return `Generated ${steps.length}-node flowchart.`;
+  }
+
+  if (intent === 'write_title') {
+    const content = q.replace(/^(add|write|create|make)?\s*(a\s*)?(title|heading|header)\s*/i, '').trim() || 'Untitled';
+    s.addElement({
+      id: crypto.randomUUID(), type: 'text', x: pos.x, y: pos.y, text: content,
+      font: 'display', fontSize: 44, letterSpacing: -0.5, lineHeight: 1.2, align: 'center', bold: true, color, strokeWidth: 3,
+    });
+    return `Added display title "${content}".`;
+  }
+
+  if (intent === 'add_sticky') {
+    const content = q.replace(/^(add|create|make|write)?\s*(a\s*)?(sticky\s*note|sticky|note)\s*/i, '').trim() || 'Note';
+    s.addElement({ id: crypto.randomUUID(), type: 'sticky', x: pos.x - 85, y: pos.y - 75, width: 170, height: 150, text: content, color: colorKey ? color : '#fef08a', strokeWidth: 2 });
+    return `Placed sticky note "${content}".`;
+  }
+
+  if (intent === 'write_text') {
+    const content = q
+      .replace(/^(write|type|add|text)\s*/i, '')
+      .replace(/\b(at|in|on)\s+(the\s+)?(top|bottom|left|right|center)\b/gi, '')
+      .trim() || 'Text';
+    s.addElement({
+      id: crypto.randomUUID(), type: 'text', x: pos.x, y: pos.y, text: content,
+      font: s.font, fontSize: s.fontSize, letterSpacing: s.letterSpacing, lineHeight: s.lineHeight, align: s.align, bold: s.bold, italic: s.italic, underline: s.underline, color, strokeWidth: s.strokeWidth,
+    });
+    return `Wrote "${content}".`;
+  }
+
+  let shape: ShapeType = 'circle';
+  if (low.includes('rect') || low.includes('square') || low.includes('box')) shape = 'rect';
+  else if (low.includes('diamond')) shape = 'diamond';
+  else if (low.includes('triangle')) shape = 'triangle';
+  else if (low.includes('star')) shape = 'star';
+  else if (low.includes('arrow')) shape = 'arrow';
+
+  const rMatch = low.match(/radius\s*(\d+(\.\d+)?)/);
+  const sMatch = low.match(/(?:size|width)\s*(\d+(\.\d+)?)/);
+  const diam = rMatch ? Math.max(8, Number(rMatch[1]) * 2) : sMatch ? Math.max(10, Number(sMatch[1])) : 90;
+
+  s.addElement({
+    id: crypto.randomUUID(), type: shape, x: pos.x - diam / 2, y: pos.y - diam / 2,
+    width: diam, height: diam, color, strokeWidth: s.strokeWidth, filled: low.includes('fill') || low.includes('solid'),
+  });
+  return `Drew ${shape} (${Math.round(diam)}px) at ${low.match(/(top|bottom|left|right|center)/g)?.join(' ') || 'center'}.`;
+}

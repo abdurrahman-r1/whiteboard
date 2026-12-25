@@ -32,6 +32,15 @@ export function compressImage(file: File, onDone: (src: string, w: number, h: nu
   reader.readAsDataURL(file);
 }
 
+export const FONT_STACKS: Record<string, string> = {
+  sans: 'Inter, system-ui, -apple-system, sans-serif',
+  serif: 'Georgia, "Times New Roman", serif',
+  mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
+  display: '"Playfair Display", Didot, "Bodoni MT", Georgia, serif',
+  hand: '"Comic Sans MS", "Bradley Hand", "Segoe Print", cursive',
+  condensed: '"Arial Narrow", "Roboto Condensed", Impact, sans-serif',
+};
+
 export const PAPER_COLORS: Record<PaperTheme, { bg: string; grid: string }> = {
   alabaster: { bg: '#f5f4ef', grid: '#dcd9d0' },
   white: { bg: '#ffffff', grid: '#e5e7eb' },
@@ -49,8 +58,13 @@ export function getBounds(el: BoardElement) {
     return { x: x0 - 6, y: y0 - 6, w: x1 - x0 + 12, h: y1 - y0 + 12 };
   }
   if (el.type === 'text' && el.text) {
-    const fs = 14 + el.strokeWidth;
-    return { x: el.x, y: el.y - fs, w: Math.max(20, el.text.length * fs * 0.58), h: fs + 8 };
+    const fs = el.fontSize || 14 + el.strokeWidth;
+    const lines = el.text.split('\n');
+    const maxLen = Math.max(...lines.map((l) => l.length), 1);
+    const lh = fs * (el.lineHeight || 1.3);
+    const w = Math.max(24, maxLen * (fs * 0.56 + (el.letterSpacing || 0)));
+    const ox = el.align === 'center' ? el.x - w / 2 : el.align === 'right' ? el.x - w : el.x;
+    return { x: ox, y: el.y - fs, w, h: lines.length * lh + 6 };
   }
   const [w, h] = [el.width || 0, el.height || 0];
   return { x: Math.min(el.x, el.x + w), y: Math.min(el.y, el.y + h), w: Math.abs(w), h: Math.abs(h) };
@@ -195,9 +209,22 @@ export function renderElements(
           }
         }
       } else if (el.type === 'text' && el.text) {
-        const fam = el.font === 'serif' ? 'Georgia, serif' : el.font === 'mono' ? 'monospace' : 'Inter, system-ui, sans-serif';
-        ctx.font = `${el.italic ? 'italic ' : ''}${el.bold ? 'bold ' : ''}${14 + el.strokeWidth}px ${fam}`;
-        ctx.fillText(el.text, x, y);
+        const fs = el.fontSize || 14 + el.strokeWidth;
+        const fam = FONT_STACKS[el.font || 'sans'] || FONT_STACKS.sans;
+        ctx.font = `${el.italic ? 'italic ' : ''}${el.bold ? 'bold ' : ''}${fs}px ${fam}`;
+        ctx.textAlign = el.align || 'left';
+        if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${el.letterSpacing || 0}px`;
+        const lh = fs * (el.lineHeight || 1.3);
+        el.text.split('\n').forEach((line, idx) => {
+          const ly = y + idx * lh;
+          ctx.fillText(line, x, ly);
+          if (el.underline) {
+            const mw = ctx.measureText(line).width;
+            const ux = el.align === 'center' ? x - mw / 2 : el.align === 'right' ? x - mw : x;
+            ctx.fillRect(ux, ly + 3, mw, Math.max(1.5, fs * 0.06));
+          }
+        });
+        if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
       } else if (el.type === 'sticky') {
         const [sw, sh] = [w || 160, h || 140];
         ctx.fillStyle = el.color === '#000000' || el.color === '#1f1e1d' ? '#fef08a' : el.color;

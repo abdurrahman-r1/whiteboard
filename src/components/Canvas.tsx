@@ -78,6 +78,7 @@ export const Canvas: React.FC = () => {
           else if (id === 'grid') s.cycleGrid();
           else if (id === 'paper') s.cyclePaper();
           else if (id === 'layers') s.set({ layersOpen: !s.layersOpen });
+          else if (id === 'ai') s.set({ aiOpen: !s.aiOpen });
           else if (id === 'undo') s.undo();
           else if (id === 'redo') s.redo();
           else if (id === 'clear') s.clearBoard();
@@ -142,7 +143,7 @@ export const Canvas: React.FC = () => {
         else s.removeElements([txt.editId]);
       } else if (txt.val.trim()) {
         if (txt.sticky) s.addElement({ id: crypto.randomUUID(), type: 'sticky', x: snap(txt.wx), y: snap(txt.wy), width: 170, height: 150, text: txt.val.trim(), color: s.color, strokeWidth: s.strokeWidth });
-        else s.addElement({ id: crypto.randomUUID(), type: 'text', x: snap(txt.wx), y: snap(txt.wy), text: txt.val.trim(), font: s.font, bold: s.bold, italic: s.italic, color: s.color, strokeWidth: s.strokeWidth });
+        else s.addElement({ id: crypto.randomUUID(), type: 'text', x: snap(txt.wx), y: snap(txt.wy), text: txt.val.trim(), font: s.font, fontSize: s.fontSize, letterSpacing: s.letterSpacing, lineHeight: s.lineHeight, align: s.align, bold: s.bold, italic: s.italic, underline: s.underline, color: s.color, strokeWidth: s.strokeWidth });
       }
     }
     setTxt(null);

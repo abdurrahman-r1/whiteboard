@@ -123,7 +123,7 @@ export const HELP_TEXT = `AI Commands:
 • Mindmaps: "mindmap Launch Plan: Design, Engineering, Marketing, QA"
 • Shapes: "draw circle top left radius 25", "draw red star bottom right size 80"
 • Typography & Notes: "title Q4 Roadmap", "write Hello World", "sticky Review PR"
-• Canvas: "dark theme", "blueprint grid", "undo", "clear"`;
+• Canvas & Chat: "dark theme", "blueprint grid", "undo", "clear board", "clear chat"`;
 
 export function runNeuralCommand(raw: string): string {
   const q = raw.trim();
@@ -134,7 +134,9 @@ export function runNeuralCommand(raw: string): string {
   const pos = parsePosition(low, s.camera);
 
   const colorKey = Object.keys(COLOR_MAP).find((c) => new RegExp(`\\b${c}\\b`).test(low));
-  const color = colorKey ? COLOR_MAP[colorKey] : s.color;
+  const isDarkBg = s.paper === 'dark' || s.paper === 'blueprint';
+  const contrastDefault = isDarkBg ? '#f5f4ef' : '#1f1e1d';
+  const color = colorKey ? COLOR_MAP[colorKey] : (s.color === '#000000' && isDarkBg) || (s.color === '#f5f4ef' && !isDarkBg) ? contrastDefault : s.color;
 
   if (intent === 'help' || low === 'help') return HELP_TEXT;
   if (intent === 'clear') { s.clearBoard(); return 'Cleared the board.'; }
@@ -161,7 +163,7 @@ export function runNeuralCommand(raw: string): string {
     const [w, h] = [cols * 115, rows * 44];
     const id = s.addElement({ id: crypto.randomUUID(), type: 'table', x: pos.x - w / 2, y: pos.y - h / 2, width: w, height: h, tableData, color, strokeWidth: 2 });
     s.set({ selectedIds: [id], tool: 'cursor' });
-    return `Created ${rows}×${cols} table (double-click any cell to edit).`;
+    return `Done! Placed a ${rows}×${cols} table on your board. Hover any row or column border to add more, or double-click a cell to type.`;
   }
 
   if (intent === 'chart' || /\b(bar|pie|line|donut|scatter)\s*(chart|graph|plot)\b/.test(low)) {
@@ -171,23 +173,34 @@ export function runNeuralCommand(raw: string): string {
     else if (low.includes('line')) chartType = 'line';
     else if (low.includes('scatter')) chartType = 'scatter';
 
-    const clean = q.replace(/^(create|make|draw|add|plot)?\s*(a\s*)?(bar|pie|line|donut|scatter)?\s*(chart|graph|plot)\s*/i, '').trim();
+    const titleMatch = q.match(/(?:titled|named|called|title)\s+["']?([^"':,|]+)["']?/i);
+    let clean = q.replace(/^(create|make|draw|add|plot)?\s*(a\s*)?(bar|pie|line|donut|scatter)?\s*(chart|graph|plot)\s*/i, '').trim();
+    if (titleMatch) clean = clean.replace(titleMatch[0], '').trim();
+
     const labels: string[] = [];
     const values: number[] = [];
+    let chartTitle = titleMatch ? titleMatch[1].trim() : '';
+
     if (clean) {
-      clean.split(/,|;/).forEach((pair, idx) => {
-        const [lbl, valRaw] = pair.includes(':') ? pair.split(':') : [`Item ${idx + 1}`, pair];
-        const num = parseFloat((valRaw || '').replace(/[^0-9.-]/g, ''));
-        if (!Number.isNaN(num)) { labels.push(lbl.trim() || `Item ${idx + 1}`); values.push(num); }
-      });
+      if (!clean.includes(':') && !/\d/.test(clean)) {
+        chartTitle = chartTitle || clean;
+      } else {
+        clean.split(/,|;/).forEach((pair, idx) => {
+          const [lbl, valRaw] = pair.includes(':') ? pair.split(':') : [`Item ${idx + 1}`, pair];
+          const num = parseFloat((valRaw || '').replace(/[^0-9.-]/g, ''));
+          if (!Number.isNaN(num)) { labels.push(lbl.trim() || `Item ${idx + 1}`); values.push(num); }
+        });
+      }
     }
-    const chartData = values.length ? { labels, values } : { labels: ['Q1', 'Q2', 'Q3', 'Q4'], values: [30, 55, 45, 85] };
+    const chartData = { labels, values };
     const id = s.addElement({
       id: crypto.randomUUID(), type: 'chart', x: pos.x - 180, y: pos.y - 115, width: 360, height: 230,
-      chartType, chartData, text: `${chartType.toUpperCase()} CHART`, color, strokeWidth: 2,
+      chartType, chartData, text: chartTitle || 'Untitled Chart', color, strokeWidth: 2,
     });
     s.set({ selectedIds: [id], tool: 'cursor' });
-    return `Created ${chartType} chart with ${chartData.values.length} data points.`;
+    return values.length
+      ? `Done! I've plotted a ${chartType} chart${chartTitle ? ` titled "${chartTitle}"` : ''} with ${values.length} data points.`
+      : `Created an empty ${chartType} chart${chartTitle ? ` titled "${chartTitle}"` : ''} — double-click its title anytime to rename it.`;
   }
 
   if (intent === 'mermaid' || /^\s*(```)?mermaid\b/i.test(q) || /%%\{init:/i.test(q) || /-->/.test(q) || /^\s*(graph|flowchart)\s+(td|tb|lr|rl)/im.test(q)) {
@@ -250,7 +263,7 @@ export function runNeuralCommand(raw: string): string {
       id: crypto.randomUUID(), type: 'text', x: pos.x, y: pos.y, text: content,
       font: 'display', fontSize: 72, letterSpacing: -1, lineHeight: 1.1, align: 'center', bold: true, color, strokeWidth: 3,
     });
-    return `Added Big Title "${content}".`;
+    return `Added the title "${content}" in high-contrast ink.`;
   }
 
   if (intent === 'add_sticky') {
@@ -268,7 +281,7 @@ export function runNeuralCommand(raw: string): string {
       id: crypto.randomUUID(), type: 'text', x: pos.x, y: pos.y, text: content,
       font: s.font, fontSize: s.fontSize, letterSpacing: s.letterSpacing, lineHeight: s.lineHeight, align: s.align, bold: s.bold, italic: s.italic, underline: s.underline, color, strokeWidth: s.strokeWidth,
     });
-    return `Wrote "${content}".`;
+    return `Added your text "${content}" to the canvas.`;
   }
 
   let shape: ShapeType = 'circle';

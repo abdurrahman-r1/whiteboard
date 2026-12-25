@@ -1,13 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useBoardStore, type BrushType, type ShapeType, type Tool } from '../store/useBoardStore';
-import { compressImage, exportToSvg, getBounds, getTransformHandles, hitTest, renderElements, renderLatexToImage, rotatePoint } from '../utils/render';
+import { UI_THEMES, useBoardStore, type BrushType, type ShapeType, type Tool } from '../store/useBoardStore';
+import { compressImage, exportToSvg, FONT_STACKS, getBounds, getTransformHandles, hitTest, renderElements, renderLatexToImage, rotatePoint } from '../utils/render';
 
 const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star'];
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
 
+type HoverEdge = { id: string; kind: 'row-top' | 'row-bottom' | 'col-left' | 'col-right'; index: number; hx: number; hy: number };
+
 export const Canvas: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
   const s = useBoardStore();
+  const th = UI_THEMES[s.paper];
+
   const [mode, setMode] = useState<'none' | 'draw' | 'pan' | 'drag' | 'resize' | 'rotate' | 'marquee' | 'erase'>('none');
   const [resizeHandle, setResizeHandle] = useState<string>('se');
   const [space, setSpace] = useState(false);
@@ -16,6 +21,10 @@ export const Canvas: React.FC = () => {
   const [touchMid, setTouchMid] = useState<{ x: number; y: number; dist: number } | null>(null);
   const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [laser, setLaser] = useState<{ x: number; y: number; t: number }[]>([]);
+  const [hoverEdge, setHoverEdge] = useState<HoverEdge | null>(null);
+  const [hoverChartTitleId, setHoverChartTitleId] = useState<string | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; tableId: string; r: number; c: number } | null>(null);
+
   const camRef = useRef(s.camera);
   camRef.current = s.camera;
 
@@ -27,10 +36,17 @@ export const Canvas: React.FC = () => {
     c.width = window.innerWidth;
     c.height = window.innerHeight;
     const ctx = c.getContext('2d');
-    if (ctx) renderElements(ctx, s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, laser, s.editingTextId, s.editingCell, draw);
-  }, [s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, laser, s.editingTextId, s.editingCell]);
+    if (ctx) {
+      renderElements(
+        ctx, s.elements, s.layers, s.camera, s.gridType, s.paper,
+        s.selectedIds, marquee, laser, s.editingTextId, s.editingCell,
+        hoverEdge, hoverChartTitleId, s.editingChartTitleId, draw
+      );
+    }
+  }, [s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, laser, s.editingTextId, s.editingCell, hoverEdge, hoverChartTitleId, s.editingChartTitleId]);
 
   useEffect(() => { draw(); }, [draw]);
+  useEffect(() => { if (s.editingTextId) requestAnimationFrame(() => textAreaRef.current?.focus()); }, [s.editingTextId]);
 
   useEffect(() => {
     if (!laser.length) return;
@@ -57,25 +73,51 @@ export const Canvas: React.FC = () => {
     st.set({ camera: { zoom, x: (window.innerWidth - bw * zoom) / 2 - x0 * zoom, y: (window.innerHeight - bh * zoom) / 2 - y0 * zoom } });
   }, []);
 
+  const mutateTable = (tableId: string, action: 'row-above' | 'row-below' | 'col-left' | 'col-right' | 'del-row' | 'del-col', r: number, c: number) => {
+    s.updateElements((el) => {
+      if (el.id !== tableId || !el.tableData) return el;
+      let rows = el.tableData.map((row) => [...row]);
+      const cols = rows[0]?.length || 3;
+      if (action === 'row-above') rows.splice(r, 0, new Array(cols).fill(''));
+      else if (action === 'row-below') rows.splice(r + 1, 0, new Array(cols).fill(''));
+      else if (action === 'col-left') rows = rows.map((row) => { const copy = [...row]; copy.splice(c, 0, ''); return copy; });
+      else if (action === 'col-right') rows = rows.map((row) => { const copy = [...row]; copy.splice(c + 1, 0, ''); return copy; });
+      else if (action === 'del-row' && rows.length > 1) rows.splice(r, 1);
+      else if (action === 'del-col' && cols > 1) rows = rows.map((row) => { const copy = [...row]; copy.splice(c, 1); return copy; });
+      return { ...el, tableData: rows, width: rows[0].length * 115, height: rows.length * 44 };
+    });
+    setCtxMenu(null);
+    setHoverEdge(null);
+  };
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const st = useBoardStore.getState();
-      if (st.shortcutsOpen || (e.target as HTMLElement)?.tagName === 'INPUT') return;
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (st.shortcutsOpen || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        st.set({ tool: 'cursor', selectedIds: [], editingTextId: null, editingCell: null, editingChartTitleId: null, insertModal: 'none' });
+        setCtxMenu(null);
+        return;
+      }
+
+      if (st.editingChartTitleId) {
+        const cid = st.editingChartTitleId;
+        if (e.key === 'Enter') { e.preventDefault(); st.set({ editingChartTitleId: null, selectedIds: [cid], tool: 'cursor' }); }
+        else if (e.key === 'Backspace') { e.preventDefault(); st.updateElements((el) => (el.id === cid ? { ...el, text: (el.text || '').slice(0, -1) } : el)); }
+        else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); st.updateElements((el) => (el.id === cid ? { ...el, text: (el.text || '') + e.key } : el)); }
+        return;
+      }
 
       if (st.editingCell) {
         const { id, r, c } = st.editingCell;
-        const tbl = st.elements.find((el) => el.id === id);
-        const rows = tbl?.tableData || [['', '', '']];
-        const rCount = rows.length;
-        const cCount = rows[0]?.length || 3;
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          st.set({ editingCell: null, selectedIds: [id] });
-        } else if (e.key === 'Tab' || e.key === 'Enter') {
+        const rows = st.elements.find((el) => el.id === id)?.tableData || [['']];
+        const [rCount, cCount] = [rows.length, rows[0]?.length || 3];
+        if (e.key === 'Tab' || e.key === 'Enter') {
           e.preventDefault();
           const nextC = (c + 1) % cCount;
-          const nextR = nextC === 0 ? (r + 1) % rCount : r;
-          st.set({ editingCell: { id, r: nextR, c: nextC } });
+          st.set({ editingCell: { id, r: nextC === 0 ? (r + 1) % rCount : r, c: nextC } });
         } else if (e.key === 'Backspace') {
           e.preventDefault();
           st.updateElements((el) => {
@@ -96,35 +138,6 @@ export const Canvas: React.FC = () => {
         return;
       }
 
-      // Direct on-canvas typing mode
-      if (st.editingTextId) {
-        if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
-          e.preventDefault();
-          const cur = st.elements.find((el) => el.id === st.editingTextId);
-          if (cur && cur.type === 'text' && !cur.text?.trim()) st.removeElements([cur.id]);
-          st.set({ editingTextId: null });
-        } else if (e.key === 'Backspace') {
-          e.preventDefault();
-          st.updateElements((el) => (el.id === st.editingTextId ? { ...el, text: (el.text || '').slice(0, -1) } : el));
-        } else if (e.key === 'Enter' && e.shiftKey) {
-          e.preventDefault();
-          st.updateElements((el) => (el.id === st.editingTextId ? { ...el, text: (el.text || '') + '\n' } : el));
-        } else if (e.key === 'Enter') {
-          e.preventDefault();
-          const cur = st.elements.find((el) => el.id === st.editingTextId);
-          if (cur && cur.type === 'text' && !cur.text?.trim()) {
-            st.removeElements([cur.id]);
-            st.set({ editingTextId: null });
-          } else {
-            st.set({ editingTextId: null, selectedIds: cur ? [cur.id] : [], tool: 'cursor' });
-          }
-        } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-          e.preventDefault();
-          st.updateElements((el) => (el.id === st.editingTextId ? { ...el, text: (el.text || '') + e.key } : el));
-        }
-        return;
-      }
-
       const k = e.key.toLowerCase();
       if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? st.redo() : st.undo(); }
       else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); st.redo(); }
@@ -134,87 +147,69 @@ export const Canvas: React.FC = () => {
       else if (e.code === 'Space' && !e.repeat) setSpace(true);
       else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
         const match = Object.entries(st.shortcuts).find(([, cfg]) => cfg.enabled && cfg.key.toLowerCase() === k);
-        if (match) {
-          e.preventDefault();
-          const id = match[0];
-          if (id === 'snap') st.set({ snapToGrid: !st.snapToGrid });
-          else if (id === 'grid') st.cycleGrid();
-          else if (id === 'paper') st.cyclePaper();
-          else if (id === 'layers') st.set({ layersOpen: !st.layersOpen });
-          else if (id === 'ai') st.set({ aiOpen: !st.aiOpen });
-          else if (id === 'table') st.set({ insertModal: st.insertModal === 'table' ? 'none' : 'table' });
-          else if (id === 'chart') st.set({ insertModal: st.insertModal === 'chart' ? 'none' : 'chart' });
-          else if (id === 'titleBig') st.applyTextPreset('big');
-          else if (id === 'titleMed') st.applyTextPreset('medium');
-          else if (id === 'textBody') st.applyTextPreset('body');
-          else if (id === 'undo') st.undo();
-          else if (id === 'redo') st.redo();
-          else if (id === 'clear') st.clearBoard();
-          else if (id === 'saveJson') {
-            const a = document.createElement('a');
-            a.download = `whiteboard-${Date.now()}.json`;
-            a.href = URL.createObjectURL(new Blob([JSON.stringify({ layers: st.layers, elements: st.elements, paper: st.paper })], { type: 'application/json' }));
-            a.click();
-          } else if (id === 'openJson') {
-            document.getElementById('open-json-input')?.click();
-          } else if (id === 'exportPng') {
-            const c = document.getElementById('board-canvas') as HTMLCanvasElement | null;
-            if (c) { const a = document.createElement('a'); a.download = `whiteboard-${Date.now()}.png`; a.href = c.toDataURL('image/png'); a.click(); }
-          } else if (id === 'exportSvg') {
-            const a = document.createElement('a');
-            a.download = `whiteboard-${Date.now()}.svg`;
-            a.href = URL.createObjectURL(new Blob([exportToSvg(st.elements, st.layers, st.paper)], { type: 'image/svg+xml' }));
-            a.click();
-          } else {
-            const t = id as Tool;
-            st.set({ tool: t, selectedIds: [], ...(BRUSHES.includes(t as BrushType) ? { activeBrush: t as BrushType } : {}) });
-          }
+        if (!match) return;
+        e.preventDefault();
+        const id = match[0];
+        if (id === 'snap') st.set({ snapToGrid: !st.snapToGrid });
+        else if (id === 'grid') st.cycleGrid();
+        else if (id === 'paper') st.cyclePaper();
+        else if (id === 'layers') st.set({ layersOpen: !st.layersOpen });
+        else if (id === 'ai') st.set({ aiOpen: !st.aiOpen });
+        else if (id === 'table') st.set({ insertModal: st.insertModal === 'table' ? 'none' : 'table' });
+        else if (id === 'chart') st.set({ insertModal: st.insertModal === 'chart' ? 'none' : 'chart' });
+        else if (id === 'titleBig') st.applyTextPreset('big');
+        else if (id === 'titleMed') st.applyTextPreset('medium');
+        else if (id === 'textBody') st.applyTextPreset('body');
+        else if (id === 'undo') st.undo();
+        else if (id === 'redo') st.redo();
+        else if (id === 'clear') st.clearBoard();
+        else if (id === 'saveJson') {
+          const a = document.createElement('a');
+          a.download = `whiteboard-${Date.now()}.json`;
+          a.href = URL.createObjectURL(new Blob([JSON.stringify({ layers: st.layers, elements: st.elements, paper: st.paper })], { type: 'application/json' }));
+          a.click();
+        } else if (id === 'openJson') document.getElementById('open-json-input')?.click();
+        else if (id === 'exportPng') {
+          const c = document.getElementById('board-canvas') as HTMLCanvasElement | null;
+          if (c) { const a = document.createElement('a'); a.download = `whiteboard-${Date.now()}.png`; a.href = c.toDataURL('image/png'); a.click(); }
+        } else if (id === 'exportSvg') {
+          const a = document.createElement('a');
+          a.download = `whiteboard-${Date.now()}.svg`;
+          a.href = URL.createObjectURL(new Blob([exportToSvg(st.elements, st.layers, st.paper)], { type: 'image/svg+xml' }));
+          a.click();
+        } else {
+          const t = id as Tool;
+          st.set({ tool: t, selectedIds: [], ...(BRUSHES.includes(t as BrushType) ? { activeBrush: t as BrushType } : {}) });
         }
       }
     };
     const up = (e: KeyboardEvent) => { if (e.code === 'Space') setSpace(false); };
     const onPaste = (e: ClipboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       const st = useBoardStore.getState();
-      if (st.editingTextId) {
-        const txt = e.clipboardData?.getData('text');
-        if (txt) {
-          e.preventDefault();
-          st.updateElements((el) => (el.id === st.editingTextId ? { ...el, text: (el.text || '') + txt } : el));
-        }
-        return;
-      }
+      const [cx, cy] = [(window.innerWidth / 2 - st.camera.x) / st.camera.zoom, (window.innerHeight / 2 - st.camera.y) / st.camera.zoom];
       const file = Array.from(e.clipboardData?.items || []).find((i) => i.type.startsWith('image/'))?.getAsFile();
-      const cx = (window.innerWidth / 2 - st.camera.x) / st.camera.zoom;
-      const cy = (window.innerHeight / 2 - st.camera.y) / st.camera.zoom;
       if (file) {
         compressImage(file, (src, width, height) => {
-          st.addElement({ id: crypto.randomUUID(), type: 'image', x: cx - width / 2, y: cy - height / 2, width, height, src, color: st.color, strokeWidth: st.strokeWidth });
+          const id = st.addElement({ id: crypto.randomUUID(), type: 'image', x: cx - width / 2, y: cy - height / 2, width, height, src, color: st.color, strokeWidth: st.strokeWidth });
+          st.set({ selectedIds: [id], tool: 'cursor' });
         });
         return;
       }
       const clipText = e.clipboardData?.getData('text')?.trim();
       if (!clipText) return;
       const isLatex = /^\$\$[\s\S]+\$\$$/.test(clipText) || /^\$[^\n]+\$$/.test(clipText) || /\\(frac|sqrt|sum|int|alpha|beta|gamma|theta|pi|infty|cdot|times|left|right|begin|end|vec|hat|bar|partial|nabla|lim|log|sin|cos|tan|matrix|pmatrix|bmatrix)/.test(clipText);
-      const addPlainText = () => {
-        const id = st.addElement({
-          id: crypto.randomUUID(), type: 'text', x: cx - 80, y: cy, text: clipText,
-          font: st.font, fontSize: st.fontSize, letterSpacing: st.letterSpacing, lineHeight: st.lineHeight, align: st.align, bold: st.bold, italic: st.italic, underline: st.underline, color: st.color, strokeWidth: st.strokeWidth,
-        });
+      const addPlain = () => {
+        const id = st.addElement({ id: crypto.randomUUID(), type: 'text', x: cx - 80, y: cy, text: clipText, font: st.font, fontSize: st.fontSize, letterSpacing: st.letterSpacing, lineHeight: st.lineHeight, align: st.align, bold: st.bold, italic: st.italic, underline: st.underline, color: st.color, strokeWidth: st.strokeWidth });
         st.set({ selectedIds: [id], tool: 'cursor' });
       };
       if (isLatex) {
-        renderLatexToImage(
-          clipText,
-          st.color,
-          (src, width, height) => {
-            const id = st.addElement({ id: crypto.randomUUID(), type: 'math', x: cx - width / 2, y: cy - height / 2, width, height, text: clipText, src, color: st.color, strokeWidth: st.strokeWidth });
-            st.set({ selectedIds: [id], tool: 'cursor' });
-          },
-          addPlainText
-        );
-      } else {
-        addPlainText();
-      }
+        renderLatexToImage(clipText, st.color, (src, width, height) => {
+          const id = st.addElement({ id: crypto.randomUUID(), type: 'math', x: cx - width / 2, y: cy - height / 2, width, height, text: clipText, src, color: st.color, strokeWidth: st.strokeWidth });
+          st.set({ selectedIds: [id], tool: 'cursor' });
+        }, addPlain);
+      } else addPlain();
     };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('paste', onPaste);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('paste', onPaste); };
@@ -225,11 +220,10 @@ export const Canvas: React.FC = () => {
     if (!cEl) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const st = useBoardStore.getState();
       const c = camRef.current;
       const zoom = Math.min(Math.max(c.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.015 : 0.002)), 0.2), 5);
       const [wx, wy] = [(e.clientX - c.x) / c.zoom, (e.clientY - c.y) / c.zoom];
-      st.set({ camera: { zoom, x: e.clientX - wx * zoom, y: e.clientY - wy * zoom } });
+      useBoardStore.getState().set({ camera: { zoom, x: e.clientX - wx * zoom, y: e.clientY - wy * zoom } });
     };
     cEl.addEventListener('wheel', onWheel, { passive: false });
     return () => cEl.removeEventListener('wheel', onWheel);
@@ -242,26 +236,42 @@ export const Canvas: React.FC = () => {
     const cur = st.elements.find((el) => el.id === st.editingTextId);
     if (cur && cur.type === 'text' && !cur.text?.trim()) {
       st.removeElements([cur.id]);
-      st.set({ editingTextId: null, selectedIds: [] });
+      st.set({ editingTextId: null, selectedIds: [], tool: 'cursor' });
     } else {
       st.set({ editingTextId: null, selectedIds: cur ? [cur.id] : [], tool: 'cursor' });
     }
+  };
+
+  const handleContextMenu = (e: React.MouseEvent) => {
+    const pos = toWorld(e.clientX, e.clientY);
+    const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
+    if (hit && hit.type === 'table' && hit.tableData) {
+      e.preventDefault();
+      const b = getBounds(hit);
+      const [rCount, cCount] = [hit.tableData.length, hit.tableData[0]?.length || 3];
+      const r = Math.min(rCount - 1, Math.max(0, Math.floor(((pos.y - b.y) / b.h) * rCount)));
+      const c = Math.min(cCount - 1, Math.max(0, Math.floor(((pos.x - b.x) / b.w) * cCount)));
+      setCtxMenu({ x: e.clientX, y: e.clientY, tableId: hit.id, r, c });
+    } else setCtxMenu(null);
   };
 
   const handleDoubleClick = (e: React.MouseEvent) => {
     const pos = toWorld(e.clientX, e.clientY);
     const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
     if (!hit) return;
+    if (hit.type === 'chart' && pos.y <= getBounds(hit).y + 36) {
+      s.set({ editingChartTitleId: hit.id, selectedIds: [] });
+      return;
+    }
     if (hit.type === 'table' && hit.tableData) {
       const b = getBounds(hit);
-      const rCount = hit.tableData.length;
-      const cCount = hit.tableData[0]?.length || 3;
+      const [rCount, cCount] = [hit.tableData.length, hit.tableData[0]?.length || 3];
       const r = Math.min(rCount - 1, Math.max(0, Math.floor(((pos.y - b.y) / b.h) * rCount)));
       const c = Math.min(cCount - 1, Math.max(0, Math.floor(((pos.x - b.x) / b.w) * cCount)));
       s.set({ editingCell: { id: hit.id, r, c }, selectedIds: [] });
       return;
     }
-    if (hit.type === 'text' || hit.type === 'sticky' || ['rect', 'circle', 'diamond', 'triangle', 'star'].includes(hit.type)) {
+    if (['text', 'sticky', 'rect', 'circle', 'diamond', 'triangle', 'star'].includes(hit.type)) {
       s.set({ editingTextId: hit.id, selectedIds: [] });
     }
   };
@@ -284,33 +294,34 @@ export const Canvas: React.FC = () => {
   };
 
   const handleDown = (e: React.PointerEvent) => {
+    if (ctxMenu) setCtxMenu(null);
     if (touchMid) return;
+    const pos = toWorld(e.clientX, e.clientY);
+
+    if (hoverEdge && Math.hypot(pos.x - hoverEdge.hx, pos.y - hoverEdge.hy) <= 13 / s.camera.zoom) {
+      mutateTable(hoverEdge.id, hoverEdge.kind === 'row-top' ? 'row-above' : hoverEdge.kind === 'row-bottom' ? 'row-below' : hoverEdge.kind, hoverEdge.index, hoverEdge.index);
+      return;
+    }
+    if (s.editingChartTitleId) { s.set({ editingChartTitleId: null }); return; }
     if (s.editingCell) { s.set({ editingCell: null }); return; }
     if (s.editingTextId) {
-      const posCheck = toWorld(e.clientX, e.clientY);
-      const hitCheck = hitTest(s.elements, s.layers, posCheck.x, posCheck.y);
+      const hitCheck = hitTest(s.elements, s.layers, pos.x, pos.y);
       if (hitCheck && hitCheck.id === s.editingTextId) return;
       finishTextEdit();
       return;
     }
-    const pos = toWorld(e.clientX, e.clientY);
+
     if (e.button === 1 || space) { setMode('pan'); setLastPt({ x: e.clientX - s.camera.x, y: e.clientY - s.camera.y }); return; }
     if (s.tool === 'laser') { setLaser([{ x: pos.x, y: pos.y, t: performance.now() }]); setMode('draw'); return; }
 
-    // Check active single-element transform handles (rotate & 8 resize handles) first
     if (s.selectedIds.length === 1) {
       const sel = s.elements.find((el) => el.id === s.selectedIds[0]);
       if (sel && sel.type !== 'arrow') {
-        const b = getBounds(sel);
-        const handles = getTransformHandles(b, sel.rotation || 0, s.camera.zoom);
+        const handles = getTransformHandles(getBounds(sel), sel.rotation || 0, s.camera.zoom);
         const tol = 11 / s.camera.zoom;
-        if (Math.hypot(pos.x - handles.rot.x, pos.y - handles.rot.y) < tol) {
-          setMode('rotate'); setLastPt(pos); return;
-        }
+        if (Math.hypot(pos.x - handles.rot.x, pos.y - handles.rot.y) < tol) { setMode('rotate'); setLastPt(pos); return; }
         for (const hName of ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']) {
-          if (Math.hypot(pos.x - handles[hName].x, pos.y - handles[hName].y) < tol) {
-            setResizeHandle(hName); setMode('resize'); setLastPt(pos); return;
-          }
+          if (Math.hypot(pos.x - handles[hName].x, pos.y - handles[hName].y) < tol) { setResizeHandle(hName); setMode('resize'); setLastPt(pos); return; }
         }
       }
     }
@@ -339,28 +350,17 @@ export const Canvas: React.FC = () => {
 
     if (s.tool === 'text') {
       const existing = hitTest(s.elements, s.layers, pos.x, pos.y);
-      if (existing && (existing.type === 'text' || existing.type === 'math' || existing.type === 'sticky' || ['rect', 'circle', 'diamond', 'triangle', 'star'].includes(existing.type))) {
-        s.set({ selectedIds: [existing.id], editingTextId: null });
-        setMode('drag');
-        setLastPt(pos);
-        return;
+      if (existing && ['text', 'math', 'sticky', 'table', 'chart', 'rect', 'circle', 'diamond', 'triangle', 'star'].includes(existing.type)) {
+        s.set({ selectedIds: [existing.id], editingTextId: null }); setMode('drag'); setLastPt(pos); return;
       }
-      if (s.selectedIds.length) {
-        s.set({ selectedIds: [] });
-        return;
-      }
-      const id = s.addElement({
-        id: crypto.randomUUID(), type: 'text', x: snap(pos.x), y: snap(pos.y), text: '',
-        font: s.font, fontSize: s.fontSize, letterSpacing: s.letterSpacing, lineHeight: s.lineHeight, align: s.align, bold: s.bold, italic: s.italic, underline: s.underline, color: s.color, strokeWidth: s.strokeWidth,
-      });
+      if (s.selectedIds.length) { s.set({ selectedIds: [] }); return; }
+      const id = s.addElement({ id: crypto.randomUUID(), type: 'text', x: snap(pos.x), y: snap(pos.y), text: '', font: s.font, fontSize: s.fontSize, letterSpacing: s.letterSpacing, lineHeight: s.lineHeight, align: s.align, bold: s.bold, italic: s.italic, underline: s.underline, color: s.color, strokeWidth: s.strokeWidth });
       s.set({ editingTextId: id });
       return;
     }
 
     if (s.tool === 'sticky') {
-      const id = s.addElement({
-        id: crypto.randomUUID(), type: 'sticky', x: snap(pos.x), y: snap(pos.y), width: 170, height: 150, text: '', color: s.color, strokeWidth: s.strokeWidth,
-      });
+      const id = s.addElement({ id: crypto.randomUUID(), type: 'sticky', x: snap(pos.x), y: snap(pos.y), width: 170, height: 150, text: '', color: s.color, strokeWidth: s.strokeWidth });
       s.set({ editingTextId: id });
       return;
     }
@@ -377,6 +377,24 @@ export const Canvas: React.FC = () => {
     if (touchMid) return;
     if (mode === 'pan') { s.set({ camera: { ...s.camera, x: e.clientX - lastPt.x, y: e.clientY - lastPt.y } }); return; }
     const pos = toWorld(e.clientX, e.clientY);
+
+    if (mode === 'none') {
+      const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
+      setHoverChartTitleId(hit && hit.type === 'chart' && pos.y <= getBounds(hit).y + 36 ? hit.id : null);
+      if (hit && hit.type === 'table' && hit.tableData) {
+        const b = getBounds(hit);
+        const [rCount, cCount] = [hit.tableData.length, hit.tableData[0]?.length || 3];
+        const r = Math.min(rCount - 1, Math.max(0, Math.floor(((pos.y - b.y) / b.h) * rCount)));
+        const c = Math.min(cCount - 1, Math.max(0, Math.floor(((pos.x - b.x) / b.w) * cCount)));
+        const tol = 14 / s.camera.zoom;
+        if (Math.abs(pos.y - b.y) < tol) setHoverEdge({ id: hit.id, kind: 'row-top', index: 0, hx: b.x + b.w / 2, hy: b.y });
+        else if (Math.abs(pos.y - (b.y + b.h)) < tol) setHoverEdge({ id: hit.id, kind: 'row-bottom', index: rCount - 1, hx: b.x + b.w / 2, hy: b.y + b.h });
+        else if (Math.abs(pos.x - b.x) < tol) setHoverEdge({ id: hit.id, kind: 'col-left', index: 0, hx: b.x, hy: b.y + b.h / 2 });
+        else if (Math.abs(pos.x - (b.x + b.w)) < tol) setHoverEdge({ id: hit.id, kind: 'col-right', index: cCount - 1, hx: b.x + b.w, hy: b.y + b.h / 2 });
+        else setHoverEdge({ id: hit.id, kind: 'row-bottom', index: r, hx: b.x + (c + 0.5) * (b.w / cCount), hy: b.y + (r + 1) * (b.h / rCount) });
+      } else setHoverEdge(null);
+    }
+
     if (mode === 'draw' && s.tool === 'laser') { setLaser((pts) => [...pts, { x: pos.x, y: pos.y, t: performance.now() }]); return; }
     if (mode === 'erase') { const hit = hitTest(s.elements, s.layers, pos.x, pos.y); if (hit) s.removeElements([hit.id]); }
     else if (mode === 'marquee' && marquee) setMarquee({ ...marquee, w: pos.x - marquee.x, h: pos.y - marquee.y });
@@ -384,8 +402,7 @@ export const Canvas: React.FC = () => {
       s.updateElements((el) => {
         if (el.id !== s.selectedIds[0]) return el;
         const b = getBounds(el);
-        const [cx, cy] = [b.x + b.w / 2, b.y + b.h / 2];
-        let angle = Math.atan2(pos.y - cy, pos.x - cx) + Math.PI / 2;
+        let angle = Math.atan2(pos.y - (b.y + b.h / 2), pos.x - (b.x + b.w / 2)) + Math.PI / 2;
         if (e.shiftKey) angle = Math.round(angle / (Math.PI / 12)) * (Math.PI / 12);
         return { ...el, rotation: angle };
       });
@@ -398,13 +415,11 @@ export const Canvas: React.FC = () => {
         const sx = resizeHandle.includes('w') ? -local.x : resizeHandle.includes('e') ? local.x : 0;
         const sy = resizeHandle.includes('n') ? -local.y : resizeHandle.includes('s') ? local.y : 0;
         if (el.type === 'text') {
-          const curFs = el.fontSize || 20;
-          const scale = Math.max(0.25, (b.h + sy) / Math.max(16, b.h));
-          const nextFs = Math.min(220, Math.max(10, Math.round(curFs * scale)));
+          const nextFs = Math.min(220, Math.max(10, Math.round((el.fontSize || 20) * Math.max(0.25, (b.h + sy) / Math.max(16, b.h)))));
           const nextTrack = resizeHandle === 'e' || resizeHandle === 'w' ? Math.max(-4, Math.min(30, Number(((el.letterSpacing || 0) + sx * 0.08).toFixed(1)))) : el.letterSpacing;
           return { ...el, fontSize: nextFs, letterSpacing: nextTrack };
         }
-        return { ...el, width: Math.max(20, (el.width || b.w) + sx), height: Math.max(20, (el.height || b.h) + sy) };
+        return { ...el, width: Math.max(40, (el.width || b.w) + sx), height: Math.max(30, (el.height || b.h) + sy) };
       });
       setLastPt(pos);
     } else if (mode === 'drag' && s.selectedIds.length) {
@@ -433,16 +448,12 @@ export const Canvas: React.FC = () => {
     if (mode === 'marquee' && marquee) {
       const [mx, my, mw, mh] = [Math.min(marquee.x, marquee.x + marquee.w), Math.min(marquee.y, marquee.y + marquee.h), Math.abs(marquee.w), Math.abs(marquee.h)];
       const vis = new Set(s.layers.filter((l) => l.visible).map((l) => l.id));
-      const ids = s.elements.filter((el) => {
-        if (!vis.has(el.layerId)) return false;
-        const b = getBounds(el);
-        return b.x < mx + mw && b.x + b.w > mx && b.y < my + mh && b.y + b.h > my;
-      }).map((el) => el.id);
+      const ids = s.elements.filter((el) => vis.has(el.layerId) && (() => { const b = getBounds(el); return b.x < mx + mw && b.x + b.w > mx && b.y < my + mh && b.y + b.h > my; })()).map((el) => el.id);
       s.set({ selectedIds: ids }); setMarquee(null);
     }
     setMode('none');
   };
-
+  const editingTextEl = s.editingTextId ? s.elements.find((el) => el.id === s.editingTextId && el.type === 'text') : null;
   const cursor = mode === 'pan' || mode === 'drag' ? 'cursor-grabbing' : space || s.tool === 'cursor' ? 'cursor-default' : s.tool === 'eyedropper' ? 'cursor-copy' : s.tool === 'text' ? 'cursor-text' : 'cursor-crosshair';
 
   return (
@@ -455,11 +466,56 @@ export const Canvas: React.FC = () => {
         onPointerMove={handleMove}
         onPointerUp={handleUp}
         onDoubleClick={handleDoubleClick}
+        onContextMenu={handleContextMenu}
         onTouchStart={(e) => { if (e.touches.length === 2) { setMode('none'); const [t1, t2] = [e.touches[0], e.touches[1]]; setTouchMid({ x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2, dist: Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) }); } }}
         onTouchMove={(e) => { if (e.touches.length === 2 && touchMid) { const [t1, t2] = [e.touches[0], e.touches[1]]; const [mx, my] = [(t1.clientX + t2.clientX) / 2, (t1.clientY + t2.clientY) / 2]; const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY); const zoom = Math.min(Math.max(s.camera.zoom * (dist / (touchMid.dist || dist)), 0.2), 5); const [wx, wy] = [(touchMid.x - s.camera.x) / s.camera.zoom, (touchMid.y - s.camera.y) / s.camera.zoom]; s.set({ camera: { zoom, x: mx - wx * zoom, y: my - wy * zoom } }); setTouchMid({ x: mx, y: my, dist }); } }}
         onTouchEnd={() => setTouchMid(null)}
         className={`block w-screen h-screen touch-none ${cursor}`}
       />
+      {editingTextEl && (() => {
+        const fs = (editingTextEl.fontSize || 20) * s.camera.zoom;
+        const lines = (editingTextEl.text || '').split('\n');
+        return (
+          <textarea
+            ref={textAreaRef}
+            value={editingTextEl.text || ''}
+            rows={Math.max(1, lines.length)}
+            cols={Math.max(8, ...lines.map((l) => l.length + 2))}
+            onPointerDown={(e) => e.stopPropagation()}
+            onChange={(e) => s.updateElements((el) => (el.id === editingTextEl.id ? { ...el, text: e.target.value } : el))}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === 'Escape') { e.preventDefault(); s.set({ editingTextId: null, selectedIds: [], tool: 'cursor' }); }
+              else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); finishTextEdit(); }
+            }}
+            style={{
+              left: editingTextEl.x * s.camera.zoom + s.camera.x,
+              top: (editingTextEl.y - (editingTextEl.fontSize || 20) * 0.88) * s.camera.zoom + s.camera.y,
+              fontSize: `${fs}px`,
+              lineHeight: editingTextEl.lineHeight || 1.3,
+              letterSpacing: `${(editingTextEl.letterSpacing || 0) * s.camera.zoom}px`,
+              fontFamily: FONT_STACKS[editingTextEl.font || 'sans'],
+              fontWeight: editingTextEl.bold ? 700 : 400,
+              fontStyle: editingTextEl.italic ? 'italic' : 'normal',
+              textDecoration: editingTextEl.underline ? 'underline' : 'none',
+              textAlign: editingTextEl.align || 'left',
+              color: editingTextEl.color,
+            }}
+            className="fixed z-30 select-text bg-transparent border border-dashed border-[#2563eb] rounded-md outline-none resize-none overflow-hidden px-1 py-0"
+          />
+        );
+      })()}
+      {ctxMenu && (
+        <div style={{ left: ctxMenu.x, top: ctxMenu.y }} onPointerDown={(e) => e.stopPropagation()} className={`fixed z-50 w-44 py-1.5 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-xl shadow-xl text-xs`}>
+          <button onClick={() => mutateTable(ctxMenu.tableId, 'row-above', ctxMenu.r, ctxMenu.c)} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Insert row above</button>
+          <button onClick={() => mutateTable(ctxMenu.tableId, 'row-below', ctxMenu.r, ctxMenu.c)} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Insert row below</button>
+          <button onClick={() => mutateTable(ctxMenu.tableId, 'col-left', ctxMenu.r, ctxMenu.c)} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Insert column left</button>
+          <button onClick={() => mutateTable(ctxMenu.tableId, 'col-right', ctxMenu.r, ctxMenu.c)} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Insert column right</button>
+          <div className={`my-1 border-t ${th.border}`} />
+          <button onClick={() => mutateTable(ctxMenu.tableId, 'del-row', ctxMenu.r, ctxMenu.c)} className="w-full text-left px-3 py-1.5 text-red-500 hover:bg-red-500/10">Delete row</button>
+          <button onClick={() => mutateTable(ctxMenu.tableId, 'del-col', ctxMenu.r, ctxMenu.c)} className="w-full text-left px-3 py-1.5 text-red-500 hover:bg-red-500/10">Delete column</button>
+        </div>
+      )}
     </div>
   );
 };

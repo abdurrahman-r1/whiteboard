@@ -123,6 +123,7 @@ interface BoardState {
   aiOpen: boolean;
   editingTextId: string | null;
   editingCell: { id: string; r: number; c: number } | null;
+  editingChartTitleId: string | null;
   insertModal: 'none' | 'table' | 'chart';
   gridType: GridType;
   paper: PaperTheme;
@@ -187,6 +188,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   aiOpen: false,
   editingTextId: null,
   editingCell: null,
+  editingChartTitleId: null,
   insertModal: 'none',
   gridType: 'dots',
   paper: saved.paper || 'alabaster',

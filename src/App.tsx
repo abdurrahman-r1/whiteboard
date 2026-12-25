@@ -34,15 +34,15 @@ export function App() {
   const [tblRows, setTblRows] = useState(3);
   const [tblCols, setTblCols] = useState(3);
   const [chartKind, setChartKind] = useState<ChartType>('bar');
-  const [chartTitle, setChartTitle] = useState('Quarterly Metrics');
-  const [chartRaw, setChartRaw] = useState('Q1: 35, Q2: 68, Q3: 52, Q4: 90');
+  const [chartTitle, setChartTitle] = useState('');
+  const [chartRaw, setChartRaw] = useState('');
   const th = UI_THEMES[s.paper];
 
   const insertCustomTable = () => {
     const r = Math.min(12, Math.max(1, tblRows));
     const c = Math.min(10, Math.max(1, tblCols));
-    const tableData = Array.from({ length: r }, (_, ri) =>
-      Array.from({ length: c }, (_, ci) => (ri === 0 ? `Header ${ci + 1}` : ''))
+    const tableData = Array.from({ length: r }, () =>
+      Array.from({ length: c }, () => '')
     );
     const [w, h] = [c * 115, r * 44];
     const cx = (window.innerWidth / 2 - s.camera.x) / s.camera.zoom;
@@ -59,7 +59,7 @@ export function App() {
       const num = parseFloat((valRaw || '').replace(/[^0-9.-]/g, ''));
       if (!Number.isNaN(num)) { labels.push(lbl.trim() || `Item ${idx + 1}`); values.push(num); }
     });
-    const chartData = values.length ? { labels, values } : { labels: ['A', 'B', 'C'], values: [40, 70, 55] };
+    const chartData = values.length ? { labels, values } : { labels: [], values: [] };
     const cx = (window.innerWidth / 2 - s.camera.x) / s.camera.zoom;
     const cy = (window.innerHeight / 2 - s.camera.y) / s.camera.zoom;
     const id = s.addElement({

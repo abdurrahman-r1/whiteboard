@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Bot, Send, Sparkles, X } from 'lucide-react';
+import { Bot, Check, Copy, CornerDownLeft, Send, Sparkles, X } from 'lucide-react';
 import { UI_THEMES, useBoardStore } from '../store/useBoardStore';
 import { runNeuralCommand } from '../utils/neuralAgent';
 
 export const AICopilot: React.FC = () => {
   const s = useBoardStore();
   const [prompt, setPrompt] = useState('');
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [log, setLog] = useState<{ role: 'user' | 'ai'; text: string }[]>([
     { role: 'ai', text: "Type 'help' for commands." },
   ]);
@@ -16,6 +17,12 @@ export const AICopilot: React.FC = () => {
     const reply = runNeuralCommand(text);
     setLog((prev) => [...prev.slice(-16), { role: 'user', text }, { role: 'ai', text: reply }]);
     setPrompt('');
+  };
+
+  const copyMsg = (text: string, idx: number) => {
+    navigator.clipboard?.writeText(text);
+    setCopiedIdx(idx);
+    setTimeout(() => setCopiedIdx((cur) => (cur === idx ? null : cur)), 1400);
   };
 
   if (!s.aiOpen) {
@@ -52,13 +59,35 @@ export const AICopilot: React.FC = () => {
         {log.map((m, i) => (
           <div
             key={i}
-            className={
+            className={`group relative ${
               m.role === 'user'
-                ? 'ml-8 px-3 py-2 rounded-2xl rounded-br-sm bg-[#d97757] text-white font-medium shadow-xs whitespace-pre-wrap break-words'
-                : `mr-4 p-3 rounded-2xl rounded-bl-sm border ${th.border} ${th.card} ${th.muted} whitespace-pre-line leading-relaxed`
-            }
+                ? 'ml-8 px-3 py-2 pr-12 rounded-2xl rounded-br-sm bg-[#d97757] text-white font-medium shadow-xs whitespace-pre-wrap break-words'
+                : `mr-4 p-3 pr-12 rounded-2xl rounded-bl-sm border ${th.border} ${th.card} ${th.muted} whitespace-pre-line leading-relaxed`
+            }`}
           >
-            {m.text}
+            <span>{m.text}</span>
+            <div className="absolute top-1.5 right-1.5 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+              <button
+                type="button"
+                onClick={() => copyMsg(m.text, i)}
+                title="Copy message"
+                className={`p-1 rounded-lg backdrop-blur-xs transition-colors ${
+                  m.role === 'user' ? 'hover:bg-white/20 text-white' : `${th.sub} ${th.text} hover:opacity-80`
+                }`}
+              >
+                {copiedIdx === i ? <Check size={11} /> : <Copy size={11} />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPrompt(m.text)}
+                title="Paste into prompt"
+                className={`p-1 rounded-lg backdrop-blur-xs transition-colors ${
+                  m.role === 'user' ? 'hover:bg-white/20 text-white' : `${th.sub} ${th.text} hover:opacity-80`
+                }`}
+              >
+                <CornerDownLeft size={11} />
+              </button>
+            </div>
           </div>
         ))}
       </div>

@@ -132,7 +132,7 @@ export function runNeuralCommand(raw: string): string {
   if (intent === 'clear') { s.clearBoard(); return 'Cleared the board.'; }
   if (intent === 'undo') { s.undo(); return 'Undid last element.'; }
 
-  if (intent === 'mermaid' || low.startsWith('mermaid') || /-->/.test(q) || /^graph\s+(td|lr)/i.test(q)) {
+  if (intent === 'mermaid' || /^\s*(```)?mermaid\b/i.test(q) || /%%\{init:/i.test(q) || /-->/.test(q) || /^\s*(graph|flowchart)\s+(td|tb|lr|rl)/im.test(q)) {
     return renderMermaidDiagram(q, pos, color);
   }
 

@@ -37,12 +37,17 @@ function parseNodeToken(raw: string): { key: string; label: string; shape: Shape
 export function renderMermaidDiagram(raw: string, origin: { x: number; y: number }, fallbackColor: string): string {
   const s = useBoardStore.getState();
   const cleaned = raw
-    .replace(/^```mermaid\s*/i, '')
+    .replace(/^```(?:mermaid)?\s*/i, '')
     .replace(/```\s*$/i, '')
+    .replace(/^mermaid\s*$/gim, '')
     .replace(/%%\{[\s\S]*?\}%%/g, '')
     .replace(/%%.*$/gm, '');
 
-  const lines = cleaned.split(/\r?\n|;/).map((l) => l.trim()).filter(Boolean);
+  const lines = cleaned
+    .split(/\r?\n/)
+    .flatMap((line) => (/^(?:classDef|class|style|subgraph|graph|flowchart)\b/i.test(line.trim()) ? [line] : line.split(';')))
+    .map((l) => l.replace(/;+$/, '').trim())
+    .filter(Boolean);
   let outerDir: 'LR' | 'TD' = 'TD';
   const nodes = new Map<string, MNode>();
   const edges: MEdge[] = [];

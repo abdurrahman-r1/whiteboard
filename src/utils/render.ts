@@ -13,6 +13,25 @@ export function getCachedImage(src: string, onLoad?: () => void) {
   return img;
 }
 
+export function compressImage(file: File, onDone: (src: string, w: number, h: number) => void) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const sc = Math.min(1, 800 / Math.max(img.width, img.height));
+      const [w, h] = [Math.round(img.width * sc), Math.round(img.height * sc)];
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      c.getContext('2d')?.drawImage(img, 0, 0, w, h);
+      const disp = Math.min(1, 420 / Math.max(w, h));
+      onDone(c.toDataURL('image/webp', 0.8), Math.round(w * disp), Math.round(h * disp));
+    };
+    img.src = reader.result as string;
+  };
+  reader.readAsDataURL(file);
+}
+
 export const PAPER_COLORS: Record<PaperTheme, { bg: string; grid: string }> = {
   alabaster: { bg: '#f5f4ef', grid: '#dcd9d0' },
   white: { bg: '#ffffff', grid: '#e5e7eb' },
@@ -37,6 +56,18 @@ export function getBounds(el: BoardElement) {
   return { x: Math.min(el.x, el.x + w), y: Math.min(el.y, el.y + h), w: Math.abs(w), h: Math.abs(h) };
 }
 
+export function getAnchor(el: BoardElement, tx: number, ty: number) {
+  const b = getBounds(el);
+  const [cx, cy] = [b.x + b.w / 2, b.y + b.h / 2];
+  const pts = [
+    { x: cx, y: b.y },
+    { x: b.x + b.w, y: cy },
+    { x: cx, y: b.y + b.h },
+    { x: b.x, y: cy },
+  ];
+  return pts.reduce((best, p) => (Math.hypot(p.x - tx, p.y - ty) < Math.hypot(best.x - tx, best.y - ty) ? p : best), pts[0]);
+}
+
 export function hitTest(elements: BoardElement[], layers: Layer[], wx: number, wy: number) {
   const vis = new Set(layers.filter((l) => l.visible).map((l) => l.id));
   for (let i = elements.length - 1; i >= 0; i--) {
@@ -47,16 +78,19 @@ export function hitTest(elements: BoardElement[], layers: Layer[], wx: number, w
   return null;
 }
 
-function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, lineH: number) {
-  let line = '', cy = y;
-  for (const word of text.split(/\s+/)) {
+function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, lineH: number, center = false) {
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
     const test = line ? `${line} ${word}` : word;
-    if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, cy); line = word; cy += lineH; }
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = word; }
     else line = test;
   }
-  if (line) ctx.fillText(line, x, cy);
+  if (line) lines.push(line);
+  const startY = center ? y - ((lines.length - 1) * lineH) / 2 : y;
+  lines.forEach((l, idx) => ctx.fillText(l, x, startY + idx * lineH));
 }
-
 export function renderElements(
   ctx: CanvasRenderingContext2D,
   elements: BoardElement[],
@@ -66,6 +100,7 @@ export function renderElements(
   paper: PaperTheme,
   selectedIds: string[],
   marquee: { x: number; y: number; w: number; h: number } | null,
+  laser: { x: number; y: number; t: number }[],
   redraw: () => void
 ) {
   const { width: W, height: H } = ctx.canvas;
@@ -100,6 +135,7 @@ export function renderElements(
   ctx.save();
   ctx.translate(camera.x, camera.y);
   ctx.scale(camera.zoom, camera.zoom);
+  const elMap = new Map(elements.map((e) => [e.id, e]));
 
   for (const layer of layers) {
     if (!layer.visible) continue;
@@ -112,7 +148,17 @@ export function renderElements(
       ctx.strokeStyle = el.color;
       ctx.lineWidth = el.strokeWidth || 2;
       ctx.lineJoin = ctx.lineCap = 'round';
-      const [w, h] = [el.width || 0, el.height || 0];
+      let [x, y, w, h] = [el.x, el.y, el.width || 0, el.height || 0];
+
+      if (el.type === 'arrow' && (el.fromId || el.toId)) {
+        const fromEl = el.fromId ? elMap.get(el.fromId) : undefined;
+        const toEl = el.toId ? elMap.get(el.toId) : undefined;
+        const fb = fromEl ? getBounds(fromEl) : null;
+        const tb = toEl ? getBounds(toEl) : null;
+        const p1 = fromEl ? getAnchor(fromEl, tb ? tb.x + tb.w / 2 : x + w, tb ? tb.y + tb.h / 2 : y + h) : { x, y };
+        const p2 = toEl ? getAnchor(toEl, fb ? fb.x + fb.w / 2 : x, fb ? fb.y + fb.h / 2 : y) : { x: x + w, y: y + h };
+        x = p1.x; y = p1.y; w = p2.x - p1.x; h = p2.y - p1.y;
+      }
 
       if (['pen', 'calligraphy', 'chalk', 'highlighter'].includes(el.type) && el.points?.length) {
         const isHi = el.type === 'highlighter';
@@ -151,50 +197,56 @@ export function renderElements(
       } else if (el.type === 'text' && el.text) {
         const fam = el.font === 'serif' ? 'Georgia, serif' : el.font === 'mono' ? 'monospace' : 'Inter, system-ui, sans-serif';
         ctx.font = `${el.italic ? 'italic ' : ''}${el.bold ? 'bold ' : ''}${14 + el.strokeWidth}px ${fam}`;
-        ctx.fillText(el.text, el.x, el.y);
+        ctx.fillText(el.text, x, y);
       } else if (el.type === 'sticky') {
         const [sw, sh] = [w || 160, h || 140];
-        ctx.fillStyle = el.color === '#1f1e1d' ? '#fef08a' : el.color;
-        ctx.beginPath(); ctx.roundRect(el.x, el.y, sw, sh, 10); ctx.fill();
+        ctx.fillStyle = el.color === '#000000' || el.color === '#1f1e1d' ? '#fef08a' : el.color;
+        ctx.beginPath(); ctx.roundRect(x, y, sw, sh, 10); ctx.fill();
         if (el.text) {
           ctx.fillStyle = '#1f1e1d';
           ctx.font = '15px Inter, system-ui, sans-serif';
-          wrapText(ctx, el.text, el.x + 14, el.y + 28, Math.abs(sw) - 28, 20);
+          wrapText(ctx, el.text, x + 14, y + 28, Math.abs(sw) - 28, 20);
         }
       } else if (el.type === 'image' && el.src) {
         const img = getCachedImage(el.src, redraw);
-        if (img.complete && img.naturalWidth) ctx.drawImage(img, el.x, el.y, w || img.naturalWidth, h || img.naturalHeight);
+        if (img.complete && img.naturalWidth) ctx.drawImage(img, x, y, w || img.naturalWidth, h || img.naturalHeight);
       } else if (w || h) {
         ctx.beginPath();
-        if (el.type === 'rect') ctx.roundRect(el.x, el.y, w, h, 8);
-        else if (el.type === 'circle') ctx.ellipse(el.x + w / 2, el.y + h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, 0, Math.PI * 2);
-        else if (el.type === 'diamond') { ctx.moveTo(el.x + w / 2, el.y); ctx.lineTo(el.x + w, el.y + h / 2); ctx.lineTo(el.x + w / 2, el.y + h); ctx.lineTo(el.x, el.y + h / 2); ctx.closePath(); }
-        else if (el.type === 'triangle') { ctx.moveTo(el.x + w / 2, el.y); ctx.lineTo(el.x + w, el.y + h); ctx.lineTo(el.x, el.y + h); ctx.closePath(); }
+        if (el.type === 'rect') ctx.roundRect(x, y, w, h, 8);
+        else if (el.type === 'circle') ctx.ellipse(x + w / 2, y + h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, 0, Math.PI * 2);
+        else if (el.type === 'diamond') { ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w, y + h / 2); ctx.lineTo(x + w / 2, y + h); ctx.lineTo(x, y + h / 2); ctx.closePath(); }
+        else if (el.type === 'triangle') { ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.closePath(); }
         else if (el.type === 'arrow') {
-          const [ex, ey, a] = [el.x + w, el.y + h, Math.atan2(h, w)];
-          ctx.moveTo(el.x, el.y); ctx.lineTo(ex, ey);
+          const [ex, ey, a] = [x + w, y + h, Math.atan2(h, w)];
+          ctx.moveTo(x, y); ctx.lineTo(ex, ey);
           ctx.lineTo(ex - 14 * Math.cos(a - 0.52), ey - 14 * Math.sin(a - 0.52));
           ctx.moveTo(ex, ey); ctx.lineTo(ex - 14 * Math.cos(a + 0.52), ey - 14 * Math.sin(a + 0.52));
         } else if (el.type === 'star') {
-          const [cx, cy, rx, ry] = [el.x + w / 2, el.y + h / 2, Math.abs(w / 2), Math.abs(h / 2)];
+          const [cx, cy, rx, ry] = [x + w / 2, y + h / 2, Math.abs(w / 2), Math.abs(h / 2)];
           for (let i = 0; i < 10; i++) {
             const [r, a] = [i % 2 === 0 ? 1 : 0.42, (i * Math.PI) / 5 - Math.PI / 2];
             i === 0 ? ctx.moveTo(cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r) : ctx.lineTo(cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r);
           }
           ctx.closePath();
         }
-        if (el.filled && el.type !== 'arrow') { ctx.save(); ctx.globalAlpha *= 0.25; ctx.fill(); ctx.restore(); }
+        if (el.filled && el.type !== 'arrow') { ctx.save(); ctx.globalAlpha *= 0.22; ctx.fill(); ctx.restore(); }
         ctx.stroke();
-      }
 
+        if (el.text && el.type !== 'arrow') {
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = '14px Inter, system-ui, sans-serif';
+          wrapText(ctx, el.text, x + w / 2, y + h / 2, Math.max(40, Math.abs(w) - 16), 18, true);
+        }
+      }
       if (selectedIds.includes(el.id)) {
-        const b = getBounds(el);
+        const b = getBounds({ ...el, x, y, width: w, height: h });
         ctx.strokeStyle = '#d97757';
         ctx.lineWidth = 1.5 / camera.zoom;
         ctx.setLineDash([4 / camera.zoom, 4 / camera.zoom]);
         ctx.strokeRect(b.x, b.y, b.w, b.h);
         ctx.setLineDash([]);
-        if (selectedIds.length === 1 && el.width !== undefined) {
+        if (selectedIds.length === 1 && el.width !== undefined && el.type !== 'arrow') {
           ctx.fillStyle = '#d97757';
           ctx.fillRect(b.x + b.w - 4 / camera.zoom, b.y + b.h - 4 / camera.zoom, 8 / camera.zoom, 8 / camera.zoom);
         }
@@ -211,24 +263,52 @@ export function renderElements(
     ctx.fillRect(marquee.x, marquee.y, marquee.w, marquee.h);
     ctx.strokeRect(marquee.x, marquee.y, marquee.w, marquee.h);
   }
+
+  const now = performance.now();
+  for (let i = 1; i < laser.length; i++) {
+    const age = (now - laser[i].t) / 1200;
+    if (age >= 1) continue;
+    ctx.strokeStyle = `rgba(239, 68, 68, ${1 - age})`;
+    ctx.lineWidth = (6 * (1 - age)) / camera.zoom;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(laser[i - 1].x, laser[i - 1].y);
+    ctx.lineTo(laser[i].x, laser[i].y);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
-export function compressImage(file: File, onDone: (src: string, w: number, h: number) => void) {
-  const reader = new FileReader();
-  reader.onload = () => {
-    const img = new Image();
-    img.onload = () => {
-      const sc = Math.min(1, 800 / Math.max(img.width, img.height));
-      const [w, h] = [Math.round(img.width * sc), Math.round(img.height * sc)];
-      const c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
-      c.getContext('2d')?.drawImage(img, 0, 0, w, h);
-      const disp = Math.min(1, 420 / Math.max(w, h));
-      onDone(c.toDataURL('image/webp', 0.8), Math.round(w * disp), Math.round(h * disp));
-    };
-    img.src = reader.result as string;
-  };
-  reader.readAsDataURL(file);
+export function exportToSvg(elements: BoardElement[], layers: Layer[], paper: PaperTheme): string {
+  const vis = new Set(layers.filter((l) => l.visible).map((l) => l.id));
+  const els = elements.filter((e) => vis.has(e.layerId));
+  let [x0, y0, x1, y1] = new Array(0, 0, 800, 600);
+  if (els.length) {
+    [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const el of els) {
+      const b = getBounds(el);
+      if (b.x < x0) x0 = b.x - 20; if (b.y < y0) y0 = b.y - 20;
+      if (b.x + b.w > x1) x1 = b.x + b.w + 20; if (b.y + b.h > y1) y1 = b.y + b.h + 20;
+    }
+  }
+  const tag = String.fromCharCode(60);
+  const body = els.map((el) => {
+    const [w, h] = [el.width || 0, el.height || 0];
+    if (el.points?.length) {
+      const d = el.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0]} ${p[1]}`).join(' ');
+      return `${tag}path d="${d}" fill="none" stroke="${el.color}" stroke-width="${el.strokeWidth}" stroke-linecap="round" opacity="${el.type === 'highlighter' ? 0.35 : 1}"/>`;
+    }
+    if (el.type === 'text' && el.text) {
+      const safe = el.text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      return `${tag}text x="${el.x}" y="${el.y}" fill="${el.color}" font-size="${14 + el.strokeWidth}" font-family="sans-serif">${safe}${tag}/text>`;
+    }
+    if (el.type === 'circle') {
+      return `${tag}ellipse cx="${el.x + w / 2}" cy="${el.y + h / 2}" rx="${Math.abs(w / 2)}" ry="${Math.abs(h / 2)}" fill="${el.filled ? el.color : 'none'}" fill-opacity="0.22" stroke="${el.color}" stroke-width="${el.strokeWidth}"/>`;
+    }
+    if (w || h) {
+      return `${tag}rect x="${Math.min(el.x, el.x + w)}" y="${Math.min(el.y, el.y + h)}" width="${Math.abs(w)}" height="${Math.abs(h)}" rx="8" fill="${el.filled ? el.color : 'none'}" fill-opacity="0.22" stroke="${el.color}" stroke-width="${el.strokeWidth}"/>`;
+    }
+    return '';
+  }).join('');
+  return `${tag}svg xmlns="http://w3.org" viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" style="background:${PAPER_COLORS[paper].bg}">${body}${tag}/svg>`;
 }

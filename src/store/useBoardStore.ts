@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 export type ShapeType = 'rect' | 'circle' | 'diamond' | 'triangle' | 'arrow' | 'star';
 export type BrushType = 'pen' | 'calligraphy' | 'chalk' | 'highlighter';
-export type Tool = 'cursor' | BrushType | 'eraser' | ShapeType | 'fill' | 'sticky' | 'text' | 'eyedropper';
+export type Tool = 'cursor' | BrushType | 'eraser' | ShapeType | 'fill' | 'sticky' | 'text' | 'laser' | 'eyedropper';
 export type GridType = 'dots' | 'grid' | 'isometric';
 export type PaperTheme = 'alabaster' | 'white' | 'blueprint' | 'dark';
 
@@ -17,6 +17,8 @@ export interface BoardElement {
   height?: number;
   points?: number[][];
   isStraightLine?: boolean;
+  fromId?: string;
+  toId?: string;
   text?: string;
   font?: 'sans' | 'serif' | 'mono';
   bold?: boolean;
@@ -36,6 +38,7 @@ interface BoardState {
   font: 'sans' | 'serif' | 'mono';
   bold: boolean;
   italic: boolean;
+  snapToGrid: boolean;
   gridType: GridType;
   paper: PaperTheme;
   layers: Layer[];
@@ -83,6 +86,7 @@ export const useBoardStore = create<BoardState>((set) => ({
   font: 'sans',
   bold: false,
   italic: false,
+  snapToGrid: false,
   gridType: 'dots',
   paper: saved.paper || 'alabaster',
   layers: saved.layers,
@@ -97,7 +101,7 @@ export const useBoardStore = create<BoardState>((set) => ({
     const order: PaperTheme[] = ['alabaster', 'white', 'blueprint', 'dark'];
     const paper = order[(order.indexOf(s.paper) + 1) % order.length];
     persist(s.layers, s.elements, paper);
-    return { paper, color: paper === 'dark' || paper === 'blueprint' ? '#f5f4ef' : '#1f1e1d' };
+    return { paper, color: paper === 'dark' || paper === 'blueprint' ? '#f5f4ef' : '#000000' };
   }),
   addLayer: () => set((s) => {
     const id = crypto.randomUUID();
@@ -155,6 +159,8 @@ export const useBoardStore = create<BoardState>((set) => ({
     const copies = s.elements.filter((e) => s.selectedIds.includes(e.id)).map((e) => ({
       ...e,
       id: crypto.randomUUID(),
+      fromId: undefined,
+      toId: undefined,
       x: e.x + 24,
       y: e.y + 24,
       points: e.points?.map(([px, py, p]) => [px + 24, py + 24, p]),
@@ -178,7 +184,7 @@ export const useBoardStore = create<BoardState>((set) => ({
     return { elements, redoStack: s.redoStack.slice(0, -1) };
   }),
   loadProject: (data) => set(() => {
-    const validPapers = ['alabaster', 'white', 'blueprint', 'dark'];
+    const validPapers: PaperTheme[] = ['alabaster', 'white', 'blueprint', 'dark'];
     const layers = Array.isArray(data?.layers) && data.layers.length
       ? data.layers.slice(0, 50).map((l) => ({ id: String(l.id), name: String(l.name || 'Layer').slice(0, 40), visible: Boolean(l.visible), opacity: Math.min(1, Math.max(0.1, Number(l.opacity) || 1)) }))
       : initLayers;

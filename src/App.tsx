@@ -1,13 +1,13 @@
 import React, { useRef, useState } from 'react';
 import {
-  MousePointer2, Pencil, Highlighter, Feather, Sparkles, Eraser, Square, Circle, Diamond,
+  MousePointer2, Pencil, Highlighter, Feather, Sparkles, Flame, Eraser, Square, Circle, Diamond,
   Triangle, ArrowUpRight, Star, PaintBucket, StickyNote, Type, Pipette, ImagePlus,
-  Undo2, Redo2, Grid, Sun, Download, Trash2, ChevronUp, Maximize2, HelpCircle
+  Undo2, Redo2, Grid, Magnet, Sun, Download, Trash2, ChevronUp, Maximize2, HelpCircle
 } from 'lucide-react';
 import { Canvas } from './components/Canvas';
 import { LayersPanel } from './components/LayersPanel';
 import { useBoardStore, type BrushType, type ShapeType, type Tool } from './store/useBoardStore';
-import { compressImage, getBounds } from './utils/render';
+import { compressImage, exportToSvg, getBounds } from './utils/render';
 
 const COLORS = ['#000000', '#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'];
 const BRUSHES: { id: BrushType; icon: React.ReactNode; label: string }[] = [
@@ -21,7 +21,7 @@ const SHAPES: { id: ShapeType; icon: React.ReactNode; label: string }[] = [
   { id: 'circle', icon: <Circle size={16} />, label: 'Circle' },
   { id: 'diamond', icon: <Diamond size={16} />, label: 'Diamond' },
   { id: 'triangle', icon: <Triangle size={16} />, label: 'Triangle' },
-  { id: 'arrow', icon: <ArrowUpRight size={16} />, label: 'Arrow' },
+  { id: 'arrow', icon: <ArrowUpRight size={16} />, label: 'Smart Arrow' },
   { id: 'star', icon: <Star size={16} />, label: 'Star' },
 ];
 
@@ -72,12 +72,18 @@ export function App() {
     e.target.value = '';
   };
 
-  const exportPng = () => {
-    const c = document.getElementById('board-canvas') as HTMLCanvasElement | null;
-    if (!c) return;
+  const exportFile = (fmt: 'png' | 'svg') => {
     const a = document.createElement('a');
-    a.download = `whiteboard-${Date.now()}.png`;
-    a.href = c.toDataURL('image/png');
+    if (fmt === 'svg') {
+      const svg = exportToSvg(s.elements, s.layers, s.paper);
+      a.download = `whiteboard-${Date.now()}.svg`;
+      a.href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    } else {
+      const c = document.getElementById('board-canvas') as HTMLCanvasElement | null;
+      if (!c) return;
+      a.download = `whiteboard-${Date.now()}.png`;
+      a.href = c.toDataURL('image/png');
+    }
     a.click();
   };
 
@@ -86,27 +92,22 @@ export function App() {
       <div className="fixed top-4 left-4 z-20 flex items-center gap-1.5 px-3 py-1.5 bg-[#fcfbf9]/90 backdrop-blur-xl border border-[#e6e3da] rounded-xl text-xs font-medium text-[#1f1e1d] shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
         <span className="w-2 h-2 rounded-full bg-[#d97757]" />
         <span>Whiteboard</span>
-        <button onClick={() => s.set({ camera: { x: 0, y: 0, zoom: 1 } })} title="Reset View (100%)" className="px-2 py-0.5 rounded-md bg-[#f0eee6] hover:bg-[#e6e3da] text-[#5c5a55] font-mono">
+        <button onClick={() => s.set({ camera: { x: 0, y: 0, zoom: 1 } })} title="Reset View" className="px-2 py-0.5 rounded-md bg-[#f0eee6] hover:bg-[#e6e3da] text-[#5c5a55] font-mono">
           {Math.round(s.camera.zoom * 100)}%
         </button>
-        <button onClick={zoomToFit} title="Zoom to Fit All (Shift+1)" className="p-1 rounded-md hover:bg-[#f0eee6] text-[#5c5a55] hover:text-[#1f1e1d]">
-          <Maximize2 size={13} />
-        </button>
+        <button onClick={zoomToFit} title="Zoom to Fit (Shift+1)" className="p-1 rounded-md hover:bg-[#f0eee6] text-[#5c5a55]"><Maximize2 size={13} /></button>
 
         <div className="relative">
-          <button onClick={() => setMenu(menu === 'help' ? 'none' : 'help')} title="Keyboard Shortcuts" className="p-1 rounded-md hover:bg-[#f0eee6] text-[#5c5a55] hover:text-[#1f1e1d]">
-            <HelpCircle size={13} />
-          </button>
+          <button onClick={() => setMenu(menu === 'help' ? 'none' : 'help')} title="Shortcuts" className="p-1 rounded-md hover:bg-[#f0eee6] text-[#5c5a55]"><HelpCircle size={13} /></button>
           {menu === 'help' && (
-            <div className="absolute top-full mt-2 left-0 w-56 p-3 bg-[#fcfbf9]/95 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-lg text-[11px] text-[#5c5a55] space-y-1">
+            <div className="absolute top-full mt-2 left-0 w-60 p-3 bg-[#fcfbf9]/95 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-lg text-[11px] text-[#5c5a55] space-y-1">
               <div className="font-semibold text-[#1f1e1d] pb-1 border-b border-[#ece9e1]">SHORTCUTS</div>
               <div className="flex justify-between"><span>Select / Pan</span><kbd className="font-mono">V / Space</kbd></div>
-              <div className="flex justify-between"><span>Pen / Highlight</span><kbd className="font-mono">P / H</kbd></div>
+              <div className="flex justify-between"><span>Pen / Laser</span><kbd className="font-mono">P / K</kbd></div>
               <div className="flex justify-between"><span>Eraser / Fill</span><kbd className="font-mono">E / G</kbd></div>
               <div className="flex justify-between"><span>Rect / Circle</span><kbd className="font-mono">R / O</kbd></div>
               <div className="flex justify-between"><span>Sticky / Text</span><kbd className="font-mono">S / T</kbd></div>
-              <div className="flex justify-between"><span>Edit Text / Note</span><kbd className="font-mono">Double-click</kbd></div>
-              <div className="flex justify-between"><span>Straight / Square</span><kbd className="font-mono">Hold Shift</kbd></div>
+              <div className="flex justify-between"><span>Label Inside Shape</span><kbd className="font-mono">Double-click</kbd></div>
               <div className="flex justify-between"><span>Duplicate / Fit</span><kbd className="font-mono">Ctrl+D / Shift+1</kbd></div>
             </div>
           )}
@@ -115,27 +116,27 @@ export function App() {
         {s.tool === 'text' && (
           <div className="flex items-center gap-1 pl-2 ml-1 border-l border-[#e6e3da]">
             {(['sans', 'serif', 'mono'] as const).map((f) => (
-              <button key={f} onClick={() => s.set({ font: f })} className={`px-2 py-0.5 rounded-md capitalize ${s.font === f ? 'bg-[#d97757] text-white' : 'text-[#5c5a55] hover:bg-[#f0eee6]'}`}>{f}</button>
+              <button key={f} onClick={() => s.set({ font: f })} className={`px-2 py-0.5 rounded-md capitalize ${s.font === f ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}>{f}</button>
             ))}
-            <button onClick={() => s.set({ bold: !s.bold })} className={`px-2 py-0.5 font-bold rounded-md ${s.bold ? 'bg-[#d97757] text-white' : 'text-[#5c5a55] hover:bg-[#f0eee6]'}`}>B</button>
-            <button onClick={() => s.set({ italic: !s.italic })} className={`px-2 py-0.5 italic rounded-md ${s.italic ? 'bg-[#d97757] text-white' : 'text-[#5c5a55] hover:bg-[#f0eee6]'}`}>I</button>
+            <button onClick={() => s.set({ bold: !s.bold })} className={`px-2 py-0.5 font-bold rounded-md ${s.bold ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}>B</button>
+            <button onClick={() => s.set({ italic: !s.italic })} className={`px-2 py-0.5 italic rounded-md ${s.italic ? 'bg-[#d97757] text-white' : 'text-[#5c5a55]'}`}>I</button>
           </div>
         )}
       </div>
 
       <LayersPanel />
       <Canvas />
-      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-3 py-2 bg-[#fcfbf9]/90 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.08)] max-w-[96vw]">
-        <button onClick={() => pick('cursor')} title="Select, Move & Resize (V)" className={btn(s.tool === 'cursor')}><MousePointer2 size={17} /></button>
+      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-3 py-2 bg-[#fcfbf9]/90 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.08)] max-w-[97vw]">
+        <button onClick={() => pick('cursor')} title="Select / Move (V)" className={btn(s.tool === 'cursor')}><MousePointer2 size={16} /></button>
 
         <div className="relative">
           <button onClick={() => { if (!isBrush) s.set({ tool: s.activeBrush }); setMenu(menu === 'brushes' ? 'none' : 'brushes'); }} title="Brushes (P)" className={`${btn(isBrush)} flex items-center gap-0.5`}>
-            {brushIcon}<ChevronUp size={11} className="opacity-70" />
+            {brushIcon}<ChevronUp size={10} className="opacity-70" />
           </button>
           {menu === 'brushes' && (
-            <div className="absolute bottom-full mb-2.5 left-0 flex gap-1 p-1.5 bg-[#fcfbf9]/95 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-[0_10px_28px_rgba(0,0,0,0.1)] z-30">
+            <div className="absolute bottom-full mb-2.5 left-0 flex gap-1 p-1.5 bg-[#fcfbf9]/95 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-lg z-30">
               {BRUSHES.map((b) => (
-                <button key={b.id} onClick={() => { s.set({ activeBrush: b.id, tool: b.id }); setMenu('none'); }} className={`${btn(s.tool === b.id)} flex items-center gap-1.5 px-2.5 text-xs font-medium`}>
+                <button key={b.id} onClick={() => { s.set({ activeBrush: b.id, tool: b.id }); setMenu('none'); }} className={`${btn(s.tool === b.id)} flex items-center gap-1.5 px-2 text-xs`}>
                   {b.icon}<span>{b.label}</span>
                 </button>
               ))}
@@ -143,14 +144,15 @@ export function App() {
           )}
         </div>
 
-        <button onClick={() => pick('eraser')} title="Stroke Eraser (E)" className={btn(s.tool === 'eraser')}><Eraser size={17} /></button>
+        <button onClick={() => pick('laser')} title="Laser Pointer (K)" className={btn(s.tool === 'laser')}><Flame size={16} /></button>
+        <button onClick={() => pick('eraser')} title="Stroke Eraser (E)" className={btn(s.tool === 'eraser')}><Eraser size={16} /></button>
 
         <div className="relative">
-          <button onClick={() => { if (!isShape) s.set({ tool: s.activeShape }); setMenu(menu === 'shapes' ? 'none' : 'shapes'); }} title="Shapes (R)" className={`${btn(isShape)} flex items-center gap-0.5`}>
-            {shapeIcon}<ChevronUp size={11} className="opacity-70" />
+          <button onClick={() => { if (!isShape) s.set({ tool: s.activeShape }); setMenu(menu === 'shapes' ? 'none' : 'shapes'); }} title="Shapes & Smart Connectors (R)" className={`${btn(isShape)} flex items-center gap-0.5`}>
+            {shapeIcon}<ChevronUp size={10} className="opacity-70" />
           </button>
           {menu === 'shapes' && (
-            <div className="absolute bottom-full mb-2.5 left-1/2 -translate-x-1/2 flex gap-1 p-1.5 bg-[#fcfbf9]/95 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-[0_10px_28px_rgba(0,0,0,0.1)] z-30">
+            <div className="absolute bottom-full mb-2.5 left-1/2 -translate-x-1/2 flex gap-1 p-1.5 bg-[#fcfbf9]/95 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-lg z-30">
               {SHAPES.map((sh) => (
                 <button key={sh.id} onClick={() => { s.set({ activeShape: sh.id, tool: sh.id }); setMenu('none'); }} title={sh.label} className={btn(s.tool === sh.id)}>{sh.icon}</button>
               ))}
@@ -158,39 +160,36 @@ export function App() {
           )}
         </div>
 
-        <button onClick={() => pick('fill')} title="Bucket Fill (G)" className={btn(s.tool === 'fill')}><PaintBucket size={17} /></button>
-        <button onClick={() => pick('sticky')} title="Sticky Note (S)" className={btn(s.tool === 'sticky')}><StickyNote size={17} /></button>
-        <button onClick={() => pick('text')} title="Text Note (T)" className={btn(s.tool === 'text')}><Type size={17} /></button>
-        <button onClick={() => imgInput.current?.click()} title="Insert Image (or Ctrl+V)" className={btn(false)}><ImagePlus size={17} /></button>
-        <button onClick={() => pick('eyedropper')} title="Eyedropper (I)" className={btn(s.tool === 'eyedropper')}><Pipette size={17} /></button>
+        <button onClick={() => pick('fill')} title="Bucket Fill (G)" className={btn(s.tool === 'fill')}><PaintBucket size={16} /></button>
+        <button onClick={() => pick('sticky')} title="Sticky Note (S)" className={btn(s.tool === 'sticky')}><StickyNote size={16} /></button>
+        <button onClick={() => pick('text')} title="Text (T)" className={btn(s.tool === 'text')}><Type size={16} /></button>
+        <button onClick={() => imgInput.current?.click()} title="Insert Image" className={btn(false)}><ImagePlus size={16} /></button>
+        <button onClick={() => pick('eyedropper')} title="Eyedropper (I)" className={btn(s.tool === 'eyedropper')}><Pipette size={16} /></button>
 
-        <div className="w-px h-6 bg-[#e6e3da] mx-0.5" />
-
-        <div className="flex items-center gap-1.5 px-1">
+        <div className="flex items-center gap-1 px-1">
           {COLORS.map((c) => (
-            <button key={c} onClick={() => s.set({ color: c })} style={{ backgroundColor: c }} className={`w-5 h-5 rounded-full shrink-0 transition-all duration-150 ${s.color === c ? 'scale-125 ring-2 ring-offset-2 ring-[#d97757]' : 'hover:scale-110 opacity-90 hover:opacity-100'}`} />
+            <button key={c} onClick={() => s.set({ color: c })} style={{ backgroundColor: c }} className={`w-4 h-4 rounded-full shrink-0 transition-transform ${s.color === c ? 'scale-125 ring-2 ring-offset-1 ring-[#d97757]' : 'hover:scale-110'}`} />
           ))}
-          <label title="Custom Color" className="w-5 h-5 rounded-full shrink-0 overflow-hidden cursor-pointer border border-[#d0cdc4] hover:scale-110 transition-transform" style={{ background: 'conic-gradient(red,yellow,lime,aqua,blue,magenta,red)' }}>
+          <label title="Custom Color" className="w-4 h-4 rounded-full shrink-0 overflow-hidden cursor-pointer border border-[#d0cdc4]" style={{ background: 'conic-gradient(red,yellow,lime,aqua,blue,magenta,red)' }}>
             <input type="color" value={s.color} onChange={(e) => s.set({ color: e.target.value })} className="opacity-0 w-full h-full cursor-pointer" />
           </label>
         </div>
 
-        <div className="flex items-center gap-2 px-2 py-1 rounded-xl bg-[#f5f3ec]/80 border border-[#ece9e1]" title="Stroke Thickness">
-          <span className="rounded-full shrink-0 transition-all" style={{ width: Math.max(4, Math.min(16, s.strokeWidth * 0.7)), height: Math.max(4, Math.min(16, s.strokeWidth * 0.7)), backgroundColor: s.color }} />
-          <input type="range" min={1} max={24} value={s.strokeWidth} onChange={(e) => s.set({ strokeWidth: Number(e.target.value) })} className="w-16 h-1 accent-[#d97757] cursor-pointer" />
-          <span className="text-[11px] font-mono text-[#5c5a55] w-6 text-right">{s.strokeWidth}</span>
+        <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-[#f5f3ec]/80 border border-[#ece9e1]" title="Thickness">
+          <input type="range" min={1} max={24} value={s.strokeWidth} onChange={(e) => s.set({ strokeWidth: Number(e.target.value) })} className="w-14 h-1 accent-[#d97757] cursor-pointer" />
+          <span className="text-[10px] font-mono text-[#5c5a55] w-5 text-right">{s.strokeWidth}</span>
         </div>
 
-        <div className="w-px h-6 bg-[#e6e3da] mx-0.5" />
-
-        <button onClick={s.undo} disabled={!s.elements.length} title="Undo (Ctrl+Z)" className="p-2 text-[#5c5a55] hover:text-[#1f1e1d] hover:bg-[#f2efe8] disabled:opacity-30 rounded-xl transition-colors"><Undo2 size={17} /></button>
-        <button onClick={s.redo} disabled={!s.redoStack.length} title="Redo (Ctrl+Y)" className="p-2 text-[#5c5a55] hover:text-[#1f1e1d] hover:bg-[#f2efe8] disabled:opacity-30 rounded-xl transition-colors"><Redo2 size={17} /></button>
-        <button onClick={s.cycleGrid} title="Grid Mode" className={`p-2 rounded-xl flex items-center gap-1 text-xs font-medium transition-colors ${s.gridType !== 'dots' ? 'bg-[#f2efe8] text-[#d97757]' : 'text-[#5c5a55] hover:bg-[#f2efe8]'}`}>
-          <Grid size={17} />{s.gridType === 'dots' ? '' : s.gridType === 'grid' ? 'Grid' : 'Iso'}
+        <button onClick={s.undo} disabled={!s.elements.length} title="Undo" className="p-2 text-[#5c5a55] hover:bg-[#f2efe8] disabled:opacity-30 rounded-xl"><Undo2 size={16} /></button>
+        <button onClick={s.redo} disabled={!s.redoStack.length} title="Redo" className="p-2 text-[#5c5a55] hover:bg-[#f2efe8] disabled:opacity-30 rounded-xl"><Redo2 size={16} /></button>
+        <button onClick={() => s.set({ snapToGrid: !s.snapToGrid })} title="Snap to Grid" className={`p-2 rounded-xl ${s.snapToGrid ? 'bg-[#f2efe8] text-[#d97757]' : 'text-[#5c5a55] hover:bg-[#f2efe8]'}`}><Magnet size={16} /></button>
+        <button onClick={s.cycleGrid} title="Grid Mode" className={`p-2 rounded-xl flex items-center gap-1 text-xs ${s.gridType !== 'dots' ? 'bg-[#f2efe8] text-[#d97757]' : 'text-[#5c5a55]'}`}>
+          <Grid size={16} />{s.gridType === 'dots' ? '' : s.gridType === 'grid' ? 'Grid' : 'Iso'}
         </button>
-        <button onClick={s.cyclePaper} title={`Paper Theme: ${s.paper}`} className="p-2 text-[#5c5a55] hover:text-[#1f1e1d] hover:bg-[#f2efe8] rounded-xl transition-colors"><Sun size={17} /></button>
-        <button onClick={exportPng} title="Export PNG" className="p-2 text-[#5c5a55] hover:text-[#1f1e1d] hover:bg-[#f2efe8] rounded-xl transition-colors"><Download size={17} /></button>
-        <button onClick={s.clearBoard} title="Clear Board" className="p-2 text-[#5c5a55] hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors"><Trash2 size={17} /></button>
+        <button onClick={s.cyclePaper} title={`Paper: ${s.paper}`} className="p-2 text-[#5c5a55] hover:bg-[#f2efe8] rounded-xl"><Sun size={16} /></button>
+        <button onClick={() => exportFile('png')} title="Export PNG" className="p-2 text-[#5c5a55] hover:bg-[#f2efe8] rounded-xl"><Download size={16} /></button>
+        <button onClick={() => exportFile('svg')} title="Export Vector SVG" className="px-2 py-1.5 text-[11px] font-mono text-[#5c5a55] hover:bg-[#f2efe8] rounded-xl">SVG</button>
+        <button onClick={s.clearBoard} title="Clear Board" className="p-2 text-[#5c5a55] hover:text-red-600 hover:bg-red-50 rounded-xl"><Trash2 size={16} /></button>
       </div>
 
       <input ref={imgInput} type="file" accept="image/*" onChange={onImage} className="hidden" />

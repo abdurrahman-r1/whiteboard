@@ -5,7 +5,7 @@ import { compressImage, getBounds, hitTest, renderElements } from '../utils/rend
 const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star'];
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
 const KEY_TOOLS: Record<string, Tool> = {
-  v: 'cursor', p: 'pen', h: 'highlighter', e: 'eraser',
+  v: 'cursor', p: 'pen', h: 'highlighter', e: 'eraser', k: 'laser',
   r: 'rect', o: 'circle', g: 'fill', s: 'sticky', t: 'text', i: 'eyedropper',
 };
 
@@ -19,9 +19,12 @@ export const Canvas: React.FC = () => {
   const [lastPt, setLastPt] = useState({ x: 0, y: 0 });
   const [touchMid, setTouchMid] = useState<{ x: number; y: number; dist: number } | null>(null);
   const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const [txt, setTxt] = useState<{ x: number; y: number; wx: number; wy: number; val: string; sticky?: boolean; editId?: string } | null>(null);
+  const [laser, setLaser] = useState<{ x: number; y: number; t: number }[]>([]);
+  const [txt, setTxt] = useState<{ x: number; y: number; wx: number; wy: number; val: string; sticky?: boolean; editId?: string; isShape?: boolean } | null>(null);
   const camRef = useRef(s.camera);
   camRef.current = s.camera;
+
+  const snap = (v: number, force = false) => (s.snapToGrid || force ? Math.round(v / 28) * 28 : v);
 
   const draw = useCallback(() => {
     const c = canvasRef.current;
@@ -29,11 +32,20 @@ export const Canvas: React.FC = () => {
     c.width = window.innerWidth;
     c.height = window.innerHeight;
     const ctx = c.getContext('2d');
-    if (ctx) renderElements(ctx, s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, draw);
-  }, [s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee]);
+    if (ctx) renderElements(ctx, s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, laser, draw);
+  }, [s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, laser]);
 
   useEffect(() => { draw(); }, [draw]);
   useEffect(() => { if (txt) requestAnimationFrame(() => inputRef.current?.focus()); }, [txt?.x, txt?.y, txt?.editId]);
+
+  useEffect(() => {
+    if (!laser.length) return;
+    const id = requestAnimationFrame(() => {
+      const now = performance.now();
+      setLaser((pts) => pts.filter((p) => now - p.t < 1200));
+    });
+    return () => cancelAnimationFrame(id);
+  }, [laser]);
 
   const zoomToFit = useCallback(() => {
     const vis = new Set(s.layers.filter((l) => l.visible).map((l) => l.id));
@@ -100,11 +112,11 @@ export const Canvas: React.FC = () => {
   const commitTxt = () => {
     if (txt) {
       if (txt.editId) {
-        if (txt.val.trim()) s.updateElements((el) => (el.id === txt.editId ? { ...el, text: txt.val.trim() } : el));
+        if (txt.isShape || txt.val.trim()) s.updateElements((el) => (el.id === txt.editId ? { ...el, text: txt.val.trim() } : el));
         else s.removeElements([txt.editId]);
       } else if (txt.val.trim()) {
-        if (txt.sticky) s.addElement({ id: crypto.randomUUID(), type: 'sticky', x: txt.wx, y: txt.wy, width: 170, height: 150, text: txt.val.trim(), color: s.color, strokeWidth: s.strokeWidth });
-        else s.addElement({ id: crypto.randomUUID(), type: 'text', x: txt.wx, y: txt.wy, text: txt.val.trim(), font: s.font, bold: s.bold, italic: s.italic, color: s.color, strokeWidth: s.strokeWidth });
+        if (txt.sticky) s.addElement({ id: crypto.randomUUID(), type: 'sticky', x: snap(txt.wx), y: snap(txt.wy), width: 170, height: 150, text: txt.val.trim(), color: s.color, strokeWidth: s.strokeWidth });
+        else s.addElement({ id: crypto.randomUUID(), type: 'text', x: snap(txt.wx), y: snap(txt.wy), text: txt.val.trim(), font: s.font, bold: s.bold, italic: s.italic, color: s.color, strokeWidth: s.strokeWidth });
       }
     }
     setTxt(null);
@@ -113,29 +125,26 @@ export const Canvas: React.FC = () => {
   const handleDoubleClick = (e: React.MouseEvent) => {
     const pos = toWorld(e.clientX, e.clientY);
     const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
-    if (hit && (hit.type === 'text' || hit.type === 'sticky')) {
-      setTxt({ x: e.clientX, y: e.clientY, wx: hit.x, wy: hit.y, val: hit.text || '', sticky: hit.type === 'sticky', editId: hit.id });
+    if (hit && (hit.type === 'text' || hit.type === 'sticky' || ['rect', 'circle', 'diamond', 'triangle', 'star'].includes(hit.type))) {
+      setTxt({ x: e.clientX, y: e.clientY, wx: hit.x, wy: hit.y, val: hit.text || '', sticky: hit.type === 'sticky', editId: hit.id, isShape: !['text', 'sticky'].includes(hit.type) });
     }
   };
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 2) {
-      setMode('none');
-      const [t1, t2] = [e.touches[0], e.touches[1]];
-      setTouchMid({ x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2, dist: Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) });
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault(); setDragOver(false);
+    const jsonFile = Array.from(e.dataTransfer.files).find((f) => f.name.endsWith('.json'));
+    if (jsonFile) {
+      const r = new FileReader();
+      r.onload = () => { try { s.loadProject(JSON.parse(r.result as string)); } catch {} };
+      r.readAsText(jsonFile);
+      return;
     }
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (e.touches.length === 2 && touchMid) {
-      const [t1, t2] = [e.touches[0], e.touches[1]];
-      const [mx, my] = [(t1.clientX + t2.clientX) / 2, (t1.clientY + t2.clientY) / 2];
-      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-      const zoom = Math.min(Math.max(s.camera.zoom * (dist / (touchMid.dist || dist)), 0.2), 5);
-      const [wx, wy] = [(touchMid.x - s.camera.x) / s.camera.zoom, (touchMid.y - s.camera.y) / s.camera.zoom];
-      s.set({ camera: { zoom, x: mx - wx * zoom, y: my - wy * zoom } });
-      setTouchMid({ x: mx, y: my, dist });
-    }
+    const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith('image/'));
+    if (!file) return;
+    const pos = toWorld(e.clientX, e.clientY);
+    compressImage(file, (src, width, height) => {
+      s.addElement({ id: crypto.randomUUID(), type: 'image', x: pos.x - width / 2, y: pos.y - height / 2, width, height, src, color: s.color, strokeWidth: s.strokeWidth });
+    });
   };
 
   const handleDown = (e: React.PointerEvent) => {
@@ -143,11 +152,12 @@ export const Canvas: React.FC = () => {
     if (txt) { commitTxt(); return; }
     const pos = toWorld(e.clientX, e.clientY);
     if (e.button === 1 || space) { setMode('pan'); setLastPt({ x: e.clientX - s.camera.x, y: e.clientY - s.camera.y }); return; }
+    if (s.tool === 'laser') { setLaser([{ x: pos.x, y: pos.y, t: performance.now() }]); setMode('draw'); return; }
 
     if (s.tool === 'cursor') {
       if (s.selectedIds.length === 1) {
         const sel = s.elements.find((el) => el.id === s.selectedIds[0]);
-        if (sel && sel.width !== undefined) {
+        if (sel && sel.width !== undefined && sel.type !== 'arrow') {
           const b = getBounds(sel);
           if (Math.abs(pos.x - (b.x + b.w)) < 12 / s.camera.zoom && Math.abs(pos.y - (b.y + b.h)) < 12 / s.camera.zoom) {
             setMode('resize'); setLastPt(pos); return;
@@ -180,18 +190,20 @@ export const Canvas: React.FC = () => {
     if (BRUSHES.includes(s.tool as BrushType)) {
       s.addElement({ id: crypto.randomUUID(), type: s.tool as BrushType, x: pos.x, y: pos.y, points: [[pos.x, pos.y, e.pressure]], isStraightLine: e.shiftKey, color: s.color, strokeWidth: s.strokeWidth });
     } else if (SHAPES.includes(s.tool as ShapeType)) {
-      s.addElement({ id: crypto.randomUUID(), type: s.tool as ShapeType, x: pos.x, y: pos.y, width: 0, height: 0, color: s.color, strokeWidth: s.strokeWidth });
+      const target = s.tool === 'arrow' ? hitTest(s.elements, s.layers, pos.x, pos.y) : null;
+      s.addElement({ id: crypto.randomUUID(), type: s.tool as ShapeType, x: snap(pos.x, e.altKey), y: snap(pos.y, e.altKey), width: 0, height: 0, fromId: target?.id, color: s.color, strokeWidth: s.strokeWidth });
     }
   };
-
   const handleMove = (e: React.PointerEvent) => {
     if (touchMid) return;
     if (mode === 'pan') { s.set({ camera: { ...s.camera, x: e.clientX - lastPt.x, y: e.clientY - lastPt.y } }); return; }
     const pos = toWorld(e.clientX, e.clientY);
+    if (mode === 'draw' && s.tool === 'laser') { setLaser((pts) => [...pts, { x: pos.x, y: pos.y, t: performance.now() }]); return; }
     if (mode === 'erase') { const hit = hitTest(s.elements, s.layers, pos.x, pos.y); if (hit) s.removeElements([hit.id]); }
     else if (mode === 'marquee' && marquee) setMarquee({ ...marquee, w: pos.x - marquee.x, h: pos.y - marquee.y });
-    else if (mode === 'resize' && s.selectedIds.length === 1) s.updateElements((el) => (el.id === s.selectedIds[0] ? { ...el, width: pos.x - el.x, height: pos.y - el.y } : el));
-    else if (mode === 'drag' && s.selectedIds.length) {
+    else if (mode === 'resize' && s.selectedIds.length === 1) {
+      s.updateElements((el) => (el.id === s.selectedIds[0] ? { ...el, width: snap(pos.x, e.altKey) - el.x, height: snap(pos.y, e.altKey) - el.y } : el));
+    } else if (mode === 'drag' && s.selectedIds.length) {
       const [dx, dy] = [pos.x - lastPt.x, pos.y - lastPt.y];
       const selSet = new Set(s.selectedIds);
       s.updateElements((el) => (selSet.has(el.id) ? { ...el, x: el.x + dx, y: el.y + dy, points: el.points?.map(([px, py, p]) => [px + dx, py + dy, p]) } : el));
@@ -203,10 +215,11 @@ export const Canvas: React.FC = () => {
           return e.shiftKey ? { ...el, isStraightLine: true, points: [pts[0], [pos.x, pos.y, e.pressure]] } : { ...el, isStraightLine: false, points: [...pts, [pos.x, pos.y, e.pressure]] };
         });
       } else {
+        const target = s.tool === 'arrow' ? hitTest(s.elements.slice(0, -1), s.layers, pos.x, pos.y) : null;
         s.updateLast((el) => {
-          let [w, h] = [pos.x - el.x, pos.y - el.y];
+          let [w, h] = [snap(pos.x, e.altKey) - el.x, snap(pos.y, e.altKey) - el.y];
           if (e.shiftKey && s.tool !== 'arrow') { const sz = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * sz; h = Math.sign(h || 1) * sz; }
-          return { ...el, width: w, height: h };
+          return { ...el, width: w, height: h, ...(s.tool === 'arrow' ? { toId: target && target.id !== el.fromId ? target.id : undefined } : {}) };
         });
       }
     }
@@ -228,33 +241,9 @@ export const Canvas: React.FC = () => {
 
   const cursor = mode === 'pan' || mode === 'drag' ? 'cursor-grabbing' : space || s.tool === 'cursor' ? 'cursor-default' : s.tool === 'eyedropper' ? 'cursor-copy' : s.tool === 'text' ? 'cursor-text' : 'cursor-crosshair';
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setDragOver(false);
-    const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith("image/"));
-    if (!file) return;
-    const pos = toWorld(e.clientX, e.clientY);
-    compressImage(file, (src, width, height) => {
-      s.addElement({
-        id: crypto.randomUUID(), type: "image",
-        x: pos.x - width / 2, y: pos.y - height / 2,
-        width, height, src, color: s.color, strokeWidth: s.strokeWidth,
-      });
-    });
-  };
-
   return (
-    <div
-      onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-      onDragLeave={() => setDragOver(false)}
-      onDrop={handleDrop}
-      className="relative w-screen h-screen"
-    >
-      {dragOver && (
-        <div className="pointer-events-none fixed inset-4 z-40 rounded-3xl border-2 border-dashed border-[#d97757] bg-[#d97757]/10 flex items-center justify-center text-sm font-medium text-[#d97757]">
-          Drop image onto canvas
-        </div>
-      )}
+    <div onDragOver={(e) => { e.preventDefault(); setDragOver(true); }} onDragLeave={() => setDragOver(false)} onDrop={handleDrop} className="relative w-screen h-screen">
+      {dragOver && <div className="pointer-events-none fixed inset-4 z-40 rounded-3xl border-2 border-dashed border-[#d97757] bg-[#d97757]/10 flex items-center justify-center text-sm font-medium text-[#d97757]">Drop image or .json onto canvas</div>}
       <canvas
         id="board-canvas"
         ref={canvasRef}
@@ -262,8 +251,8 @@ export const Canvas: React.FC = () => {
         onPointerMove={handleMove}
         onPointerUp={handleUp}
         onDoubleClick={handleDoubleClick}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
+        onTouchStart={(e) => { if (e.touches.length === 2) { setMode('none'); const [t1, t2] = [e.touches[0], e.touches[1]]; setTouchMid({ x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2, dist: Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) }); } }}
+        onTouchMove={(e) => { if (e.touches.length === 2 && touchMid) { const [t1, t2] = [e.touches[0], e.touches[1]]; const [mx, my] = [(t1.clientX + t2.clientX) / 2, (t1.clientY + t2.clientY) / 2]; const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY); const zoom = Math.min(Math.max(s.camera.zoom * (dist / (touchMid.dist || dist)), 0.2), 5); const [wx, wy] = [(touchMid.x - s.camera.x) / s.camera.zoom, (touchMid.y - s.camera.y) / s.camera.zoom]; s.set({ camera: { zoom, x: mx - wx * zoom, y: my - wy * zoom } }); setTouchMid({ x: mx, y: my, dist }); } }}
         onTouchEnd={() => setTouchMid(null)}
         className={`block w-screen h-screen touch-none ${cursor}`}
       />
@@ -275,7 +264,7 @@ export const Canvas: React.FC = () => {
           onChange={(e) => setTxt({ ...txt, val: e.target.value })}
           onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') commitTxt(); if (e.key === 'Escape') setTxt(null); }}
           style={{ left: txt.x, top: txt.y - 18, color: txt.sticky ? '#1f1e1d' : s.color, backgroundColor: txt.sticky ? '#fef08a' : '#fcfbf9' }}
-          placeholder={txt.sticky ? 'Sticky note + Enter...' : 'Type text + Enter...'}
+          placeholder={txt.isShape ? 'Shape label + Enter...' : txt.sticky ? 'Sticky note + Enter...' : 'Type text + Enter...'}
           className="fixed z-30 select-text border border-[#d97757] rounded-lg shadow-md outline-none font-sans px-2.5 py-1 min-w-[180px]"
         />
       )}

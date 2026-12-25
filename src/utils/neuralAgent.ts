@@ -112,7 +112,7 @@ function parsePosition(q: string, cam: { x: number; y: number; zoom: number }) {
   return { x: (sx - cam.x) / cam.zoom, y: (sy - cam.y) / cam.zoom };
 }
 
-export const HELP_TEXT = `Neural Canvas Copilot Commands:
+export const HELP_TEXT = `Canvas AI Commands:
 • Draw shapes: "draw circle top left radius 12", "draw red star bottom right size 80", "draw diamond center"
 • Write text: "write Hello World", "write Notes top right"
 • Styled Titles: "title Project Roadmap"

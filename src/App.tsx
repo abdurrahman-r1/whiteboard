@@ -3,7 +3,7 @@ import {
   MousePointer2, Pencil, Highlighter, Feather, Sparkles, Flame, Eraser, Square, Circle, Diamond,
   Triangle, ArrowUpRight, Star, PaintBucket, StickyNote, Type, Pipette, ImagePlus,
   Undo2, Redo2, Grid, Magnet, Sun, Download, Trash2, ChevronUp, Maximize2, HelpCircle,
-  Bot, AlignLeft, AlignCenter, AlignRight, Underline
+  AlignLeft, AlignCenter, AlignRight, Underline
 } from 'lucide-react';
 import { Canvas } from './components/Canvas';
 import { LayersPanel } from './components/LayersPanel';
@@ -101,9 +101,6 @@ export function App() {
         <button onClick={zoomToFit} title="Zoom to Fit (Shift+1)" className="p-1 rounded-md hover:bg-[#f0eee6] text-[#5c5a55]"><Maximize2 size={13} /></button>
         <button onClick={() => s.set({ shortcutsOpen: !s.shortcutsOpen })} title="Keyboard Shortcuts (Alt + ?)" className="p-1 rounded-md hover:bg-[#f0eee6] text-[#5c5a55] hover:text-[#1f1e1d]">
           <HelpCircle size={13} />
-        </button>
-        <button onClick={() => s.set({ aiOpen: !s.aiOpen })} title={`Neural AI Copilot (${s.shortcuts.ai?.key.toUpperCase()})`} className={`flex items-center gap-1 px-2 py-0.5 rounded-md transition-colors ${s.aiOpen ? 'bg-[#d97757] text-white' : 'bg-[#f0eee6] hover:bg-[#e6e3da] text-[#5c5a55]'}`}>
-          <Bot size={13} /><span>AI</span>
         </button>
       </div>
       {s.tool === 'text' && (

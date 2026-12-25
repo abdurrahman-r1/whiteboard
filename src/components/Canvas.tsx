@@ -153,19 +153,18 @@ export const Canvas: React.FC = () => {
   }, [zoomToFit]);
 
   useEffect(() => {
+    const cEl = canvasRef.current;
+    if (!cEl) return;
     const onWheel = (e: WheelEvent) => {
-      const st = useBoardStore.getState();
-      if (st.shortcutsOpen || st.aiOpen || st.layersOpen) return;
       e.preventDefault();
+      const st = useBoardStore.getState();
       const c = camRef.current;
       const zoom = Math.min(Math.max(c.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.015 : 0.002)), 0.2), 5);
       const [wx, wy] = [(e.clientX - c.x) / c.zoom, (e.clientY - c.y) / c.zoom];
       st.set({ camera: { zoom, x: e.clientX - wx * zoom, y: e.clientY - wy * zoom } });
     };
-    const onTouch = (e: TouchEvent) => { if (e.touches.length > 1) e.preventDefault(); };
-    window.addEventListener('wheel', onWheel, { passive: false });
-    window.addEventListener('touchmove', onTouch, { passive: false });
-    return () => { window.removeEventListener('wheel', onWheel); window.removeEventListener('touchmove', onTouch); };
+    cEl.addEventListener('wheel', onWheel, { passive: false });
+    return () => cEl.removeEventListener('wheel', onWheel);
   }, []);
   const toWorld = (cx: number, cy: number) => ({ x: (cx - s.camera.x) / s.camera.zoom, y: (cy - s.camera.y) / s.camera.zoom });
 

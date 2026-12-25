@@ -1,4 +1,5 @@
 import { useBoardStore, type PaperTheme, type ShapeType } from '../store/useBoardStore';
+import { renderMermaidDiagram } from './mermaidParser';
 
 type Intent = 'mermaid' | 'draw_shape' | 'write_text' | 'write_title' | 'add_sticky' | 'diagram' | 'mindmap' | 'theme' | 'clear' | 'undo' | 'help';
 
@@ -107,7 +108,7 @@ function parsePosition(q: string, cam: { x: number; y: number; zoom: number }) {
   return { x: (sx - cam.x) / cam.zoom, y: (sy - cam.y) / cam.zoom };
 }
 
-export const HELP_TEXT = `Canvas AI Commands:
+export const HELP_TEXT = `AI Commands:
 • Mermaid Diagrams:
   "mermaid graph TD; A[Start] --> B{Valid?}; B --> C[Success]; B --> D[Retry]"
   (Supports graph TD / LR, [Rect], (Round), {Diamond}, ((Circle)))
@@ -116,77 +117,6 @@ export const HELP_TEXT = `Canvas AI Commands:
 • Typography & Notes: "title Q4 Roadmap", "write Hello World", "sticky Review PR"
 • Canvas: "dark theme", "blueprint grid", "undo", "clear"`;
 
-function parseMermaidNode(token: string): { key: string; label: string; shape: ShapeType } {
-  const t = token.trim();
-  const mCircle = t.match(/^([A-Za-z0-9_]+)\(\((.+?)\)\)$/);
-  if (mCircle) return { key: mCircle[1], label: mCircle[2], shape: 'circle' };
-  const mDiamond = t.match(/^([A-Za-z0-9_]+)\{(.+?)\}$/);
-  if (mDiamond) return { key: mDiamond[1], label: mDiamond[2], shape: 'diamond' };
-  const mRect = t.match(/^([A-Za-z0-9_]+)\[(.+?)\]$/);
-  if (mRect) return { key: mRect[1], label: mRect[2], shape: 'rect' };
-  const mRound = t.match(/^([A-Za-z0-9_]+)\((.+?)\)$/);
-  if (mRound) return { key: mRound[1], label: mRound[2], shape: 'rect' };
-  return { key: t, label: t, shape: 'rect' };
-}
-
-function buildMermaid(raw: string, origin: { x: number; y: number }, color: string) {
-  const s = useBoardStore.getState();
-  const isLR = /\b(LR|RL)\b/i.test(raw);
-  const body = raw.replace(/^(mermaid\s*)?(graph|flowchart)\s*(TD|TB|LR|RL)?\s*;?/i, '');
-  const lines = body.split(/;|\n/).map((l) => l.trim()).filter(Boolean);
-
-  const nodes = new Map<string, { key: string; label: string; shape: ShapeType; depth: number; id: string }>();
-  const edges: { from: string; to: string }[] = [];
-
-  for (const line of lines) {
-    const parts = line.split(/-->|->/).map((p) => p.replace(/\|[^|]*\|/g, '').trim()).filter(Boolean);
-    for (let i = 0; i < parts.length; i++) {
-      const parsed = parseMermaidNode(parts[i]);
-      if (!nodes.has(parsed.key)) {
-        nodes.set(parsed.key, { ...parsed, depth: i, id: crypto.randomUUID() });
-      }
-      if (i > 0) {
-        const prev = parseMermaidNode(parts[i - 1]);
-        const prevNode = nodes.get(prev.key)!;
-        const curNode = nodes.get(parsed.key)!;
-        curNode.depth = Math.max(curNode.depth, prevNode.depth + 1);
-        edges.push({ from: prevNode.id, to: curNode.id });
-      }
-    }
-  }
-
-  if (!nodes.size) return 'Could not parse Mermaid nodes. Example: mermaid graph TD; A[Start] --> B{Decision} --> C[Done]';
-
-  const byDepth = new Map<number, typeof nodes extends Map<string, infer V> ? V[] : never>();
-  nodes.forEach((n) => {
-    const arr = byDepth.get(n.depth) || [];
-    arr.push(n);
-    byDepth.set(n.depth, arr);
-  });
-
-  byDepth.forEach((group, depth) => {
-    group.forEach((node, idx) => {
-      const offset = (idx - (group.length - 1) / 2) * (isLR ? 120 : 190);
-      const bx = isLR ? origin.x - 160 + depth * 210 : origin.x + offset;
-      const by = isLR ? origin.y + offset : origin.y - 120 + depth * 130;
-      const w = node.shape === 'diamond' ? 130 : 150;
-      const h = node.shape === 'diamond' ? 95 : 64;
-      s.addElement({
-        id: node.id, type: node.shape, x: bx - w / 2, y: by - h / 2, width: w, height: h,
-        text: node.label, color, strokeWidth: 2, filled: true,
-      });
-    });
-  });
-
-  edges.forEach((e) => {
-    s.addElement({
-      id: crypto.randomUUID(), type: 'arrow', x: origin.x, y: origin.y, width: 40, height: 0,
-      fromId: e.from, toId: e.to, color, strokeWidth: 2,
-    });
-  });
-
-  return `Rendered Mermaid diagram (${nodes.size} nodes, ${edges.length} connections).`;
-}
 export function runNeuralCommand(raw: string): string {
   const q = raw.trim();
   if (!q) return "Type 'help' for commands.";
@@ -203,7 +133,7 @@ export function runNeuralCommand(raw: string): string {
   if (intent === 'undo') { s.undo(); return 'Undid last element.'; }
 
   if (intent === 'mermaid' || low.startsWith('mermaid') || /-->/.test(q) || /^graph\s+(td|lr)/i.test(q)) {
-    return buildMermaid(q, pos, color);
+    return renderMermaidDiagram(q, pos, color);
   }
 
   if (intent === 'mindmap' || low.startsWith('mindmap')) {

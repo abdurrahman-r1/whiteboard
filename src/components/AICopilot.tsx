@@ -22,7 +22,7 @@ export const AICopilot: React.FC = () => {
     return (
       <button
         onClick={() => s.set({ aiOpen: true })}
-        title={`Open Canvas AI (${s.shortcuts.ai?.key.toUpperCase()})`}
+        title={`Open AI (${s.shortcuts.ai?.key.toUpperCase()})`}
         className={`fixed bottom-5 right-4 z-20 flex items-center gap-2 px-3.5 py-2.5 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-2xl shadow-[0_8px_28px_rgba(0,0,0,0.12)] hover:border-[#d97757] active:scale-95 transition-all text-xs font-medium`}
       >
         <Sparkles size={15} className="text-[#d97757]" />
@@ -41,7 +41,7 @@ export const AICopilot: React.FC = () => {
           <div className="p-1.5 rounded-xl bg-[#d97757]/15 text-[#d97757]">
             <Bot size={16} />
           </div>
-          <span className="text-xs font-semibold tracking-wide">Canvas AI</span>
+          <span className="text-xs font-semibold tracking-wide">AI</span>
         </div>
         <button onClick={() => s.set({ aiOpen: false })} className={`p-1.5 rounded-xl ${th.muted} hover:opacity-80`}>
           <X size={16} />
@@ -54,7 +54,7 @@ export const AICopilot: React.FC = () => {
             key={i}
             className={
               m.role === 'user'
-                ? 'ml-8 px-3 py-2 rounded-2xl rounded-br-sm bg-[#d97757] text-white font-medium shadow-xs'
+                ? 'ml-8 px-3 py-2 rounded-2xl rounded-br-sm bg-[#d97757] text-white font-medium shadow-xs whitespace-pre-wrap break-words'
                 : `mr-4 p-3 rounded-2xl rounded-bl-sm border ${th.border} ${th.card} ${th.muted} whitespace-pre-line leading-relaxed`
             }
           >
@@ -63,13 +63,20 @@ export const AICopilot: React.FC = () => {
         ))}
       </div>
 
-      <form onSubmit={(e) => { e.preventDefault(); run(prompt); }} className={`shrink-0 p-3 border-t ${th.border} ${th.sub} flex items-center gap-2`}>
-        <input
+      <form onSubmit={(e) => { e.preventDefault(); run(prompt); }} className={`shrink-0 p-3 border-t ${th.border} ${th.sub} flex items-end gap-2`}>
+        <textarea
+          rows={2}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          onKeyDown={(e) => e.stopPropagation()}
-          placeholder="Type 'help' for commands..."
-          className={`flex-1 px-3 py-2 rounded-xl border ${th.border} ${th.card} ${th.text} text-xs outline-none focus:border-[#d97757]`}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              run(prompt);
+            }
+          }}
+          placeholder="Type 'help' or paste Mermaid... (Shift+Enter for newline)"
+          className={`flex-1 px-3 py-2 rounded-xl border ${th.border} ${th.card} ${th.text} text-xs outline-none focus:border-[#d97757] resize-none`}
         />
         <button type="submit" className="p-2.5 rounded-xl bg-[#d97757] text-white hover:opacity-95 active:scale-95 transition-all">
           <Send size={14} />

@@ -1,74 +1,307 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { useBoardStore } from '../store/useBoardStore';
-import { renderElements } from '../utils/render';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useBoardStore, type BrushType, type ShapeType } from '../store/useBoardStore';
+import { getBounds, hitTest, renderElements } from '../utils/render';
+
+const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star'];
+const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
 
 export const Canvas: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const { tool, color, elements, camera, addElement, updateLastElement, setCamera } = useBoardStore();
-  const [isDrawing, setIsDrawing] = useState(false);
-  const [isPanning, setIsPanning] = useState(false);
-  const [panStart, setPanStart] = useState({ x: 0, y: 0 });
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const s = useBoardStore();
+  const [mode, setMode] = useState<'none' | 'draw' | 'pan' | 'drag' | 'resize' | 'marquee' | 'erase'>('none');
+  const [space, setSpace] = useState(false);
+  const [lastPt, setLastPt] = useState({ x: 0, y: 0 });
+  const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [txt, setTxt] = useState<{ x: number; y: number; wx: number; wy: number; val: string; sticky?: boolean } | null>(null);
+  const camRef = useRef(s.camera);
+  camRef.current = s.camera;
+
+  const draw = useCallback(() => {
+    const c = canvasRef.current;
+    if (!c) return;
+    c.width = window.innerWidth;
+    c.height = window.innerHeight;
+    const ctx = c.getContext('2d');
+    if (ctx) renderElements(ctx, s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, draw);
+  }, [s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee]);
+
+  useEffect(() => { draw(); }, [draw]);
+  useEffect(() => { if (txt) requestAnimationFrame(() => inputRef.current?.focus()); }, [txt?.x, txt?.y]);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-    const ctx = canvas.getContext('2d');
-    if (ctx) renderElements(ctx, elements, camera);
-  }, [elements, camera]);
+    const down = (e: KeyboardEvent) => {
+      if (txt) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? s.redo() : s.undo(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); s.redo(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); s.duplicateSelected(); }
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && s.selectedIds.length) { e.preventDefault(); s.removeElements(s.selectedIds); }
+      else if (e.code === 'Space' && !e.repeat) setSpace(true);
+    };
+    const up = (e: KeyboardEvent) => { if (e.code === 'Space') setSpace(false); };
+    const onPaste = (e: ClipboardEvent) => {
+      const items = Array.from(e.clipboardData?.items || []);
+      const file = items.find((i) => i.type.startsWith('image/'))?.getAsFile();
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const sc = Math.min(1, 400 / Math.max(img.width, img.height));
+          s.addElement({
+            id: crypto.randomUUID(),
+            type: 'image',
+            x: (window.innerWidth / 2 - s.camera.x) / s.camera.zoom - (img.width * sc) / 2,
+            y: (window.innerHeight / 2 - s.camera.y) / s.camera.zoom - (img.height * sc) / 2,
+            width: img.width * sc,
+            height: img.height * sc,
+            src: reader.result as string,
+            color: s.color,
+            strokeWidth: s.strokeWidth,
+          });
+        };
+        img.src = reader.result as string;
+      };
+      reader.readAsDataURL(file);
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('paste', onPaste);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('paste', onPaste);
+    };
+  }, [s, txt]);
 
+  useEffect(() => {
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const c = camRef.current;
+      const zoom = Math.min(Math.max(c.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.015 : 0.002)), 0.2), 5);
+      const wx = (e.clientX - c.x) / c.zoom;
+      const wy = (e.clientY - c.y) / c.zoom;
+      s.set({ camera: { zoom, x: e.clientX - wx * zoom, y: e.clientY - wy * zoom } });
+    };
+    const onTouch = (e: TouchEvent) => { if (e.touches.length > 1) e.preventDefault(); };
+    window.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('touchmove', onTouch, { passive: false });
+    return () => {
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('touchmove', onTouch);
+    };
+  }, [s]);
   const toWorld = (cx: number, cy: number) => ({
-    x: (cx - camera.x) / camera.zoom,
-    y: (cy - camera.y) / camera.zoom,
+    x: (cx - s.camera.x) / s.camera.zoom,
+    y: (cy - s.camera.y) / s.camera.zoom,
   });
 
+  const commitTxt = () => {
+    if (txt?.val.trim()) {
+      if (txt.sticky) {
+        s.addElement({
+          id: crypto.randomUUID(), type: 'sticky',
+          x: txt.wx, y: txt.wy, width: 170, height: 150,
+          text: txt.val.trim(), color: s.color, strokeWidth: s.strokeWidth,
+        });
+      } else {
+        s.addElement({
+          id: crypto.randomUUID(), type: 'text',
+          x: txt.wx, y: txt.wy, text: txt.val.trim(),
+          font: s.font, bold: s.bold, italic: s.italic,
+          color: s.color, strokeWidth: s.strokeWidth,
+        });
+      }
+    }
+    setTxt(null);
+  };
+
   const handleDown = (e: React.PointerEvent) => {
-    if (e.button === 1 || e.shiftKey) {
-      setIsPanning(true);
-      setPanStart({ x: e.clientX - camera.x, y: e.clientY - camera.y });
+    if (txt) { commitTxt(); return; }
+    const pos = toWorld(e.clientX, e.clientY);
+    if (e.button === 1 || space) {
+      setMode('pan');
+      setLastPt({ x: e.clientX - s.camera.x, y: e.clientY - s.camera.y });
       return;
     }
-    const pos = toWorld(e.clientX, e.clientY);
-    setIsDrawing(true);
-    if (tool === 'pen') {
-      addElement({ id: crypto.randomUUID(), type: 'pen', x: pos.x, y: pos.y, points: [[pos.x, pos.y, e.pressure]], color });
-    } else if (tool === 'rect') {
-      addElement({ id: crypto.randomUUID(), type: 'rect', x: pos.x, y: pos.y, width: 0, height: 0, color });
-    } else if (tool === 'text') {
-      const text = prompt('Enter note text:');
-      if (text) addElement({ id: crypto.randomUUID(), type: 'text', x: pos.x, y: pos.y, text, color });
-      setIsDrawing(false);
+
+    if (s.tool === 'cursor') {
+      if (s.selectedIds.length === 1) {
+        const sel = s.elements.find((el) => el.id === s.selectedIds[0]);
+        if (sel && sel.width !== undefined) {
+          const b = getBounds(sel);
+          if (Math.abs(pos.x - (b.x + b.w)) < 12 / s.camera.zoom && Math.abs(pos.y - (b.y + b.h)) < 12 / s.camera.zoom) {
+            setMode('resize');
+            setLastPt(pos);
+            return;
+          }
+        }
+      }
+      const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
+      if (hit) {
+        if (!s.selectedIds.includes(hit.id)) s.set({ selectedIds: [hit.id] });
+        setMode('drag');
+        setLastPt(pos);
+      } else {
+        s.set({ selectedIds: [] });
+        setMode('marquee');
+        setMarquee({ x: pos.x, y: pos.y, w: 0, h: 0 });
+      }
+      return;
+    }
+
+    if (s.tool === 'eraser') {
+      setMode('erase');
+      const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
+      if (hit) s.removeElements([hit.id]);
+      return;
+    }
+
+    if (s.tool === 'fill') {
+      const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
+      if (hit) s.updateElements((el) => (el.id === hit.id ? { ...el, color: s.color, filled: true } : el));
+      return;
+    }
+
+    if (s.tool === 'eyedropper' && canvasRef.current) {
+      const ctx = canvasRef.current.getContext('2d');
+      if (ctx) {
+        const [r, g, b] = ctx.getImageData(e.clientX, e.clientY, 1, 1).data;
+        const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+        s.set({ color: hex, tool: s.activeBrush });
+      }
+      return;
+    }
+
+    if (s.tool === 'text' || s.tool === 'sticky') {
+      e.preventDefault();
+      setTxt({ x: e.clientX, y: e.clientY, wx: pos.x, wy: pos.y, val: '', sticky: s.tool === 'sticky' });
+      return;
+    }
+
+    setMode('draw');
+    if (BRUSHES.includes(s.tool as BrushType)) {
+      s.addElement({
+        id: crypto.randomUUID(), type: s.tool as BrushType,
+        x: pos.x, y: pos.y, points: [[pos.x, pos.y, e.pressure]],
+        isStraightLine: e.shiftKey, color: s.color, strokeWidth: s.strokeWidth,
+      });
+    } else if (SHAPES.includes(s.tool as ShapeType)) {
+      s.addElement({
+        id: crypto.randomUUID(), type: s.tool as ShapeType,
+        x: pos.x, y: pos.y, width: 0, height: 0, color: s.color, strokeWidth: s.strokeWidth,
+      });
     }
   };
 
   const handleMove = (e: React.PointerEvent) => {
-    if (isPanning) {
-      setCamera({ ...camera, x: e.clientX - panStart.x, y: e.clientY - panStart.y });
+    if (mode === 'pan') {
+      s.set({ camera: { ...s.camera, x: e.clientX - lastPt.x, y: e.clientY - lastPt.y } });
       return;
     }
-    if (!isDrawing) return;
     const pos = toWorld(e.clientX, e.clientY);
-    if (tool === 'pen') {
-      updateLastElement((el) => ({ ...el, points: [...(el.points || []), [pos.x, pos.y, e.pressure]] }));
-    } else if (tool === 'rect') {
-      updateLastElement((el) => ({ ...el, width: pos.x - el.x, height: pos.y - el.y }));
+    if (mode === 'erase') {
+      const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
+      if (hit) s.removeElements([hit.id]);
+    } else if (mode === 'marquee' && marquee) {
+      setMarquee({ ...marquee, w: pos.x - marquee.x, h: pos.y - marquee.y });
+    } else if (mode === 'resize' && s.selectedIds.length === 1) {
+      s.updateElements((el) => (el.id === s.selectedIds[0] ? { ...el, width: pos.x - el.x, height: pos.y - el.y } : el));
+    } else if (mode === 'drag' && s.selectedIds.length) {
+      const dx = pos.x - lastPt.x;
+      const dy = pos.y - lastPt.y;
+      const selSet = new Set(s.selectedIds);
+      s.updateElements((el) =>
+        selSet.has(el.id)
+          ? { ...el, x: el.x + dx, y: el.y + dy, points: el.points?.map(([px, py, p]) => [px + dx, py + dy, p]) }
+          : el
+      );
+      setLastPt(pos);
+    } else if (mode === 'draw') {
+      if (BRUSHES.includes(s.tool as BrushType)) {
+        s.updateLast((el) => {
+          const pts = el.points || [[pos.x, pos.y, e.pressure]];
+          return e.shiftKey
+            ? { ...el, isStraightLine: true, points: [pts[0], [pos.x, pos.y, e.pressure]] }
+            : { ...el, isStraightLine: false, points: [...pts, [pos.x, pos.y, e.pressure]] };
+        });
+      } else {
+        s.updateLast((el) => {
+          let w = pos.x - el.x;
+          let h = pos.y - el.y;
+          if (e.shiftKey && s.tool !== 'arrow') {
+            const sz = Math.max(Math.abs(w), Math.abs(h));
+            w = Math.sign(w || 1) * sz;
+            h = Math.sign(h || 1) * sz;
+          }
+          return { ...el, width: w, height: h };
+        });
+      }
     }
   };
 
-  const handleWheel = (e: React.WheelEvent) => {
-    const factor = e.deltaY < 0 ? 1.08 : 0.92;
-    setCamera({ ...camera, zoom: Math.min(Math.max(camera.zoom * factor, 0.2), 4) });
+  const handleUp = () => {
+    if (mode === 'marquee' && marquee) {
+      const mx = Math.min(marquee.x, marquee.x + marquee.w);
+      const my = Math.min(marquee.y, marquee.y + marquee.h);
+      const mw = Math.abs(marquee.w);
+      const mh = Math.abs(marquee.h);
+      const vis = new Set(s.layers.filter((l) => l.visible).map((l) => l.id));
+      const ids = s.elements
+        .filter((el) => {
+          if (!vis.has(el.layerId)) return false;
+          const b = getBounds(el);
+          return b.x < mx + mw && b.x + b.w > mx && b.y < my + mh && b.y + b.h > my;
+        })
+        .map((el) => el.id);
+      s.set({ selectedIds: ids });
+      setMarquee(null);
+    }
+    setMode('none');
   };
 
+  const cursorClass =
+    mode === 'pan' || mode === 'drag'
+      ? 'cursor-grabbing'
+      : space || s.tool === 'cursor'
+      ? 'cursor-default'
+      : s.tool === 'eyedropper'
+      ? 'cursor-copy'
+      : s.tool === 'text'
+      ? 'cursor-text'
+      : 'cursor-crosshair';
+
   return (
-    <canvas
-      ref={canvasRef}
-      onPointerDown={handleDown}
-      onPointerMove={handleMove}
-      onPointerUp={() => { setIsDrawing(false); setIsPanning(false); }}
-      onWheel={handleWheel}
-      className="block w-screen h-screen bg-[#f5f4ef] cursor-crosshair touch-none"
-    />
+    <>
+      <canvas
+        id="board-canvas"
+        ref={canvasRef}
+        onPointerDown={handleDown}
+        onPointerMove={handleMove}
+        onPointerUp={handleUp}
+        className={`block w-screen h-screen touch-none ${cursorClass}`}
+      />
+      {txt && (
+        <input
+          ref={inputRef}
+          value={txt.val}
+          onPointerDown={(e) => e.stopPropagation()}
+          onChange={(e) => setTxt({ ...txt, val: e.target.value })}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') commitTxt();
+            if (e.key === 'Escape') setTxt(null);
+          }}
+          style={{
+            left: txt.x,
+            top: txt.y - 18,
+            color: txt.sticky ? '#1f1e1d' : s.color,
+            backgroundColor: txt.sticky ? '#fef08a' : '#fcfbf9',
+          }}
+          placeholder={txt.sticky ? 'Sticky note + Enter...' : 'Type text + Enter...'}
+          className="fixed z-30 select-text border border-[#d97757] rounded-lg shadow-md outline-none font-sans px-2.5 py-1 min-w-[180px]"
+        />
+      )}
+    </>
   );
 };

@@ -1,48 +1,191 @@
 import { create } from 'zustand';
 
-export type Tool = 'select' | 'pen' | 'rect' | 'text' | 'eraser';
+export type ShapeType = 'rect' | 'circle' | 'diamond' | 'triangle' | 'arrow' | 'star';
+export type BrushType = 'pen' | 'calligraphy' | 'chalk' | 'highlighter';
+export type Tool = 'cursor' | BrushType | 'eraser' | ShapeType | 'fill' | 'sticky' | 'text' | 'eyedropper';
+export type GridType = 'dots' | 'grid' | 'isometric';
+export type PaperTheme = 'alabaster' | 'white' | 'blueprint' | 'dark';
 
+export interface Layer { id: string; name: string; visible: boolean; opacity: number; }
 export interface BoardElement {
   id: string;
-  type: 'pen' | 'rect' | 'text';
+  layerId: string;
+  type: BrushType | ShapeType | 'text' | 'sticky' | 'image';
   x: number;
   y: number;
   width?: number;
   height?: number;
   points?: number[][];
+  isStraightLine?: boolean;
   text?: string;
+  font?: 'sans' | 'serif' | 'mono';
+  bold?: boolean;
+  italic?: boolean;
+  src?: string;
   color: string;
+  strokeWidth: number;
+  filled?: boolean;
 }
 
 interface BoardState {
   tool: Tool;
+  activeBrush: BrushType;
+  activeShape: ShapeType;
   color: string;
+  strokeWidth: number;
+  font: 'sans' | 'serif' | 'mono';
+  bold: boolean;
+  italic: boolean;
+  gridType: GridType;
+  paper: PaperTheme;
+  layers: Layer[];
+  activeLayerId: string;
   elements: BoardElement[];
+  redoStack: BoardElement[][];
+  selectedIds: string[];
   camera: { x: number; y: number; zoom: number };
-  setTool: (tool: Tool) => void;
-  setColor: (color: string) => void;
-  addElement: (el: BoardElement) => void;
-  updateLastElement: (updater: (el: BoardElement) => BoardElement) => void;
-  setCamera: (camera: { x: number; y: number; zoom: number }) => void;
+  set: (p: Partial<BoardState>) => void;
+  cycleGrid: () => void;
+  cyclePaper: () => void;
+  addLayer: () => void;
+  updateLayer: (id: string, p: Partial<Layer>) => void;
+  moveLayer: (id: string, dir: -1 | 1) => void;
+  deleteLayer: (id: string) => void;
+  addElement: (el: Omit<BoardElement, 'layerId'>) => void;
+  updateElements: (fn: (el: BoardElement) => BoardElement) => void;
+  updateLast: (fn: (el: BoardElement) => BoardElement) => void;
+  removeElements: (ids: string[]) => void;
+  duplicateSelected: () => void;
+  undo: () => void;
+  redo: () => void;
+  loadProject: (data: { layers: Layer[]; elements: BoardElement[]; paper?: PaperTheme }) => void;
   clearBoard: () => void;
 }
 
+const KEY = 'whiteboard-v3';
+const initLayers: Layer[] = [{ id: 'l1', name: 'Layer 1', visible: true, opacity: 1 }];
+const load = () => {
+  try { return JSON.parse(localStorage.getItem(KEY) || 'null') || { layers: initLayers, elements: [], paper: 'alabaster' }; }
+  catch { return { layers: initLayers, elements: [], paper: 'alabaster' }; }
+};
+const persist = (layers: Layer[], elements: BoardElement[], paper: PaperTheme) => {
+  try { localStorage.setItem(KEY, JSON.stringify({ layers, elements, paper })); } catch {}
+};
+
+const saved = load();
+
 export const useBoardStore = create<BoardState>((set) => ({
   tool: 'pen',
+  activeBrush: 'pen',
+  activeShape: 'rect',
   color: '#1f1e1d',
-  elements: [],
+  strokeWidth: 4,
+  font: 'sans',
+  bold: false,
+  italic: false,
+  gridType: 'dots',
+  paper: saved.paper || 'alabaster',
+  layers: saved.layers,
+  activeLayerId: saved.layers[0]?.id || 'l1',
+  elements: saved.elements,
+  redoStack: [],
+  selectedIds: [],
   camera: { x: 0, y: 0, zoom: 1 },
-  setTool: (tool) => set({ tool }),
-  setColor: (color) => set({ color }),
-  addElement: (el) => set((state) => ({ elements: [...state.elements, el] })),
-  updateLastElement: (updater) =>
-    set((state) => {
-      const updated = [...state.elements];
-      if (updated.length > 0) {
-        updated[updated.length - 1] = updater(updated[updated.length - 1]);
-      }
-      return { elements: updated };
-    }),
-  setCamera: (camera) => set({ camera }),
-  clearBoard: () => set({ elements: [] }),
+  set: (p) => set(p),
+  cycleGrid: () => set((s) => ({ gridType: s.gridType === 'dots' ? 'grid' : s.gridType === 'grid' ? 'isometric' : 'dots' })),
+  cyclePaper: () => set((s) => {
+    const order: PaperTheme[] = ['alabaster', 'white', 'blueprint', 'dark'];
+    const paper = order[(order.indexOf(s.paper) + 1) % order.length];
+    persist(s.layers, s.elements, paper);
+    return { paper, color: paper === 'dark' || paper === 'blueprint' ? '#f5f4ef' : '#1f1e1d' };
+  }),
+  addLayer: () => set((s) => {
+    const id = crypto.randomUUID();
+    const layers = [...s.layers, { id, name: `Layer ${s.layers.length + 1}`, visible: true, opacity: 1 }];
+    persist(layers, s.elements, s.paper);
+    return { layers, activeLayerId: id };
+  }),
+  updateLayer: (id, p) => set((s) => {
+    const layers = s.layers.map((l) => (l.id === id ? { ...l, ...p } : l));
+    persist(layers, s.elements, s.paper);
+    return { layers };
+  }),
+  moveLayer: (id, dir) => set((s) => {
+    const idx = s.layers.findIndex((l) => l.id === id);
+    const target = idx + dir;
+    if (idx < 0 || target < 0 || target >= s.layers.length) return s;
+    const layers = [...s.layers];
+    [layers[idx], layers[target]] = [layers[target], layers[idx]];
+    persist(layers, s.elements, s.paper);
+    return { layers };
+  }),
+  deleteLayer: (id) => set((s) => {
+    if (s.layers.length <= 1) return s;
+    const layers = s.layers.filter((l) => l.id !== id);
+    const elements = s.elements.filter((e) => e.layerId !== id);
+    persist(layers, elements, s.paper);
+    return { layers, elements, activeLayerId: s.activeLayerId === id ? layers[layers.length - 1].id : s.activeLayerId };
+  }),
+  addElement: (el) => set((s) => {
+    const elements = [...s.elements, { ...el, layerId: s.activeLayerId }];
+    persist(s.layers, elements, s.paper);
+    return { elements, redoStack: [], selectedIds: [] };
+  }),
+  updateElements: (fn) => set((s) => {
+    const elements = s.elements.map(fn);
+    persist(s.layers, elements, s.paper);
+    return { elements };
+  }),
+  updateLast: (fn) => set((s) => {
+    if (!s.elements.length) return s;
+    const elements = [...s.elements];
+    elements[elements.length - 1] = fn(elements[elements.length - 1]);
+    persist(s.layers, elements, s.paper);
+    return { elements };
+  }),
+  removeElements: (ids) => set((s) => {
+    if (!ids.length) return s;
+    const setIds = new Set(ids);
+    const elements = s.elements.filter((e) => !setIds.has(e.id));
+    persist(s.layers, elements, s.paper);
+    return { elements, selectedIds: [] };
+  }),
+  duplicateSelected: () => set((s) => {
+    if (!s.selectedIds.length) return s;
+    const copies = s.elements.filter((e) => s.selectedIds.includes(e.id)).map((e) => ({
+      ...e,
+      id: crypto.randomUUID(),
+      x: e.x + 24,
+      y: e.y + 24,
+      points: e.points?.map(([px, py, p]) => [px + 24, py + 24, p]),
+    }));
+    const elements = [...s.elements, ...copies];
+    persist(s.layers, elements, s.paper);
+    return { elements, selectedIds: copies.map((c) => c.id) };
+  }),
+  undo: () => set((s) => {
+    if (!s.elements.length) return s;
+    const last = s.elements[s.elements.length - 1];
+    const elements = s.elements.slice(0, -1);
+    persist(s.layers, elements, s.paper);
+    return { elements, redoStack: [...s.redoStack, [last]], selectedIds: [] };
+  }),
+  redo: () => set((s) => {
+    if (!s.redoStack.length) return s;
+    const next = s.redoStack[s.redoStack.length - 1];
+    const elements = [...s.elements, ...next];
+    persist(s.layers, elements, s.paper);
+    return { elements, redoStack: s.redoStack.slice(0, -1) };
+  }),
+  loadProject: (data) => set(() => {
+    const layers = data.layers?.length ? data.layers : initLayers;
+    const elements = data.elements || [];
+    const paper = data.paper || 'alabaster';
+    persist(layers, elements, paper);
+    return { layers, activeLayerId: layers[0].id, elements, paper, selectedIds: [], redoStack: [] };
+  }),
+  clearBoard: () => set((s) => {
+    persist(s.layers, [], s.paper);
+    return { elements: [], redoStack: [], selectedIds: [] };
+  }),
 }));

@@ -2,7 +2,7 @@
 
 Infinite canvas whiteboard built with React, TypeScript, and HTML5 Canvas.
 
-Live: https://github.io
+Live: https://abdurrahman-r1.github.io/whiteboard/
 
 ## Tools & Features
 

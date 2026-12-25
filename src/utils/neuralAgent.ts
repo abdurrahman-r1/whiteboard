@@ -92,7 +92,8 @@ class MiniMLP {
   }
 }
 
-const mlp = new MiniMLP(VOCAB.length, 20, INTENTS.length);
+let mlp: MiniMLP | null = null;
+const getMlp = () => (mlp ??= new MiniMLP(VOCAB.length, 20, INTENTS.length));
 const COLOR_MAP: Record<string, string> = {
   red: '#ef4444', orange: '#f97316', yellow: '#eab308', green: '#22c55e',
   blue: '#3b82f6', purple: '#a855f7', black: '#000000', white: '#ffffff',
@@ -121,7 +122,7 @@ export function runNeuralCommand(raw: string): string {
   const q = raw.trim();
   if (!q) return "Type 'help' for commands.";
   const low = q.toLowerCase();
-  const { intent, confidence } = mlp.predict(low);
+  const { intent, confidence } = getMlp().predict(low);
   const s = useBoardStore.getState();
   const pos = parsePosition(low, s.camera);
 

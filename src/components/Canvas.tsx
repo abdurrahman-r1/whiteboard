@@ -204,8 +204,12 @@ export const Canvas: React.FC = () => {
     const st = useBoardStore.getState();
     if (!st.editingTextId) return;
     const cur = st.elements.find((el) => el.id === st.editingTextId);
-    if (cur && cur.type === 'text' && !cur.text?.trim()) st.removeElements([cur.id]);
-    st.set({ editingTextId: null });
+    if (cur && cur.type === 'text' && !cur.text?.trim()) {
+      st.removeElements([cur.id]);
+      st.set({ editingTextId: null, selectedIds: [] });
+    } else {
+      st.set({ editingTextId: null, selectedIds: cur ? [cur.id] : [], tool: 'cursor' });
+    }
   };
 
   const handleDoubleClick = (e: React.MouseEvent) => {
@@ -235,7 +239,13 @@ export const Canvas: React.FC = () => {
 
   const handleDown = (e: React.PointerEvent) => {
     if (touchMid) return;
-    if (s.editingTextId) { finishTextEdit(); return; }
+    if (s.editingTextId) {
+      const posCheck = toWorld(e.clientX, e.clientY);
+      const hitCheck = hitTest(s.elements, s.layers, posCheck.x, posCheck.y);
+      if (hitCheck && hitCheck.id === s.editingTextId) return;
+      finishTextEdit();
+      return;
+    }
     const pos = toWorld(e.clientX, e.clientY);
     if (e.button === 1 || space) { setMode('pan'); setLastPt({ x: e.clientX - s.camera.x, y: e.clientY - s.camera.y }); return; }
     if (s.tool === 'laser') { setLaser([{ x: pos.x, y: pos.y, t: performance.now() }]); setMode('draw'); return; }

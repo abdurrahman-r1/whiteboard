@@ -159,7 +159,7 @@ const persist = (layers: Layer[], elements: BoardElement[], paper: PaperTheme, c
 const saved = load();
 
 export const useBoardStore = create<BoardState>((set, get) => ({
-  tool: 'pen',
+  tool: 'cursor',
   activeBrush: 'pen',
   activeShape: 'rect',
   color: '#000000',

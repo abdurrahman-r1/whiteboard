@@ -133,6 +133,8 @@ export const useBoardStore = create<BoardState>((set) => ({
   setShortcutKey: (tool, key) => set((s) => {
     const k = key.toLowerCase().slice(0, 1);
     if (!k) return s;
+    const conflict = Object.entries(s.shortcuts).some(([id, cfg]) => id !== tool && cfg.key.toLowerCase() === k);
+    if (conflict) return s;
     const shortcuts = { ...s.shortcuts, [tool]: { ...s.shortcuts[tool], key: k, enabled: true } };
     try { localStorage.setItem(KEYS_STORAGE, JSON.stringify(shortcuts)); } catch {}
     return { shortcuts };

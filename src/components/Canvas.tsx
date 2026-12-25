@@ -4,10 +4,7 @@ import { compressImage, getBounds, hitTest, renderElements } from '../utils/rend
 
 const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star'];
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
-const KEY_TOOLS: Record<string, Tool> = {
-  v: 'cursor', p: 'pen', h: 'highlighter', e: 'eraser', k: 'laser',
-  r: 'rect', o: 'circle', g: 'fill', s: 'sticky', t: 'text', i: 'eyedropper',
-};
+
 
 export const Canvas: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -72,9 +69,12 @@ export const Canvas: React.FC = () => {
       else if (e.shiftKey && e.code === 'Digit1') { e.preventDefault(); zoomToFit(); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && s.selectedIds.length) { e.preventDefault(); s.removeElements(s.selectedIds); }
       else if (e.code === 'Space' && !e.repeat) setSpace(true);
-      else if (!e.ctrlKey && !e.metaKey && !e.altKey && KEY_TOOLS[k]) {
-        const t = KEY_TOOLS[k];
-        s.set({ tool: t, selectedIds: [], ...(BRUSHES.includes(t as BrushType) ? { activeBrush: t as BrushType } : {}), ...(SHAPES.includes(t as ShapeType) ? { activeShape: t as ShapeType } : {}) });
+      else if (!e.ctrlKey && !e.metaKey && !e.altKey && !s.shortcutsOpen) {
+        const match = Object.entries(s.shortcuts).find(([, cfg]) => cfg.enabled && cfg.key.toLowerCase() === k);
+        if (match) {
+          const t = match[0] as Tool;
+          s.set({ tool: t, selectedIds: [], ...(BRUSHES.includes(t as BrushType) ? { activeBrush: t as BrushType } : {}), ...(SHAPES.includes(t as ShapeType) ? { activeShape: t as ShapeType } : {}) });
+        }
       }
     };
     const up = (e: KeyboardEvent) => { if (e.code === 'Space') setSpace(false); };

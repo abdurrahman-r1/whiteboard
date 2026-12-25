@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { Canvas } from './components/Canvas';
 import { LayersPanel } from './components/LayersPanel';
+import { ShortcutsModal } from './components/ShortcutsModal';
 import { useBoardStore, type BrushType, type ShapeType, type Tool } from './store/useBoardStore';
 import { compressImage, exportToSvg, getBounds } from './utils/render';
 
@@ -27,7 +28,7 @@ const SHAPES: { id: ShapeType; icon: React.ReactNode; label: string }[] = [
 
 export function App() {
   const s = useBoardStore();
-  const [menu, setMenu] = useState<'none' | 'brushes' | 'shapes' | 'help'>('none');
+  const [menu, setMenu] = useState<'none' | 'brushes' | 'shapes'>('none');
   const imgInput = useRef<HTMLInputElement | null>(null);
 
   const isBrush = BRUSHES.some((b) => b.id === s.tool);
@@ -96,22 +97,9 @@ export function App() {
           {Math.round(s.camera.zoom * 100)}%
         </button>
         <button onClick={zoomToFit} title="Zoom to Fit (Shift+1)" className="p-1 rounded-md hover:bg-[#f0eee6] text-[#5c5a55]"><Maximize2 size={13} /></button>
-
-        <div className="relative">
-          <button onClick={() => setMenu(menu === 'help' ? 'none' : 'help')} title="Shortcuts" className="p-1 rounded-md hover:bg-[#f0eee6] text-[#5c5a55]"><HelpCircle size={13} /></button>
-          {menu === 'help' && (
-            <div className="absolute top-full mt-2 left-0 w-60 p-3 bg-[#fcfbf9]/95 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-lg text-[11px] text-[#5c5a55] space-y-1">
-              <div className="font-semibold text-[#1f1e1d] pb-1 border-b border-[#ece9e1]">SHORTCUTS</div>
-              <div className="flex justify-between"><span>Select / Pan</span><kbd className="font-mono">V / Space</kbd></div>
-              <div className="flex justify-between"><span>Pen / Laser</span><kbd className="font-mono">P / K</kbd></div>
-              <div className="flex justify-between"><span>Eraser / Fill</span><kbd className="font-mono">E / G</kbd></div>
-              <div className="flex justify-between"><span>Rect / Circle</span><kbd className="font-mono">R / O</kbd></div>
-              <div className="flex justify-between"><span>Sticky / Text</span><kbd className="font-mono">S / T</kbd></div>
-              <div className="flex justify-between"><span>Label Inside Shape</span><kbd className="font-mono">Double-click</kbd></div>
-              <div className="flex justify-between"><span>Duplicate / Fit</span><kbd className="font-mono">Ctrl+D / Shift+1</kbd></div>
-            </div>
-          )}
-        </div>
+        <button onClick={() => s.set({ shortcutsOpen: !s.shortcutsOpen })} title="Keyboard Shortcuts (Alt + ?)" className="p-1 rounded-md hover:bg-[#f0eee6] text-[#5c5a55] hover:text-[#1f1e1d]">
+          <HelpCircle size={13} />
+        </button>
 
         {s.tool === 'text' && (
           <div className="flex items-center gap-1 pl-2 ml-1 border-l border-[#e6e3da]">
@@ -125,12 +113,13 @@ export function App() {
       </div>
 
       <LayersPanel />
+      <ShortcutsModal />
       <Canvas />
       <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-3 py-2 bg-[#fcfbf9]/90 backdrop-blur-xl border border-[#e6e3da] rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.08)] max-w-[97vw]">
-        <button onClick={() => pick('cursor')} title="Select / Move (V)" className={btn(s.tool === 'cursor')}><MousePointer2 size={16} /></button>
+        <button onClick={() => pick('cursor')} title="Select / Move" className={btn(s.tool === 'cursor')}><MousePointer2 size={16} /></button>
 
         <div className="relative">
-          <button onClick={() => { if (!isBrush) s.set({ tool: s.activeBrush }); setMenu(menu === 'brushes' ? 'none' : 'brushes'); }} title="Brushes (P)" className={`${btn(isBrush)} flex items-center gap-0.5`}>
+          <button onClick={() => { if (!isBrush) s.set({ tool: s.activeBrush }); setMenu(menu === 'brushes' ? 'none' : 'brushes'); }} title="Brushes" className={`${btn(isBrush)} flex items-center gap-0.5`}>
             {brushIcon}<ChevronUp size={10} className="opacity-70" />
           </button>
           {menu === 'brushes' && (
@@ -144,11 +133,11 @@ export function App() {
           )}
         </div>
 
-        <button onClick={() => pick('laser')} title="Laser Pointer (K)" className={btn(s.tool === 'laser')}><Flame size={16} /></button>
-        <button onClick={() => pick('eraser')} title="Stroke Eraser (E)" className={btn(s.tool === 'eraser')}><Eraser size={16} /></button>
+        <button onClick={() => pick('laser')} title={`Laser Pointer (${s.shortcuts.laser?.key.toUpperCase()})`} className={btn(s.tool === 'laser')}><Flame size={16} /></button>
+        <button onClick={() => pick('eraser')} title="Stroke Eraser" className={btn(s.tool === 'eraser')}><Eraser size={16} /></button>
 
         <div className="relative">
-          <button onClick={() => { if (!isShape) s.set({ tool: s.activeShape }); setMenu(menu === 'shapes' ? 'none' : 'shapes'); }} title="Shapes & Smart Connectors (R)" className={`${btn(isShape)} flex items-center gap-0.5`}>
+          <button onClick={() => { if (!isShape) s.set({ tool: s.activeShape }); setMenu(menu === 'shapes' ? 'none' : 'shapes'); }} title="Shapes & Smart Connectors" className={`${btn(isShape)} flex items-center gap-0.5`}>
             {shapeIcon}<ChevronUp size={10} className="opacity-70" />
           </button>
           {menu === 'shapes' && (
@@ -160,11 +149,11 @@ export function App() {
           )}
         </div>
 
-        <button onClick={() => pick('fill')} title="Bucket Fill (G)" className={btn(s.tool === 'fill')}><PaintBucket size={16} /></button>
-        <button onClick={() => pick('sticky')} title="Sticky Note (S)" className={btn(s.tool === 'sticky')}><StickyNote size={16} /></button>
-        <button onClick={() => pick('text')} title="Text (T)" className={btn(s.tool === 'text')}><Type size={16} /></button>
+        <button onClick={() => pick('fill')} title="Bucket Fill" className={btn(s.tool === 'fill')}><PaintBucket size={16} /></button>
+        <button onClick={() => pick('sticky')} title="Sticky Note" className={btn(s.tool === 'sticky')}><StickyNote size={16} /></button>
+        <button onClick={() => pick('text')} title="Text" className={btn(s.tool === 'text')}><Type size={16} /></button>
         <button onClick={() => imgInput.current?.click()} title="Insert Image" className={btn(false)}><ImagePlus size={16} /></button>
-        <button onClick={() => pick('eyedropper')} title="Eyedropper (I)" className={btn(s.tool === 'eyedropper')}><Pipette size={16} /></button>
+        <button onClick={() => pick('eyedropper')} title="Eyedropper" className={btn(s.tool === 'eyedropper')}><Pipette size={16} /></button>
 
         <div className="flex items-center gap-1 px-1">
           {COLORS.map((c) => (

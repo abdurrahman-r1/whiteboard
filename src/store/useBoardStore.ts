@@ -6,6 +6,34 @@ export type Tool = 'cursor' | BrushType | 'eraser' | ShapeType | 'fill' | 'stick
 export type GridType = 'dots' | 'grid' | 'isometric';
 export type PaperTheme = 'alabaster' | 'white' | 'blueprint' | 'dark';
 
+export interface ShortcutConfig { key: string; enabled: boolean; label: string; }
+export const DEFAULT_SHORTCUTS: Record<string, ShortcutConfig> = {
+  cursor: { key: 'v', enabled: true, label: 'Select / Marquee' },
+  pen: { key: 'p', enabled: true, label: 'Ink Pen' },
+  highlighter: { key: 'h', enabled: true, label: 'Highlighter' },
+  laser: { key: 'l', enabled: true, label: 'Laser Pointer' },
+  eraser: { key: 'e', enabled: true, label: 'Stroke Eraser' },
+  rect: { key: 'r', enabled: true, label: 'Rectangle' },
+  circle: { key: 'o', enabled: true, label: 'Circle' },
+  fill: { key: 'g', enabled: true, label: 'Bucket Fill' },
+  sticky: { key: 's', enabled: true, label: 'Sticky Note' },
+  text: { key: 't', enabled: true, label: 'Text Note' },
+  eyedropper: { key: 'i', enabled: true, label: 'Eyedropper' },
+};
+
+const KEYS_STORAGE = 'whiteboard-keys-v1';
+const loadKeys = (): Record<string, ShortcutConfig> => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEYS_STORAGE) || 'null');
+    if (!raw) return DEFAULT_SHORTCUTS;
+    const out: Record<string, ShortcutConfig> = {};
+    for (const k of Object.keys(DEFAULT_SHORTCUTS)) {
+      out[k] = { ...DEFAULT_SHORTCUTS[k], ...(raw[k] || {}) };
+    }
+    return out;
+  } catch { return DEFAULT_SHORTCUTS; }
+};
+
 export interface Layer { id: string; name: string; visible: boolean; opacity: number; }
 export interface BoardElement {
   id: string;
@@ -39,6 +67,8 @@ interface BoardState {
   bold: boolean;
   italic: boolean;
   snapToGrid: boolean;
+  shortcuts: Record<string, ShortcutConfig>;
+  shortcutsOpen: boolean;
   gridType: GridType;
   paper: PaperTheme;
   layers: Layer[];
@@ -48,6 +78,9 @@ interface BoardState {
   selectedIds: string[];
   camera: { x: number; y: number; zoom: number };
   set: (p: Partial<BoardState>) => void;
+  setShortcutKey: (tool: string, key: string) => void;
+  toggleShortcut: (tool: string) => void;
+  resetShortcuts: () => void;
   cycleGrid: () => void;
   cyclePaper: () => void;
   addLayer: () => void;
@@ -64,7 +97,6 @@ interface BoardState {
   loadProject: (data: { layers: Layer[]; elements: BoardElement[]; paper?: PaperTheme }) => void;
   clearBoard: () => void;
 }
-
 const KEY = 'whiteboard-v3';
 const initLayers: Layer[] = [{ id: 'l1', name: 'Layer 1', visible: true, opacity: 1 }];
 const load = () => {
@@ -87,6 +119,8 @@ export const useBoardStore = create<BoardState>((set) => ({
   bold: false,
   italic: false,
   snapToGrid: false,
+  shortcuts: loadKeys(),
+  shortcutsOpen: false,
   gridType: 'dots',
   paper: saved.paper || 'alabaster',
   layers: saved.layers,
@@ -96,6 +130,22 @@ export const useBoardStore = create<BoardState>((set) => ({
   selectedIds: [],
   camera: { x: 0, y: 0, zoom: 1 },
   set: (p) => set(p),
+  setShortcutKey: (tool, key) => set((s) => {
+    const k = key.toLowerCase().slice(0, 1);
+    if (!k) return s;
+    const shortcuts = { ...s.shortcuts, [tool]: { ...s.shortcuts[tool], key: k, enabled: true } };
+    try { localStorage.setItem(KEYS_STORAGE, JSON.stringify(shortcuts)); } catch {}
+    return { shortcuts };
+  }),
+  toggleShortcut: (tool) => set((s) => {
+    const shortcuts = { ...s.shortcuts, [tool]: { ...s.shortcuts[tool], enabled: !s.shortcuts[tool].enabled } };
+    try { localStorage.setItem(KEYS_STORAGE, JSON.stringify(shortcuts)); } catch {}
+    return { shortcuts };
+  }),
+  resetShortcuts: () => set(() => {
+    try { localStorage.setItem(KEYS_STORAGE, JSON.stringify(DEFAULT_SHORTCUTS)); } catch {}
+    return { shortcuts: DEFAULT_SHORTCUTS };
+  }),
   cycleGrid: () => set((s) => ({ gridType: s.gridType === 'dots' ? 'grid' : s.gridType === 'grid' ? 'isometric' : 'dots' })),
   cyclePaper: () => set((s) => {
     const order: PaperTheme[] = ['alabaster', 'white', 'blueprint', 'dark'];
@@ -157,13 +207,8 @@ export const useBoardStore = create<BoardState>((set) => ({
   duplicateSelected: () => set((s) => {
     if (!s.selectedIds.length) return s;
     const copies = s.elements.filter((e) => s.selectedIds.includes(e.id)).map((e) => ({
-      ...e,
-      id: crypto.randomUUID(),
-      fromId: undefined,
-      toId: undefined,
-      x: e.x + 24,
-      y: e.y + 24,
-      points: e.points?.map(([px, py, p]) => [px + 24, py + 24, p]),
+      ...e, id: crypto.randomUUID(), fromId: undefined, toId: undefined,
+      x: e.x + 24, y: e.y + 24, points: e.points?.map(([px, py, p]) => [px + 24, py + 24, p]),
     }));
     const elements = [...s.elements, ...copies];
     persist(s.layers, elements, s.paper);

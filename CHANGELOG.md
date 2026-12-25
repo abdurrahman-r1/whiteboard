@@ -1,0 +1,93 @@
+# Changelog
+
+All notable changes, architectural upgrades, UI refinements, and bug fixes to **Whiteboard** are documented in this file.
+
+---
+
+## - 2026-12-25 — Interactive Tables, Professional Charts, Native Text Selection & Conversational AI
+
+### Added
+* **Uniform Interactive Tables (`src/utils/render.ts`, `src/components/Canvas.tsx`, `src/App.tsx`):**
+  * Removed all `"Header"` fill styling and placeholder header strings so every cell renders with uniform typography and borders (`3×3` default, configurable up to `12×10`).
+  * Added **Bottom Dock Table Popover (`D`)** with row and column steppers for custom table insertion.
+  * Added **Inline Cell Editing**: double-clicking any table cell activates a live cursor (`|`) with `Tab` / `Enter` cell-to-cell traversal and `Esc` exit.
+  * Added **Hover Edge `+` Controls**: hovering over top, bottom, left, or right table borders displays a floating `#2563eb` `+` badge to insert a row above/below or column left/right in one click.
+  * Added **Right-Click Table Context Menu**: right-clicking any cell opens a theme-adaptive menu with **Insert row above**, **Insert row below**, **Insert column left**, **Insert column right**, **Delete row**, and **Delete column** (automatically recalculating table dimensions).
+* **Professional Charts & Interactive Chart Titles (`Bar`, `Pie`, `Line`, `Donut`, `Scatter`):**
+  * Added **Bottom Dock Chart Popover (`N`)** with chart-type selector pills (`bar`, `pie`, `line`, `donut`, `scatter`), custom chart title input, and `Label: Value` data entry.
+  * Support for **Empty Titled Charts**: specifying a chart name without numeric values renders a clean, empty chart frame ready for later data.
+  * Upgraded chart rendering with `14px` rounded container cards, subtle horizontal gridlines, smooth line curves with white-filled data nodes, rounded bar caps, donut cutouts, and color-coded legends.
+  * Added **Interactive Chart Titles**: hovering over a chart's title highlights it in classic blue (`#2563eb`) with a subtle highlight pill; double-clicking opens inline title renaming.
+* **Native Selectable On-Canvas Text (`src/components/Canvas.tsx`):**
+  * Replaced raw canvas key-capture during text editing with a transparent, zoom-and-font-synced `<textarea>` overlay positioned at exact world-to-screen coordinates.
+  * Enabled full native browser text selection (drag-highlighting with mouse, `Ctrl/Cmd+A`, `Ctrl/Cmd+C`, `Ctrl/Cmd+V`, arrow keys), **`Enter`** to commit text and open the transform box, **`Shift + Enter`** for multi-line paragraphs, and **`Esc`** to cancel back to Cursor mode.
+* **Conversational AI Sidebar & Categorized `help` Command (`src/components/AICopilot.tsx`, `src/utils/neuralAgent.ts`):**
+  * Redesigned the right-hand AI panel into a sleek Copilot-style chat interface with sender labels (`You` / `AI`), message bubbles, native text selection, and subtle hover **Copy** (with checkmark feedback) and **Reuse Prompt** buttons.
+  * Added **`clear chat`** (plus header trash button) to reset conversation history without wiping the canvas.
+  * Added **Background-Contrast-Aware AI Styling**: AI-generated titles, text, tables, and charts automatically select `#f5f4ef` off-white on `dark`/`blueprint` themes and `#1f1e1d` charcoal on `alabaster`/`white` themes unless an explicit color is named.
+  * Replaced the plain-text `help` dump with categorized cards (**Mermaid Diagrams**, **Tables & Charts**, **Mindmaps & Shapes**, **Typography & Notes**, **Canvas & Chat**) featuring one-click executable example chips.
+
+### Fixed
+* Mapped table `hoverEdge` directions (`row-top` / `row-bottom`) cleanly to `mutateTable` actions (`row-above` / `row-below`) and removed unused loop variables in `src/App.tsx`.
+* Removed duplicate helper declarations in `src/utils/neuralAgent.ts`.
+
+---
+
+## - 2026-12-25 — Google Slides Transform Box, LaTeX/KaTeX Paste & Offline IndexedDB Persistence
+
+### Added
+* **Google Slides–Style Blue Transform Box (`src/utils/render.ts`, `src/components/Canvas.tsx`):**
+  * Added `#2563eb` bounding boxes with **8 white-filled square resize handles** (`nw`, `n`, `ne`, `e`, `se`, `s`, `sw`, `w`) and a **top circular rotation handle** (`26px` above top edge, supporting `Shift`-snap to `15°` increments).
+  * Automatically activates around text, math blocks, images, tables, and charts immediately after creation, clipboard paste, or pressing `Enter`.
+  * Clicking empty canvas dismisses the bounding box; clicking the element again (in either **Cursor** or **Text** mode) restores the transform box immediately.
+  * Upgraded `getBounds()` to measure exact canvas font metrics (`measureText` + `letterSpacing` + `lineHeight`) so the bounding box fits text tightly.
+* **Smart Clipboard Paste (`Images`, `LaTeX/KaTeX`, `Plain Text`):**
+  * Pressing `Ctrl/Cmd + V` anywhere on the canvas detects images, LaTeX/KaTeX math expressions (`$...$`, `$$...$$`, `\frac`, `\sqrt`, `\sum`, `\int`, `\alpha`, matrices, etc.), or plain text.
+  * Formatted math renders onto the canvas and automatically falls back to unformatted plain text if offline or if LaTeX syntax fails.
+* **Permanent Offline Persistence (`src/utils/storage.ts`, `public/sw.js`):**
+  * Migrated board state persistence from `localStorage` (5 MB limit, which previously caused silent `QuotaExceededError` drops on images/diagrams) to **IndexedDB** (`whiteboard-db`) with automatic legacy migration and saved camera `(x, y, zoom)` coordinates.
+  * Added an offline **Service Worker (`public/sw.js`)** and removed blocking external CDN tags from `index.html` so the app loads instantaneously and works **100% offline** with Wi-Fi turned off.
+
+### Changed
+* Set **`cursor` (`V`)** as the default tool on startup instead of `pen`.
+* Global **`Esc`** now exits any active text/cell/title editor or modal and returns directly to Cursor mode.
+
+---
+
+## - 2026-12-25 — Full Mermaid Flowchart Parser, Typography Studio & Theme-Adaptive UI
+
+### Added
+* **Advanced Mermaid Diagram Engine (`src/utils/mermaidParser.ts`):**
+  * Full parser supporting `mermaid` code fences/headers, `%%{init:...}%%` directives, `flowchart LR` / `graph TD` orientations, `subgraph ... end` containers with nested `direction TB`, node shapes (`[Rect]`, `(Round)`, `{Diamond}`, `((Circle))`), labeled connectors (`-- Yes -->`, `-->|Label|`), back-edge loops, `classDef` fill colors, and Unicode math labels (`Vᶜ`, `B′`, `δ`).
+  * Multi-line `<textarea>` prompt input in the AI sidebar (`Enter` to run, `Shift + Enter` for newlines) so complex multi-line Mermaid blocks can be pasted intact.
+* **Typography Studio Bar (`src/App.tsx`, `src/utils/render.ts`):**
+  * Floating formatting bar when Text (`T`) is active with **Big Title (`1` — `72px` Display Serif)**, **Medium Title (`2` — `42px` Bold Sans)**, and **Text (`3` — `20px` Body Sans)** presets.
+  * Added **6 Font Families** (`Sans`, `Editorial Serif`, `Display Title`, `Monospace`, `Handwriting`, `Condensed`), **Font Size (`10–120px`)**, **Letter Tracking (`-4px` to `20px`)**, **Line Height (`0.8–3.0`)**, **Bold (`B`)**, **Italic (`I`)**, **Underline (`U`)**, and **Text Alignment** (`Left`, `Center`, `Right`).
+  * Enabled **live color & style mutation**: clicking any color swatch or custom color picker immediately updates both the active brush/text color and any currently selected or edited element.
+* **Theme-Adaptive Overlays (`UI_THEMES` in `src/store/useBoardStore.ts`):**
+  * Synchronized the **Shortcuts Modal** and **AI Sidebar** backgrounds, borders, cards, and text colors with all four paper themes (`alabaster`, `white`, `blueprint`, `dark`).
+
+---
+
+## - 2026-12-25 — Custom Keyboard Shortcuts (`Alt + ?`) & In-Browser Neural AI
+
+### Added
+* **Customizable Shortcuts Modal (`src/components/ShortcutsModal.tsx`):**
+  * Toggleable via **`Alt + ?`** / **`Alt + /`** or the top-left `?` button.
+  * Per-command enable/disable switches, click-to-rebind keycaps, **Reset Defaults**, and scrollable container (`max-h-[82vh]`).
+  * **Strict Unique Key Enforcement**: blocks duplicate key assignments across all commands with an inline red warning banner.
+  * Expanded rebindable shortcuts to cover **Select (`V`)**, **Pen (`P`)**, **Calligraphy (`C`)**, **Chalk (`K`)**, **Highlighter (`H`)**, **Laser (`L`)**, **Eraser (`E`)**, **Fill (`G`)**, **Sticky (`S`)**, **Text (`T`)**, **Big Title (`1`)**, **Med Title (`2`)**, **Body Text (`3`)**, **Eyedropper (`I`)**, **Snap (`M`)**, **Grid (`Q`)**, **Paper (`B`)**, **Layers (`Y`)**, **AI (`A`)**, **Table (`D`)**, **Chart (`N`)**, **Undo (`Z`)**, **Redo (`R`)**, **Save JSON (`J`)**, **Open JSON (`O`)**, **Export PNG (`X`)**, **Export SVG (`U`)**, and **Clear Board (`W`)**.
+* **In-Browser Neural MLP & Spatial NLP Engine (`src/utils/neuralAgent.ts`):**
+  * Lazy-loaded multi-layer perceptron (MLP) trained on intent vectors with spatial slot extraction (`top left`, `center`, `bottom right`, `radius`, `size`, colors) for shapes, mindmaps, flowcharts, titles, sticky notes, and theme/grid controls.
+
+### Fixed
+* Isolated wheel-zoom listeners strictly to the `<canvas>` element so scrolling inside the Shortcuts Modal or AI Sidebar never zooms the background grid.
+
+---
+
+## - 2026-12-25 — Core Infinite Canvas Whiteboard
+
+### Added
+* **Infinite HTML5 Canvas (`src/components/Canvas.tsx`):** Pan, wheel/pinch zoom (`0.2x–5x`), `Shift + 1` Zoom to Fit, marquee multi-select, single-element resize, `Ctrl/Cmd + D` duplicate, and `Delete/Backspace` removal.
+* **Drawing & Diagramming Tools:** Ink Pen, Calligraphy, Chalk, Highlighter, Stroke Eraser, **Laser Pointer (`L`)** with auto-fading trail, 6 Geometric Shapes with `Shift` aspect-ratio lock, Smart Connectors between shapes, Bucket Fill, Eyedropper, Sticky Notes, and Image Drop/Paste.
+* **Layers, Themes & Export (`src/components/LayersPanel.tsx`, `src/utils/render.ts`):** Multi-layer drawer (visibility, opacity, reorder, delete), 4 Paper Themes (`alabaster`, `white`, `blueprint`, `dark`), 3 Grid Modes (`dots`, `grid`, `isometric`), `.json` project save/load, and PNG / Vector SVG export.

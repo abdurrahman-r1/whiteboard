@@ -78,7 +78,7 @@ export const useBoardStore = create<BoardState>((set) => ({
   tool: 'pen',
   activeBrush: 'pen',
   activeShape: 'rect',
-  color: '#1f1e1d',
+  color: '#000000',
   strokeWidth: 4,
   font: 'sans',
   bold: false,

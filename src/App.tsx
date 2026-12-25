@@ -7,7 +7,7 @@ import {
 import { Canvas } from './components/Canvas';
 import { LayersPanel } from './components/LayersPanel';
 import { useBoardStore, type BrushType, type ShapeType, type Tool } from './store/useBoardStore';
-import { getBounds } from './utils/render';
+import { compressImage, getBounds } from './utils/render';
 
 const COLORS = ['#000000', '#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'];
 const BRUSHES: { id: BrushType; icon: React.ReactNode; label: string }[] = [
@@ -61,21 +61,14 @@ export function App() {
   const onImage = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const sc = Math.min(1, 420 / Math.max(img.width, img.height));
-        s.addElement({
-          id: crypto.randomUUID(), type: 'image',
-          x: (window.innerWidth / 2 - s.camera.x) / s.camera.zoom - (img.width * sc) / 2,
-          y: (window.innerHeight / 2 - s.camera.y) / s.camera.zoom - (img.height * sc) / 2,
-          width: img.width * sc, height: img.height * sc, src: reader.result as string, color: s.color, strokeWidth: s.strokeWidth,
-        });
-      };
-      img.src = reader.result as string;
-    };
-    reader.readAsDataURL(file);
+    compressImage(file, (src, width, height) => {
+      s.addElement({
+        id: crypto.randomUUID(), type: 'image',
+        x: (window.innerWidth / 2 - s.camera.x) / s.camera.zoom - width / 2,
+        y: (window.innerHeight / 2 - s.camera.y) / s.camera.zoom - height / 2,
+        width, height, src, color: s.color, strokeWidth: s.strokeWidth,
+      });
+    });
     e.target.value = '';
   };
 

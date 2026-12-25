@@ -213,3 +213,22 @@ export function renderElements(
   }
   ctx.restore();
 }
+
+export function compressImage(file: File, onDone: (src: string, w: number, h: number) => void) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const sc = Math.min(1, 800 / Math.max(img.width, img.height));
+      const [w, h] = [Math.round(img.width * sc), Math.round(img.height * sc)];
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      c.getContext('2d')?.drawImage(img, 0, 0, w, h);
+      const disp = Math.min(1, 420 / Math.max(w, h));
+      onDone(c.toDataURL('image/webp', 0.8), Math.round(w * disp), Math.round(h * disp));
+    };
+    img.src = reader.result as string;
+  };
+  reader.readAsDataURL(file);
+}

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useBoardStore, type BrushType, type ShapeType, type Tool } from '../store/useBoardStore';
-import { getBounds, hitTest, renderElements } from '../utils/render';
+import { compressImage, getBounds, hitTest, renderElements } from '../utils/render';
 
 const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star'];
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
@@ -68,21 +68,14 @@ export const Canvas: React.FC = () => {
     const onPaste = (e: ClipboardEvent) => {
       const file = Array.from(e.clipboardData?.items || []).find((i) => i.type.startsWith('image/'))?.getAsFile();
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          const sc = Math.min(1, 400 / Math.max(img.width, img.height));
-          s.addElement({
-            id: crypto.randomUUID(), type: 'image',
-            x: (window.innerWidth / 2 - s.camera.x) / s.camera.zoom - (img.width * sc) / 2,
-            y: (window.innerHeight / 2 - s.camera.y) / s.camera.zoom - (img.height * sc) / 2,
-            width: img.width * sc, height: img.height * sc, src: reader.result as string, color: s.color, strokeWidth: s.strokeWidth,
-          });
-        };
-        img.src = reader.result as string;
-      };
-      reader.readAsDataURL(file);
+      compressImage(file, (src, width, height) => {
+        s.addElement({
+          id: crypto.randomUUID(), type: 'image',
+          x: (window.innerWidth / 2 - s.camera.x) / s.camera.zoom - width / 2,
+          y: (window.innerHeight / 2 - s.camera.y) / s.camera.zoom - height / 2,
+          width, height, src, color: s.color, strokeWidth: s.strokeWidth,
+        });
+      });
     };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('paste', onPaste);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('paste', onPaste); };

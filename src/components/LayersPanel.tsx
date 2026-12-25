@@ -150,7 +150,7 @@ export const LayersPanel: React.FC = () => {
                       <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                         <button onClick={() => s.moveLayer(l.id, 1)} disabled={idx === 0} className="p-1 rounded hover:bg-[#f0eee6] disabled:opacity-25"><ArrowUp size={12} /></button>
                         <button onClick={() => s.moveLayer(l.id, -1)} disabled={idx === s.layers.length - 1} className="p-1 rounded hover:bg-[#f0eee6] disabled:opacity-25"><ArrowDown size={12} /></button>
-                        <button onClick={() => s.toggleLayerVis(l.id)} className="p-1 rounded hover:bg-[#f0eee6]">{l.visible ? <Eye size={12} /> : <EyeOff size={12} className="opacity-40" />}</button>
+                        <button onClick={() => s.updateLayer(l.id, { visible: !l.visible })} className="p-1 rounded hover:bg-[#f0eee6]">{l.visible ? <Eye size={12} /> : <EyeOff size={12} className="opacity-40" />}</button>
                         {s.layers.length > 1 && <button onClick={() => s.deleteLayer(l.id)} className="p-1 rounded hover:bg-red-50 hover:text-red-600"><Trash2 size={12} /></button>}
                       </div>
                     </div>

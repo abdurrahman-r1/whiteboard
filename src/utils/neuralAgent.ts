@@ -1,10 +1,10 @@
-import { useBoardStore, type PaperTheme, type ShapeType } from '../store/useBoardStore';
+import { useBoardStore, type ChartType, type PaperTheme, type ShapeType } from '../store/useBoardStore';
 import { renderMermaidDiagram } from './mermaidParser';
 
-type Intent = 'mermaid' | 'draw_shape' | 'write_text' | 'write_title' | 'add_sticky' | 'diagram' | 'mindmap' | 'theme' | 'clear' | 'undo' | 'help';
+type Intent = 'table' | 'chart' | 'mermaid' | 'draw_shape' | 'write_text' | 'write_title' | 'add_sticky' | 'diagram' | 'mindmap' | 'theme' | 'clear' | 'undo' | 'help';
 
 const VOCAB = [
-  'mermaid', 'graph', 'td', 'lr', 'draw', 'create', 'make', 'add', 'circle', 'rect', 'rectangle', 'square',
+  'table', 'rows', 'columns', 'grid', 'chart', 'bar', 'pie', 'line', 'donut', 'scatter', 'plot', 'mermaid', 'graph', 'td', 'lr', 'draw', 'create', 'make', 'add', 'circle', 'rect', 'rectangle', 'square',
   'diamond', 'triangle', 'star', 'arrow', 'radius', 'size', 'write', 'text', 'type', 'title', 'heading',
   'sticky', 'note', 'flowchart', 'diagram', 'mindmap', 'theme', 'dark', 'light', 'blueprint', 'alabaster',
   'grid', 'clear', 'wipe', 'reset', 'undo', 'help'
@@ -24,10 +24,15 @@ const SAMPLES: { text: string; intent: Intent }[] = [
   { text: 'switch to dark theme', intent: 'theme' },
   { text: 'clear board', intent: 'clear' },
   { text: 'undo last action', intent: 'undo' },
+  { text: 'create a 3x3 table', intent: 'table' },
+  { text: 'table 4x2 Name, Score', intent: 'table' },
+  { text: 'bar chart Q1: 20, Q2: 50, Q3: 80', intent: 'chart' },
+  { text: 'pie chart A: 40, B: 60', intent: 'chart' },
+  { text: 'line chart 10, 30, 25, 60', intent: 'chart' },
   { text: 'help', intent: 'help' },
 ];
 
-const INTENTS: Intent[] = ['mermaid', 'draw_shape', 'write_text', 'write_title', 'add_sticky', 'diagram', 'mindmap', 'theme', 'clear', 'undo', 'help'];
+const INTENTS: Intent[] = ['table', 'chart', 'mermaid', 'draw_shape', 'write_text', 'write_title', 'add_sticky', 'diagram', 'mindmap', 'theme', 'clear', 'undo', 'help'];
 
 function vectorize(text: string): number[] {
   const words = text.toLowerCase().replace(/[^a-z0-9\s->]/g, ' ').split(/\s+/);
@@ -113,6 +118,8 @@ export const HELP_TEXT = `AI Commands:
 • Mermaid Diagrams:
   "mermaid graph TD; A[Start] --> B{Valid?}; B --> C[Success]; B --> D[Retry]"
   (Supports graph TD / LR, [Rect], (Round), {Diamond}, ((Circle)))
+• Tables: "table 3x3" or "table Name, Role, Status | Alice, Dev, Active"
+• Charts: "bar chart Q1: 30, Q2: 65, Q3: 90", "pie chart Stocks: 60, Bonds: 40", "line chart 12, 28, 19, 45", "donut chart", "scatter chart"
 • Mindmaps: "mindmap Launch Plan: Design, Engineering, Marketing, QA"
 • Shapes: "draw circle top left radius 25", "draw red star bottom right size 80"
 • Typography & Notes: "title Q4 Roadmap", "write Hello World", "sticky Review PR"
@@ -132,6 +139,56 @@ export function runNeuralCommand(raw: string): string {
   if (intent === 'help' || low === 'help') return HELP_TEXT;
   if (intent === 'clear') { s.clearBoard(); return 'Cleared the board.'; }
   if (intent === 'undo') { s.undo(); return 'Undid last element.'; }
+
+  if (intent === 'table' || /\btable\b/.test(low)) {
+    const dimMatch = low.match(/(\d+)\s*[x*]\s*(\d+)/);
+    let rows = dimMatch ? Math.min(12, Math.max(1, Number(dimMatch[1]))) : 3;
+    let cols = dimMatch ? Math.min(10, Math.max(1, Number(dimMatch[2]))) : 3;
+    const contentPart = q.replace(/^(create|make|draw|add|insert)?\s*(a\s*)?(\d+\s*[x*]\s*\d+\s*)?table\s*/i, '').trim();
+    let tableData: string[][];
+    if (contentPart.includes('|') || contentPart.includes(',')) {
+      const parsedRows = contentPart.split('|').map((r) => r.split(',').map((c) => c.trim()));
+      rows = Math.max(rows, parsedRows.length);
+      cols = Math.max(cols, ...parsedRows.map((r) => r.length));
+      tableData = Array.from({ length: rows }, (_, r) =>
+        Array.from({ length: cols }, (_, c) => parsedRows[r]?.[c] ?? (r === 0 ? `Col ${c + 1}` : ''))
+      );
+    } else {
+      tableData = Array.from({ length: rows }, (_, r) =>
+        Array.from({ length: cols }, (_, c) => (r === 0 ? `Header ${c + 1}` : ''))
+      );
+    }
+    const [w, h] = [cols * 115, rows * 44];
+    const id = s.addElement({ id: crypto.randomUUID(), type: 'table', x: pos.x - w / 2, y: pos.y - h / 2, width: w, height: h, tableData, color, strokeWidth: 2 });
+    s.set({ selectedIds: [id], tool: 'cursor' });
+    return `Created ${rows}×${cols} table (double-click any cell to edit).`;
+  }
+
+  if (intent === 'chart' || /\b(bar|pie|line|donut|scatter)\s*(chart|graph|plot)\b/.test(low)) {
+    let chartType: ChartType = 'bar';
+    if (low.includes('pie')) chartType = 'pie';
+    else if (low.includes('donut')) chartType = 'donut';
+    else if (low.includes('line')) chartType = 'line';
+    else if (low.includes('scatter')) chartType = 'scatter';
+
+    const clean = q.replace(/^(create|make|draw|add|plot)?\s*(a\s*)?(bar|pie|line|donut|scatter)?\s*(chart|graph|plot)\s*/i, '').trim();
+    const labels: string[] = [];
+    const values: number[] = [];
+    if (clean) {
+      clean.split(/,|;/).forEach((pair, idx) => {
+        const [lbl, valRaw] = pair.includes(':') ? pair.split(':') : [`Item ${idx + 1}`, pair];
+        const num = parseFloat((valRaw || '').replace(/[^0-9.-]/g, ''));
+        if (!Number.isNaN(num)) { labels.push(lbl.trim() || `Item ${idx + 1}`); values.push(num); }
+      });
+    }
+    const chartData = values.length ? { labels, values } : { labels: ['Q1', 'Q2', 'Q3', 'Q4'], values: [30, 55, 45, 85] };
+    const id = s.addElement({
+      id: crypto.randomUUID(), type: 'chart', x: pos.x - 180, y: pos.y - 115, width: 360, height: 230,
+      chartType, chartData, text: `${chartType.toUpperCase()} CHART`, color, strokeWidth: 2,
+    });
+    s.set({ selectedIds: [id], tool: 'cursor' });
+    return `Created ${chartType} chart with ${chartData.values.length} data points.`;
+  }
 
   if (intent === 'mermaid' || /^\s*(```)?mermaid\b/i.test(q) || /%%\{init:/i.test(q) || /-->/.test(q) || /^\s*(graph|flowchart)\s+(td|tb|lr|rl)/im.test(q)) {
     return renderMermaidDiagram(q, pos, color);

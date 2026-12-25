@@ -3,13 +3,13 @@ import {
   MousePointer2, Pencil, Highlighter, Feather, Sparkles, Flame, Eraser, Square, Circle, Diamond,
   Triangle, ArrowUpRight, Star, PaintBucket, StickyNote, Type, Pipette, ImagePlus,
   Undo2, Redo2, Grid, Magnet, Sun, Download, Trash2, ChevronUp, Maximize2, HelpCircle,
-  AlignLeft, AlignCenter, AlignRight, Underline
+  Table2, BarChart3, AlignLeft, AlignCenter, AlignRight, Underline
 } from 'lucide-react';
 import { Canvas } from './components/Canvas';
 import { LayersPanel } from './components/LayersPanel';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { AICopilot } from './components/AICopilot';
-import { useBoardStore, type BrushType, type FontFamily, type ShapeType, type Tool } from './store/useBoardStore';
+import { UI_THEMES, useBoardStore, type BrushType, type ChartType, type FontFamily, type ShapeType, type Tool } from './store/useBoardStore';
 import { compressImage, exportToSvg, getBounds } from './utils/render';
 
 const COLORS = ['#000000', '#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'];
@@ -31,6 +31,43 @@ const SHAPES: { id: ShapeType; icon: React.ReactNode; label: string }[] = [
 export function App() {
   const s = useBoardStore();
   const [menu, setMenu] = useState<'none' | 'brushes' | 'shapes'>('none');
+  const [tblRows, setTblRows] = useState(3);
+  const [tblCols, setTblCols] = useState(3);
+  const [chartKind, setChartKind] = useState<ChartType>('bar');
+  const [chartTitle, setChartTitle] = useState('Quarterly Metrics');
+  const [chartRaw, setChartRaw] = useState('Q1: 35, Q2: 68, Q3: 52, Q4: 90');
+  const th = UI_THEMES[s.paper];
+
+  const insertCustomTable = () => {
+    const r = Math.min(12, Math.max(1, tblRows));
+    const c = Math.min(10, Math.max(1, tblCols));
+    const tableData = Array.from({ length: r }, (_, ri) =>
+      Array.from({ length: c }, (_, ci) => (ri === 0 ? `Header ${ci + 1}` : ''))
+    );
+    const [w, h] = [c * 115, r * 44];
+    const cx = (window.innerWidth / 2 - s.camera.x) / s.camera.zoom;
+    const cy = (window.innerHeight / 2 - s.camera.y) / s.camera.zoom;
+    const id = s.addElement({ id: crypto.randomUUID(), type: 'table', x: cx - w / 2, y: cy - h / 2, width: w, height: h, tableData, color: s.color, strokeWidth: 2 });
+    s.set({ selectedIds: [id], tool: 'cursor', insertModal: 'none' });
+  };
+
+  const insertCustomChart = () => {
+    const labels: string[] = [];
+    const values: number[] = [];
+    chartRaw.split(/,|;/).forEach((pair, idx) => {
+      const [lbl, valRaw] = pair.includes(':') ? pair.split(':') : [`Item ${idx + 1}`, pair];
+      const num = parseFloat((valRaw || '').replace(/[^0-9.-]/g, ''));
+      if (!Number.isNaN(num)) { labels.push(lbl.trim() || `Item ${idx + 1}`); values.push(num); }
+    });
+    const chartData = values.length ? { labels, values } : { labels: ['A', 'B', 'C'], values: [40, 70, 55] };
+    const cx = (window.innerWidth / 2 - s.camera.x) / s.camera.zoom;
+    const cy = (window.innerHeight / 2 - s.camera.y) / s.camera.zoom;
+    const id = s.addElement({
+      id: crypto.randomUUID(), type: 'chart', x: cx - 180, y: cy - 115, width: 360, height: 230,
+      chartType: chartKind, chartData, text: chartTitle.trim() || undefined, color: s.color, strokeWidth: 2,
+    });
+    s.set({ selectedIds: [id], tool: 'cursor', insertModal: 'none' });
+  };
   const imgInput = useRef<HTMLInputElement | null>(null);
 
   const isBrush = BRUSHES.some((b) => b.id === s.tool);
@@ -155,6 +192,52 @@ export function App() {
         </div>
       )}
 
+      {s.insertModal !== 'none' && (
+        <div className={`fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-80 p-3.5 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-2xl shadow-[0_14px_38px_rgba(0,0,0,0.16)] text-xs space-y-3`}>
+          {s.insertModal === 'table' ? (
+            <>
+              <div className="flex items-center justify-between font-semibold">
+                <span>Insert Table (Default 3×3)</span>
+                <button onClick={() => s.set({ insertModal: 'none' })} className={th.muted}>✕</button>
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="flex-1">
+                  <span className={`block text-[10px] mb-1 ${th.muted}`}>Rows</span>
+                  <input type="number" min={1} max={12} value={tblRows} onChange={(e) => setTblRows(Number(e.target.value))} className={`w-full px-2.5 py-1.5 rounded-xl border ${th.border} ${th.card} font-mono outline-none`} />
+                </label>
+                <span className="pt-4 font-mono">×</span>
+                <label className="flex-1">
+                  <span className={`block text-[10px] mb-1 ${th.muted}`}>Columns</span>
+                  <input type="number" min={1} max={10} value={tblCols} onChange={(e) => setTblCols(Number(e.target.value))} className={`w-full px-2.5 py-1.5 rounded-xl border ${th.border} ${th.card} font-mono outline-none`} />
+                </label>
+              </div>
+              <button onClick={insertCustomTable} className="w-full py-2 rounded-xl bg-[#d97757] text-white font-medium hover:opacity-95">
+                Insert {tblRows}×{tblCols} Table
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between font-semibold">
+                <span>Insert Chart</span>
+                <button onClick={() => s.set({ insertModal: 'none' })} className={th.muted}>✕</button>
+              </div>
+              <div className="grid grid-cols-5 gap-1">
+                {(['bar', 'pie', 'line', 'donut', 'scatter'] as ChartType[]).map((k) => (
+                  <button key={k} onClick={() => setChartKind(k)} className={`py-1.5 rounded-lg capitalize text-[11px] font-medium border ${chartKind === k ? 'bg-[#d97757] text-white border-[#d97757]' : `${th.sub} ${th.border}`}`}>
+                    {k}
+                  </button>
+                ))}
+              </div>
+              <input value={chartTitle} onChange={(e) => setChartTitle(e.target.value)} placeholder="Chart Title" className={`w-full px-2.5 py-1.5 rounded-xl border ${th.border} ${th.card} outline-none`} />
+              <input value={chartRaw} onChange={(e) => setChartRaw(e.target.value)} placeholder="Label: Value, Label: Value" className={`w-full px-2.5 py-1.5 rounded-xl border ${th.border} ${th.card} font-mono text-[11px] outline-none`} />
+              <button onClick={insertCustomChart} className="w-full py-2 rounded-xl bg-[#d97757] text-white font-medium hover:opacity-95">
+                Insert {chartKind.toUpperCase()} Chart
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
       <LayersPanel />
       <ShortcutsModal />
       <AICopilot />
@@ -196,6 +279,8 @@ export function App() {
         <button onClick={() => pick('fill')} title="Bucket Fill" className={btn(s.tool === 'fill')}><PaintBucket size={16} /></button>
         <button onClick={() => pick('sticky')} title="Sticky Note" className={btn(s.tool === 'sticky')}><StickyNote size={16} /></button>
         <button onClick={() => pick('text')} title="Text" className={btn(s.tool === 'text')}><Type size={16} /></button>
+        <button onClick={() => s.set({ insertModal: s.insertModal === 'table' ? 'none' : 'table' })} title={`Insert Table (${s.shortcuts.table?.key.toUpperCase()})`} className={btn(s.insertModal === 'table')}><Table2 size={16} /></button>
+        <button onClick={() => s.set({ insertModal: s.insertModal === 'chart' ? 'none' : 'chart' })} title={`Insert Chart (${s.shortcuts.chart?.key.toUpperCase()})`} className={btn(s.insertModal === 'chart')}><BarChart3 size={16} /></button>
         <button onClick={() => imgInput.current?.click()} title="Insert Image" className={btn(false)}><ImagePlus size={16} /></button>
         <button onClick={() => pick('eyedropper')} title="Eyedropper" className={btn(s.tool === 'eyedropper')}><Pipette size={16} /></button>
 

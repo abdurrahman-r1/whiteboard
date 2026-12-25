@@ -34,7 +34,7 @@ const LayerPreview: React.FC<{ layer: Layer; elements: BoardElement[] }> = ({ la
       y: (c.height - bh * zoom) / 2 - minY * zoom,
     };
 
-    renderElements(ctx, layerEls, [{ ...layer, visible: true, opacity: 1 }], cam, 'dots', 'white', [], null, [], null, () => {});
+    renderElements(ctx, layerEls, [{ ...layer, visible: true, opacity: 1 }], cam, 'dots', 'white', [], null, [], null, null, () => {});
   }, [layer, elements]);
 
   return (

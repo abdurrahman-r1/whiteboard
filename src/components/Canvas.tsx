@@ -27,8 +27,8 @@ export const Canvas: React.FC = () => {
     c.width = window.innerWidth;
     c.height = window.innerHeight;
     const ctx = c.getContext('2d');
-    if (ctx) renderElements(ctx, s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, laser, s.editingTextId, draw);
-  }, [s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, laser, s.editingTextId]);
+    if (ctx) renderElements(ctx, s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, laser, s.editingTextId, s.editingCell, draw);
+  }, [s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, laser, s.editingTextId, s.editingCell]);
 
   useEffect(() => { draw(); }, [draw]);
 
@@ -61,6 +61,40 @@ export const Canvas: React.FC = () => {
     const down = (e: KeyboardEvent) => {
       const st = useBoardStore.getState();
       if (st.shortcutsOpen || (e.target as HTMLElement)?.tagName === 'INPUT') return;
+
+      if (st.editingCell) {
+        const { id, r, c } = st.editingCell;
+        const tbl = st.elements.find((el) => el.id === id);
+        const rows = tbl?.tableData || [['', '', '']];
+        const rCount = rows.length;
+        const cCount = rows[0]?.length || 3;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          st.set({ editingCell: null, selectedIds: [id] });
+        } else if (e.key === 'Tab' || e.key === 'Enter') {
+          e.preventDefault();
+          const nextC = (c + 1) % cCount;
+          const nextR = nextC === 0 ? (r + 1) % rCount : r;
+          st.set({ editingCell: { id, r: nextR, c: nextC } });
+        } else if (e.key === 'Backspace') {
+          e.preventDefault();
+          st.updateElements((el) => {
+            if (el.id !== id || !el.tableData) return el;
+            const copy = el.tableData.map((row) => [...row]);
+            copy[r][c] = (copy[r][c] || '').slice(0, -1);
+            return { ...el, tableData: copy };
+          });
+        } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          st.updateElements((el) => {
+            if (el.id !== id || !el.tableData) return el;
+            const copy = el.tableData.map((row) => [...row]);
+            copy[r][c] = (copy[r][c] || '') + e.key;
+            return { ...el, tableData: copy };
+          });
+        }
+        return;
+      }
 
       // Direct on-canvas typing mode
       if (st.editingTextId) {
@@ -108,6 +142,8 @@ export const Canvas: React.FC = () => {
           else if (id === 'paper') st.cyclePaper();
           else if (id === 'layers') st.set({ layersOpen: !st.layersOpen });
           else if (id === 'ai') st.set({ aiOpen: !st.aiOpen });
+          else if (id === 'table') st.set({ insertModal: st.insertModal === 'table' ? 'none' : 'table' });
+          else if (id === 'chart') st.set({ insertModal: st.insertModal === 'chart' ? 'none' : 'chart' });
           else if (id === 'titleBig') st.applyTextPreset('big');
           else if (id === 'titleMed') st.applyTextPreset('medium');
           else if (id === 'textBody') st.applyTextPreset('body');
@@ -215,7 +251,17 @@ export const Canvas: React.FC = () => {
   const handleDoubleClick = (e: React.MouseEvent) => {
     const pos = toWorld(e.clientX, e.clientY);
     const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
-    if (hit && (hit.type === 'text' || hit.type === 'sticky' || ['rect', 'circle', 'diamond', 'triangle', 'star'].includes(hit.type))) {
+    if (!hit) return;
+    if (hit.type === 'table' && hit.tableData) {
+      const b = getBounds(hit);
+      const rCount = hit.tableData.length;
+      const cCount = hit.tableData[0]?.length || 3;
+      const r = Math.min(rCount - 1, Math.max(0, Math.floor(((pos.y - b.y) / b.h) * rCount)));
+      const c = Math.min(cCount - 1, Math.max(0, Math.floor(((pos.x - b.x) / b.w) * cCount)));
+      s.set({ editingCell: { id: hit.id, r, c }, selectedIds: [] });
+      return;
+    }
+    if (hit.type === 'text' || hit.type === 'sticky' || ['rect', 'circle', 'diamond', 'triangle', 'star'].includes(hit.type)) {
       s.set({ editingTextId: hit.id, selectedIds: [] });
     }
   };
@@ -239,6 +285,7 @@ export const Canvas: React.FC = () => {
 
   const handleDown = (e: React.PointerEvent) => {
     if (touchMid) return;
+    if (s.editingCell) { s.set({ editingCell: null }); return; }
     if (s.editingTextId) {
       const posCheck = toWorld(e.clientX, e.clientY);
       const hitCheck = hitTest(s.elements, s.layers, posCheck.x, posCheck.y);

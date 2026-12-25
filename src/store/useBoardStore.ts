@@ -5,6 +5,7 @@ export type ShapeType = 'rect' | 'circle' | 'diamond' | 'triangle' | 'arrow' | '
 export type BrushType = 'pen' | 'calligraphy' | 'chalk' | 'highlighter';
 export type Tool = 'cursor' | BrushType | 'eraser' | ShapeType | 'fill' | 'sticky' | 'text' | 'laser' | 'eyedropper';
 export type GridType = 'dots' | 'grid' | 'isometric';
+export type ChartType = 'bar' | 'pie' | 'line' | 'donut' | 'scatter';
 export type PaperTheme = 'alabaster' | 'white' | 'blueprint' | 'dark';
 export type FontFamily = 'sans' | 'serif' | 'mono' | 'display' | 'hand' | 'condensed';
 export type TextAlign = 'left' | 'center' | 'right';
@@ -20,6 +21,8 @@ export const DEFAULT_SHORTCUTS: Record<string, ShortcutConfig> = {
   eraser: { key: 'e', enabled: true, label: 'Stroke Eraser' },
   fill: { key: 'g', enabled: true, label: 'Bucket Fill' },
   sticky: { key: 's', enabled: true, label: 'Sticky Note' },
+  table: { key: 'd', enabled: true, label: 'Insert Table (3x3)' },
+  chart: { key: 'n', enabled: true, label: 'Insert Chart' },
   text: { key: 't', enabled: true, label: 'Body Text' },
   titleBig: { key: '1', enabled: true, label: 'Big Title' },
   titleMed: { key: '2', enabled: true, label: 'Medium Title' },
@@ -72,7 +75,10 @@ export interface Layer { id: string; name: string; visible: boolean; opacity: nu
 export interface BoardElement {
   id: string;
   layerId: string;
-  type: BrushType | ShapeType | 'text' | 'sticky' | 'image' | 'math';
+  type: BrushType | ShapeType | 'text' | 'sticky' | 'image' | 'math' | 'table' | 'chart';
+  tableData?: string[][];
+  chartType?: ChartType;
+  chartData?: { labels: string[]; values: number[] };
   x: number;
   y: number;
   width?: number;
@@ -116,6 +122,8 @@ interface BoardState {
   layersOpen: boolean;
   aiOpen: boolean;
   editingTextId: string | null;
+  editingCell: { id: string; r: number; c: number } | null;
+  insertModal: 'none' | 'table' | 'chart';
   gridType: GridType;
   paper: PaperTheme;
   layers: Layer[];
@@ -178,6 +186,8 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   layersOpen: false,
   aiOpen: false,
   editingTextId: null,
+  editingCell: null,
+  insertModal: 'none',
   gridType: 'dots',
   paper: saved.paper || 'alabaster',
   layers: saved.layers,

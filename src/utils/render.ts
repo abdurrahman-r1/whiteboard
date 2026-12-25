@@ -82,6 +82,164 @@ export function renderLatexToImage(latex: string, color: string, onDone: (src: s
   }
 }
 
+const CHART_COLORS = ['#d97757', '#3b82f6', '#22c55e', '#eab308', '#a855f7', '#ec4899', '#14b8a6'];
+
+function drawTable(ctx: CanvasRenderingContext2D, el: BoardElement, x: number, y: number, w: number, h: number, editingCell: { id: string; r: number; c: number } | null) {
+  const rows = el.tableData?.length ? el.tableData : [['Header 1', 'Header 2', 'Header 3'], ['', '', ''], ['', '', '']];
+  const rCount = rows.length;
+  const cCount = Math.max(...rows.map((r) => r.length), 1);
+  const cw = w / cCount;
+  const ch = h / rCount;
+
+  ctx.save();
+  ctx.fillStyle = el.color;
+  ctx.globalAlpha *= 0.14;
+  ctx.fillRect(x, y, w, ch);
+  ctx.restore();
+
+  ctx.strokeStyle = el.color;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x, y, w, h);
+
+  ctx.font = '13px Inter, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  for (let r = 0; r < rCount; r++) {
+    if (r > 0) {
+      ctx.beginPath(); ctx.moveTo(x, y + r * ch); ctx.lineTo(x + w, y + r * ch); ctx.stroke();
+    }
+    for (let c = 0; c < cCount; c++) {
+      if (r === 0 && c > 0) {
+        ctx.beginPath(); ctx.moveTo(x + c * cw, y); ctx.lineTo(x + c * cw, y + h); ctx.stroke();
+      }
+      const isEditing = editingCell?.id === el.id && editingCell.r === r && editingCell.c === c;
+      if (isEditing) {
+        ctx.save();
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + c * cw + 1, y + r * ch + 1, cw - 2, ch - 2);
+        ctx.restore();
+      }
+      const val = rows[r]?.[c] ?? '';
+      ctx.font = r === 0 ? '600 13px Inter, system-ui, sans-serif' : '13px Inter, system-ui, sans-serif';
+      ctx.fillStyle = el.color;
+      const disp = isEditing ? `${val}|` : val;
+      if (disp) ctx.fillText(disp.slice(0, Math.max(4, Math.floor(cw / 7.5))), x + c * cw + cw / 2, y + r * ch + ch / 2);
+    }
+  }
+}
+
+function drawChart(ctx: CanvasRenderingContext2D, el: BoardElement, x: number, y: number, w: number, h: number) {
+  const kind = el.chartType || 'bar';
+  const labels = el.chartData?.labels?.length ? el.chartData.labels : ['A', 'B', 'C', 'D'];
+  const values = el.chartData?.values?.length ? el.chartData.values : new Array(35, 65, 45, 85);
+  const pad = 28;
+  const [px, py, pw, ph] = [x + pad, y + pad * 0.8, Math.max(40, w - pad * 1.6), Math.max(40, h - pad * 1.8)];
+  const maxVal = Math.max(...values, 1);
+
+  ctx.save();
+  ctx.fillStyle = el.color;
+  ctx.globalAlpha *= 0.05;
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = el.color;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.stroke();
+
+  if (el.text) {
+    ctx.font = '600 13px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = el.color;
+    ctx.fillText(el.text, x + w / 2, y + 16);
+  }
+
+  if (kind === 'pie' || kind === 'donut') {
+    const total = values.reduce((a, b) => a + Math.max(0, b), 0) || 1;
+    const [cx, cy, r] = [x + w * 0.42, y + h * 0.54, Math.min(pw, ph) * 0.38];
+    let ang = -Math.PI / 2;
+    values.forEach((v, i) => {
+      const slice = (Math.max(0, v) / total) * Math.PI * 2;
+      ctx.fillStyle = CHART_COLORS[i % CHART_COLORS.length];
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, ang, ang + slice);
+      ctx.closePath();
+      ctx.fill();
+      ang += slice;
+    });
+    if (kind === 'donut') {
+      ctx.fillStyle = '#fcfbf9';
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.52, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.font = '11px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    labels.slice(0, 6).forEach((lbl, i) => {
+      const ly = y + 36 + i * 18;
+      ctx.fillStyle = CHART_COLORS[i % CHART_COLORS.length];
+      ctx.fillRect(x + w * 0.74, ly - 7, 9, 9);
+      ctx.fillStyle = el.color;
+      ctx.fillText(`${lbl} (${values[i] ?? 0})`, x + w * 0.74 + 14, ly + 1);
+    });
+    return;
+  }
+
+  // Axes for bar, line, scatter
+  ctx.strokeStyle = el.color;
+  ctx.beginPath();
+  ctx.moveTo(px, py + 12);
+  ctx.lineTo(px, py + ph);
+  ctx.lineTo(px + pw, py + ph);
+  ctx.stroke();
+
+  const step = pw / values.length;
+  ctx.font = '11px Inter, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+
+  if (kind === 'bar') {
+    const bw = Math.max(10, step * 0.58);
+    values.forEach((v, i) => {
+      const bh = (Math.max(0, v) / maxVal) * (ph - 20);
+      const bx = px + i * step + (step - bw) / 2;
+      const by = py + ph - bh;
+      ctx.fillStyle = CHART_COLORS[i % CHART_COLORS.length];
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, [4, 4, 0, 0]); ctx.fill();
+      ctx.fillStyle = el.color;
+      ctx.fillText(String(v), bx + bw / 2, by - 5);
+      ctx.fillText(labels[i] || '', bx + bw / 2, py + ph + 14);
+    });
+  } else if (kind === 'line') {
+    ctx.strokeStyle = '#d97757';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    values.forEach((v, i) => {
+      const lx = px + i * step + step / 2;
+      const ly = py + ph - (Math.max(0, v) / maxVal) * (ph - 20);
+      i === 0 ? ctx.moveTo(lx, ly) : ctx.lineTo(lx, ly);
+    });
+    ctx.stroke();
+    values.forEach((v, i) => {
+      const lx = px + i * step + step / 2;
+      const ly = py + ph - (Math.max(0, v) / maxVal) * (ph - 20);
+      ctx.fillStyle = '#d97757';
+      ctx.beginPath(); ctx.arc(lx, ly, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = el.color;
+      ctx.fillText(String(v), lx, ly - 8);
+      ctx.fillText(labels[i] || '', lx, py + ph + 14);
+    });
+  } else {
+    values.forEach((v, i) => {
+      const sx = px + ((i + 0.5) / values.length) * pw;
+      const sy = py + ph - (Math.max(0, v) / maxVal) * (ph - 20);
+      ctx.fillStyle = CHART_COLORS[i % CHART_COLORS.length];
+      ctx.beginPath(); ctx.arc(sx, sy, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = el.color;
+      ctx.fillText(labels[i] || String(v), sx, py + ph + 14);
+    });
+  }
+}
+
 export const PAPER_COLORS: Record<PaperTheme, { bg: string; grid: string }> = {
   alabaster: { bg: '#f5f4ef', grid: '#dcd9d0' },
   white: { bg: '#ffffff', grid: '#e5e7eb' },
@@ -183,6 +341,7 @@ export function renderElements(
   marquee: { x: number; y: number; w: number; h: number } | null,
   laser: { x: number; y: number; t: number }[],
   editingTextId: string | null,
+  editingCell: { id: string; r: number; c: number } | null,
   redraw: () => void
 ) {
   const { width: W, height: H } = ctx.canvas;
@@ -308,6 +467,10 @@ export function renderElements(
           }
         });
         if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
+      } else if (el.type === 'table') {
+        drawTable(ctx, el, x, y, w || 330, h || 150, editingCell);
+      } else if (el.type === 'chart') {
+        drawChart(ctx, el, x, y, w || 340, h || 220);
       } else if (el.type === 'sticky') {
         const [sw, sh] = [w || 160, h || 140];
         ctx.fillStyle = el.color === '#000000' || el.color === '#1f1e1d' ? '#fef08a' : el.color;
@@ -351,7 +514,7 @@ export function renderElements(
       }
       if (selectedIds.includes(el.id)) {
         const b = rawBounds;
-        const isSlideBox = el.type === 'text' || el.type === 'math' || el.type === 'image' || el.type === 'sticky';
+        const isSlideBox = ['text', 'math', 'image', 'sticky', 'table', 'chart'].includes(el.type);
         const accent = isSlideBox ? '#2563eb' : '#d97757';
         ctx.strokeStyle = accent;
         ctx.lineWidth = 1.5 / camera.zoom;

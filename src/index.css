@@ -1,3 +1,17 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Calm, warm chrome: soft surfaces, hairline borders, one accent */
+body { font-family: ui-sans-serif, -apple-system, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
+button { transition: background-color .15s, color .15s, border-color .15s, transform .1s; }
+button:active { transform: scale(.96); }
+:focus-visible { outline: 2px solid #d97757; outline-offset: 2px; }
+::selection { background: #d9775740; }
+* { scrollbar-width: thin; scrollbar-color: #8884 transparent; }
+.backdrop-blur-xl, .backdrop-blur-2xl { box-shadow: 0 1px 2px #0000000a, 0 8px 28px #00000012; }
+.rounded-xl { border-radius: .875rem; }
+.rounded-2xl { border-radius: 1.25rem; }
+aside { font-size: 13px; line-height: 1.55; }
+aside .text-xs, aside .text-\[11px\] { font-size: 13px; line-height: 1.55; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

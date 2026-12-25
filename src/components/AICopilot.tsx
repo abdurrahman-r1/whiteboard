@@ -12,6 +12,31 @@ export const AICopilot: React.FC = () => {
   ]);
   const th = UI_THEMES[s.paper];
 
+  const chat = async (q: string, key: string) => {
+    const history = [...log.slice(1).slice(-16), { role: 'user' as const, text: q }];
+    setLog((p) => [...p, { role: 'user', text: q }]);
+    setPrompt('');
+    let text: string;
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-5-6', max_tokens: 4000,
+          system: `You are the assistant inside a whiteboard app. Chat briefly. To change the board, add lines starting with DO: followed by one command each. Commands: ${HELP_TEXT}\nFor flowcharts use: DO: mermaid graph TD A[Start] --> B[End] (one line, statements separated by ;).\nText on the board now: ${useBoardStore.getState().elements.map((e) => e.text).filter(Boolean).join(' | ').slice(0, 3000) || 'none'}`,
+          messages: history.slice(history.findIndex((m) => m.role === 'user')).map((m) => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || res.statusText);
+      text = data.content.map((c: { text?: string }) => c.text || '').join('');
+      for (const [, cmd] of text.matchAll(/^DO:\s*(.+)$/gm)) runNeuralCommand(cmd.trim());
+    } catch (err) {
+      text = `Request failed: ${(err as Error).message}`;
+    }
+    setLog((p) => [...p, { role: 'ai', text }]);
+  };
+
   const run = (text: string) => {
     const q = text.trim();
     if (!q) return;
@@ -20,6 +45,16 @@ export const AICopilot: React.FC = () => {
       setPrompt('');
       return;
     }
+    const keyCmd = q.match(/^key\s+(\S+)$/i);
+    if (keyCmd) {
+      const off = keyCmd[1] === 'off';
+      if (off) localStorage.removeItem('wb-key'); else localStorage.setItem('wb-key', keyCmd[1]);
+      setLog((p) => [...p, { role: 'ai', text: off ? 'Key removed.' : 'Key saved in this browser. Chat away.' }]);
+      setPrompt('');
+      return;
+    }
+    const key = localStorage.getItem('wb-key');
+    if (key && !/^help$/i.test(q)) { void chat(q, key); return; }
     const reply = runNeuralCommand(q);
     setLog((prev) => [...prev.slice(-18), { role: 'user', text: q }, { role: 'ai', text: reply }]);
     setPrompt('');
@@ -128,7 +163,7 @@ export const AICopilot: React.FC = () => {
               e.stopPropagation();
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); run(prompt); }
             }}
-            placeholder="Ask AI..."
+            placeholder={localStorage.getItem('wb-key') ? 'Ask Claude…' : 'Command, or: key sk-ant-…'}
             className={`flex-1 px-2 py-1 bg-transparent ${th.text} text-[11px] outline-none resize-none leading-snug`}
           />
           <button type="submit" className="p-1.5 rounded-lg bg-[#d97757] text-white hover:opacity-95 active:scale-95 transition-all shrink-0">

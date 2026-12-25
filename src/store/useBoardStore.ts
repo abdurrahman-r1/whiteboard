@@ -4,7 +4,7 @@ import { create } from 'zustand';
 export type ShapeType = 'rect' | 'circle' | 'diamond' | 'triangle' | 'arrow' | 'star';
 export type BrushType = 'pen' | 'calligraphy' | 'chalk' | 'highlighter';
 export type Tool = 'cursor' | BrushType | 'eraser' | ShapeType | 'fill' | 'sticky' | 'text' | 'laser' | 'eyedropper';
-export type GridType = 'dots' | 'grid' | 'isometric';
+export type GridType = 'dots' | 'grid' | 'isometric' | 'none';
 export type ChartType = 'bar' | 'pie' | 'line' | 'donut' | 'scatter';
 export type PaperTheme = 'alabaster' | 'white' | 'blueprint' | 'dark';
 export type FontFamily = 'sans' | 'serif' | 'mono' | 'display' | 'hand' | 'condensed';
@@ -253,7 +253,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     try { localStorage.setItem(KEYS_STORAGE, JSON.stringify(DEFAULT_SHORTCUTS)); } catch {}
     return { shortcuts: DEFAULT_SHORTCUTS };
   }),
-  cycleGrid: () => set((s) => ({ gridType: s.gridType === 'dots' ? 'grid' : s.gridType === 'grid' ? 'isometric' : 'dots' })),
+  cycleGrid: () => set((s) => ({ gridType: s.gridType === 'dots' ? 'grid' : s.gridType === 'grid' ? 'isometric' : s.gridType === 'isometric' ? 'none' : 'dots' })),
   cyclePaper: () => set((s) => {
     const order: PaperTheme[] = ['alabaster', 'white', 'blueprint', 'dark'];
     const paper = order[(order.indexOf(s.paper) + 1) % order.length];

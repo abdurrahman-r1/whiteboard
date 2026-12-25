@@ -1,4 +1,5 @@
 import katex from 'katex';
+import { toPng } from 'html-to-image';
 import 'katex/dist/katex.min.css';
 import getStroke from 'perfect-freehand';
 import type { BoardElement, GridType, Layer, PaperTheme } from '../store/useBoardStore';
@@ -47,35 +48,19 @@ export function renderLatexToImage(latex: string, color: string, onDone: (src: s
   try {
     const clean = latex.replace(/^\$\$|\$\$$/g, '').replace(/^\$|\$$/g, '').trim();
     const html = katex.renderToString(clean, { throwOnError: true, displayMode: true });
+    const holder = document.createElement('div');
+    holder.style.cssText = 'position:fixed;left:-9999px;top:0';
     const div = document.createElement('div');
-    div.style.cssText = `position:fixed;left:-9999px;top:-9999px;padding:12px 18px;font-size:26px;color:${color};display:inline-block;`;
+    div.style.cssText = `display:inline-block;padding:4px 18px;font-size:26px;color:${color}`;
     div.innerHTML = html;
-    document.body.appendChild(div);
-    const rect = div.getBoundingClientRect();
-    const w = Math.max(40, Math.ceil(rect.width));
-    const h = Math.max(30, Math.ceil(rect.height));
-    document.body.removeChild(div);
-
-    const svg = `<svg xmlns="http://w3.org" width="${w}" height="${h}">
-      <foreignObject width="100%" height="100%">
-        <div xmlns="http://w3.org" style="font-size:26px;color:${color};padding:12px 18px;font-family:KaTeX_Main,Times New Roman,serif;">
-          ${html}
-        </div>
-      </foreignObject>
-    </svg>`;
-    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement('canvas');
-      c.width = w * 2; c.height = h * 2;
-      const ctx = c.getContext('2d');
-      if (ctx) { ctx.scale(2, 2); ctx.drawImage(img, 0, 0); }
-      URL.revokeObjectURL(url);
-      onDone(c.toDataURL('image/png'), w, h);
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); onFail(); };
-    img.src = url;
+    div.querySelector<HTMLElement>('.katex-display')?.style.setProperty('margin', '8px 0');
+    holder.appendChild(div);
+    document.body.appendChild(holder);
+    const { width, height } = div.getBoundingClientRect();
+    const [w, h] = [Math.ceil(width), Math.ceil(height)];
+    toPng(div, { pixelRatio: 3, width: w, height: h })
+      .then((src) => onDone(src, w, h), onFail)
+      .finally(() => holder.remove());
   } catch {
     onFail();
   }
@@ -361,6 +346,43 @@ export function getBounds(el: BoardElement) {
   return { x: Math.min(el.x, el.x + w), y: Math.min(el.y, el.y + h), w: Math.abs(w), h: Math.abs(h) };
 }
 
+export const moveElement = (el: BoardElement, dx: number, dy: number): BoardElement => ({
+  ...el, x: el.x + dx, y: el.y + dy,
+  points: el.points?.map(([x, y, ...r]) => [x + dx, y + dy, ...r] as NonNullable<BoardElement['points']>[number]),
+});
+
+/** Resize by a handle drag, keeping the opposite edge fixed (rotation-aware). */
+export function resizeElement(el: BoardElement, handle: string, dx: number, dy: number): BoardElement {
+  const b = getBounds(el);
+  const rot = el.rotation || 0;
+  const d = rotatePoint(dx, dy, 0, 0, -rot);
+  const sx = handle.includes('w') ? -d.x : handle.includes('e') ? d.x : 0;
+  const sy = handle.includes('n') ? -d.y : handle.includes('s') ? d.y : 0;
+  const anchor = (r: typeof b) => rotatePoint(
+    handle.includes('w') ? r.x + r.w : handle.includes('e') ? r.x : r.x + r.w / 2,
+    handle.includes('n') ? r.y + r.h : handle.includes('s') ? r.y : r.y + r.h / 2,
+    r.x + r.w / 2, r.y + r.h / 2, rot);
+  let next: BoardElement;
+  if (el.type === 'text') {
+    const fontSize = Math.min(220, Math.max(10, Math.round((el.fontSize || 20) * Math.max(0.25, (b.h + sy || 1) / b.h))));
+    const letterSpacing = handle === 'e' || handle === 'w' ? Math.max(-4, Math.min(30, (el.letterSpacing || 0) + sx * 0.08)) : el.letterSpacing;
+    next = { ...el, fontSize, letterSpacing };
+  } else {
+    const pad = el.points?.length ? 6 : 0;
+    const [iw, ih] = [b.w - pad * 2, b.h - pad * 2];
+    const kx = iw > 0.5 ? Math.max(8, iw + sx) / iw : 1;
+    const ky = ih > 0.5 ? Math.max(8, ih + sy) / ih : 1;
+    const mx = (x: number) => b.x + pad + (x - b.x - pad) * kx;
+    const my = (y: number) => b.y + pad + (y - b.y - pad) * ky;
+    next = el.points?.length
+      ? { ...el, points: el.points.map(([x, y, ...r]) => [mx(x), my(y), ...r] as typeof el.points extends (infer P)[] | undefined ? P : never) }
+      : { ...el, x: mx(el.x), y: my(el.y), width: (el.width || 0) * kx, height: (el.height || 0) * ky };
+  }
+  const [a, n] = [anchor(b), anchor(getBounds(next))];
+  const [tx, ty] = [a.x - n.x, a.y - n.y];
+  return moveElement(next, tx, ty);
+}
+
 export function getAnchor(el: BoardElement, tx: number, ty: number) {
   const b = getBounds(el);
   const [cx, cy] = [b.x + b.w / 2, b.y + b.h / 2];
@@ -432,7 +454,7 @@ export function renderElements(
     for (let x = ox; x < W; x += g) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
     for (let y = oy; y < H; y += g) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
     ctx.stroke();
-  } else {
+  } else if (gridType === 'isometric') {
     ctx.strokeStyle = theme.grid;
     const [step, tan30] = [g * 1.4, 0.57735];
     const [diag, span] = [step * tan30 * 2, W * tan30];

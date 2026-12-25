@@ -308,7 +308,7 @@ export function App() {
         <TipBtn label="Redo" shortcut={keyCap('redo')} onClick={s.redo} disabled={!s.redoStack.length} className={`p-2 ${th.muted} disabled:opacity-30 rounded-xl`}><Redo2 size={16} /></TipBtn>
         <TipBtn label="Snap to Grid" shortcut={keyCap('snap')} onClick={() => s.set({ snapToGrid: !s.snapToGrid })} className={`p-2 rounded-xl ${s.snapToGrid ? 'bg-[#d97757]/15 text-[#d97757]' : th.muted}`}><Magnet size={16} /></TipBtn>
         <TipBtn label="Grid Mode" shortcut={keyCap('grid')} onClick={s.cycleGrid} className={`p-2 rounded-xl flex items-center gap-1 text-xs ${s.gridType !== 'dots' ? 'bg-[#d97757]/15 text-[#d97757]' : th.muted}`}>
-          <Grid size={16} />{s.gridType === 'dots' ? '' : s.gridType === 'grid' ? 'Grid' : 'Iso'}
+          <Grid size={16} />{s.gridType === 'dots' ? '' : s.gridType === 'grid' ? 'Grid' : s.gridType === 'none' ? 'Off' : 'Iso'}
         </TipBtn>
         <TipBtn label={`Paper: ${s.paper}`} shortcut={keyCap('paper')} onClick={s.cyclePaper} className={`p-2 ${th.muted} rounded-xl`}><Sun size={16} /></TipBtn>
         <TipBtn label="Export PNG" shortcut={keyCap('exportPng')} onClick={() => exportFile('png')} className={`p-2 ${th.muted} rounded-xl`}><Download size={16} /></TipBtn>

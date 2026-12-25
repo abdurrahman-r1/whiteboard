@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { UI_THEMES, useBoardStore, type BrushType, type ShapeType, type Tool } from '../store/useBoardStore';
-import { compressImage, exportToSvg, FONT_STACKS, getBounds, getTransformHandles, hitTest, renderElements, renderLatexToImage, rotatePoint } from '../utils/render';
+import { compressImage, exportToSvg, FONT_STACKS, getBounds, getTransformHandles, hitTest, renderElements, renderLatexToImage, resizeElement, moveElement } from '../utils/render';
 
 const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star'];
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
@@ -142,6 +142,35 @@ export const Canvas: React.FC = () => {
       if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? st.redo() : st.undo(); }
       else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); st.redo(); }
       else if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); st.duplicateSelected(); }
+      else if ((e.ctrlKey || e.metaKey) && k === 'a') {
+        e.preventDefault();
+        const vis = new Set(st.layers.filter((l) => l.visible).map((l) => l.id));
+        st.set({ tool: 'cursor', selectedIds: st.elements.filter((el) => vis.has(el.layerId)).map((el) => el.id) });
+      }
+      else if ((e.ctrlKey || e.metaKey) && (k === 'c' || k === 'x') && st.selectedIds.length) {
+        e.preventDefault();
+        navigator.clipboard?.writeText('wb:' + JSON.stringify(st.elements.filter((el) => st.selectedIds.includes(el.id))))
+          .then(() => { if (k === 'x') st.removeElements(st.selectedIds); });
+      }
+      else if (e.key.startsWith('Arrow') && st.selectedIds.length) {
+        e.preventDefault();
+        const n = e.shiftKey ? 10 : 1;
+        const dx = e.key === 'ArrowLeft' ? -n : e.key === 'ArrowRight' ? n : 0;
+        const dy = e.key === 'ArrowUp' ? -n : e.key === 'ArrowDown' ? n : 0;
+        st.updateElements((el) => (st.selectedIds.includes(el.id) ? moveElement(el, dx, dy) : el));
+      }
+      else if ((e.key === '[' || e.key === ']') && st.selectedIds.length) {
+        const picked = st.elements.filter((el) => st.selectedIds.includes(el.id));
+        const rest = st.elements.filter((el) => !st.selectedIds.includes(el.id));
+        st.set({ elements: e.key === ']' ? [...rest, ...picked] : [...picked, ...rest] });
+      }
+      else if ((e.ctrlKey || e.metaKey) && ['=', '+', '-', '0'].includes(k)) {
+        e.preventDefault();
+        const c = st.camera;
+        const zoom = k === '0' ? 1 : Math.min(5, Math.max(0.2, c.zoom * (k === '-' ? 0.8 : 1.25)));
+        const [mx, my] = [window.innerWidth / 2, window.innerHeight / 2];
+        st.set({ camera: { ...c, zoom, x: mx - ((mx - c.x) / c.zoom) * zoom, y: my - ((my - c.y) / c.zoom) * zoom } });
+      }
       else if (e.shiftKey && e.code === 'Digit1') { e.preventDefault(); zoomToFit(); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && st.selectedIds.length) { e.preventDefault(); st.removeElements(st.selectedIds); }
       else if (e.code === 'Space' && !e.repeat) setSpace(true);
@@ -199,6 +228,13 @@ export const Canvas: React.FC = () => {
       }
       const clipText = e.clipboardData?.getData('text')?.trim();
       if (!clipText) return;
+      if (clipText.startsWith('wb:')) {
+        try {
+          const ids = (JSON.parse(clipText.slice(3)) as typeof st.elements).map((el) => st.addElement({ ...moveElement(el, 24, 24), id: crypto.randomUUID() }));
+          st.set({ selectedIds: ids, tool: 'cursor' });
+          return;
+        } catch { /* not board data: paste as text */ }
+      }
       const isLatex = /^\$\$[\s\S]+\$\$$/.test(clipText) || /^\$[^\n]+\$$/.test(clipText) || /\\(frac|sqrt|sum|int|alpha|beta|gamma|theta|pi|infty|cdot|times|left|right|begin|end|vec|hat|bar|partial|nabla|lim|log|sin|cos|tan|matrix|pmatrix|bmatrix)/.test(clipText);
       const addPlain = () => {
         const id = st.addElement({ id: crypto.randomUUID(), type: 'text', x: cx - 80, y: cy, text: clipText, font: st.font, fontSize: st.fontSize, letterSpacing: st.letterSpacing, lineHeight: st.lineHeight, align: st.align, bold: st.bold, italic: st.italic, underline: st.underline, color: st.color, strokeWidth: st.strokeWidth });
@@ -408,19 +444,7 @@ export const Canvas: React.FC = () => {
       });
     } else if (mode === 'resize' && s.selectedIds.length === 1) {
       const [dx, dy] = [pos.x - lastPt.x, pos.y - lastPt.y];
-      s.updateElements((el) => {
-        if (el.id !== s.selectedIds[0]) return el;
-        const b = getBounds(el);
-        const local = el.rotation ? rotatePoint(dx, dy, 0, 0, -el.rotation) : { x: dx, y: dy };
-        const sx = resizeHandle.includes('w') ? -local.x : resizeHandle.includes('e') ? local.x : 0;
-        const sy = resizeHandle.includes('n') ? -local.y : resizeHandle.includes('s') ? local.y : 0;
-        if (el.type === 'text') {
-          const nextFs = Math.min(220, Math.max(10, Math.round((el.fontSize || 20) * Math.max(0.25, (b.h + sy) / Math.max(16, b.h)))));
-          const nextTrack = resizeHandle === 'e' || resizeHandle === 'w' ? Math.max(-4, Math.min(30, Number(((el.letterSpacing || 0) + sx * 0.08).toFixed(1)))) : el.letterSpacing;
-          return { ...el, fontSize: nextFs, letterSpacing: nextTrack };
-        }
-        return { ...el, width: Math.max(40, (el.width || b.w) + sx), height: Math.max(30, (el.height || b.h) + sy) };
-      });
+      s.updateElements((el) => (el.id === s.selectedIds[0] ? resizeElement(el, resizeHandle, dx, dy) : el));
       setLastPt(pos);
     } else if (mode === 'drag' && s.selectedIds.length) {
       const [dx, dy] = [pos.x - lastPt.x, pos.y - lastPt.y];

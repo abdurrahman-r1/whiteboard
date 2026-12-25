@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "html-to-image": "^2.3.8",
     "katex": "^0.19.2",
     "lucide-react": "^1.96.0",
     "perfect-freehand": "^1.2.3",

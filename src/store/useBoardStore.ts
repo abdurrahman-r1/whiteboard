@@ -178,9 +178,14 @@ export const useBoardStore = create<BoardState>((set) => ({
     return { elements, redoStack: s.redoStack.slice(0, -1) };
   }),
   loadProject: (data) => set(() => {
-    const layers = data.layers?.length ? data.layers : initLayers;
-    const elements = data.elements || [];
-    const paper = data.paper || 'alabaster';
+    const validPapers = ['alabaster', 'white', 'blueprint', 'dark'];
+    const layers = Array.isArray(data?.layers) && data.layers.length
+      ? data.layers.slice(0, 50).map((l) => ({ id: String(l.id), name: String(l.name || 'Layer').slice(0, 40), visible: Boolean(l.visible), opacity: Math.min(1, Math.max(0.1, Number(l.opacity) || 1)) }))
+      : initLayers;
+    const elements = Array.isArray(data?.elements)
+      ? data.elements.slice(0, 5000).filter((e) => e && typeof e.x === 'number' && typeof e.y === 'number' && (!e.src || String(e.src).startsWith('data:image/')))
+      : [];
+    const paper = validPapers.includes(data?.paper as PaperTheme) ? data.paper! : 'alabaster';
     persist(layers, elements, paper);
     return { layers, activeLayerId: layers[0].id, elements, paper, selectedIds: [], redoStack: [] };
   }),

@@ -1,3 +1,4 @@
+import { loadBoardFromDB, saveBoardToDB } from '../utils/storage';
 import { create } from 'zustand';
 
 export type ShapeType = 'rect' | 'circle' | 'diamond' | 'triangle' | 'arrow' | 'star';
@@ -150,8 +151,8 @@ const load = () => {
   try { return JSON.parse(localStorage.getItem(KEY) || 'null') || { layers: initLayers, elements: [], paper: 'alabaster' }; }
   catch { return { layers: initLayers, elements: [], paper: 'alabaster' }; }
 };
-const persist = (layers: Layer[], elements: BoardElement[], paper: PaperTheme) => {
-  try { localStorage.setItem(KEY, JSON.stringify({ layers, elements, paper })); } catch {}
+const persist = (layers: Layer[], elements: BoardElement[], paper: PaperTheme, camera?: { x: number; y: number; zoom: number }) => {
+  saveBoardToDB({ layers, elements, paper, camera });
 };
 
 const saved = load();
@@ -211,6 +212,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       });
       if (changed) persist(s.layers, elements, s.paper);
     }
+    if (p.camera) persist(s.layers, elements, s.paper, p.camera);
     return { ...p, ...(changed ? { elements } : {}) };
   }),
   applyTextPreset: (preset) => set(() => {
@@ -341,3 +343,14 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     return { elements: [], redoStack: [], selectedIds: [], editingTextId: null };
   }),
 }));
+
+loadBoardFromDB().then((data) => {
+  if (!data) return;
+  useBoardStore.setState((s) => ({
+    layers: data.layers.length ? data.layers : s.layers,
+    activeLayerId: data.layers[0]?.id || s.activeLayerId,
+    elements: Array.isArray(data.elements) ? data.elements : s.elements,
+    paper: data.paper || s.paper,
+    ...(data.camera ? { camera: data.camera } : {}),
+  }));
+});

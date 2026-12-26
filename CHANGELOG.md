@@ -1,3 +1,10 @@
+## - 2026-12-26 — Dual Source/Program Monitors, Vectorscope & CIE Scopes, Transitions Shelf & Viewer Annotations
+
+### Added
+- **Dual Source & Program Viewers:** Side-by-side Source Monitor for bin clip auditioning alongside the live-graded Program Monitor with freehand viewer annotation pen.
+- **Pro Scopes Suite:** Added **Vectorscope**, **CIE 1931 Chromaticity**, **RGB Parade**, and **Luma Histogram** modes inside the Colour workspace.
+- **Timeline Transitions Shelf:** Added Cross Dissolve, Linear Wipe, Iris, and Optical Smooth Cut transitions directly onto timeline cuts.
+
 ## - 2026-12-26 — Blade Split, Horizontal Clip Dragging, IndexedDB Media Persistence & Live Effects Node Compositor
 
 ### Added

@@ -129,6 +129,27 @@ export const EditAndQuickCutWorkspace: React.FC<{
               className="bg-[#101216] border border-[#282c37] rounded px-2 py-0.5 text-[11px] w-44"
             />
             <button onClick={addSubtitleAtPlayhead} className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-[11px]">+ Title/Sub</button>
+            <select
+              onChange={(e) => {
+                const tType = e.target.value as any;
+                if (!tType) return;
+                onUpdateTimeline("Add Transition", (tl) => ({
+                  ...tl,
+                  tracks: tl.tracks.map((tr) => tr.id !== "v1" ? tr : {
+                    ...tr,
+                    transitions: [...tr.transitions, { id: "tr-" + Date.now(), cutFrame: playhead, durationFrames: 24, type: tType }]
+                  })
+                }));
+                e.target.value = "";
+              }}
+              className="bg-[#232732] border border-[#323846] rounded px-1.5 py-0.5 text-[11px] text-stone-200"
+            >
+              <option value="">+ Transition</option>
+              <option value="dissolve">Cross Dissolve</option>
+              <option value="wipe">Linear Wipe</option>
+              <option value="iris">Iris Transition</option>
+              <option value="smooth-cut">Smooth Cut (Optical)</option>
+            </select>
             <button onClick={() => onUpdateTimeline("Add Adjustment Clip", (tl) => ({
               ...tl,
               tracks: tl.tracks.map((tr) => tr.id !== "v2" ? tr : {
@@ -218,6 +239,11 @@ export const EditAndQuickCutWorkspace: React.FC<{
                 </div>
               </div>
               <div className="flex-1 h-full relative">
+                {tr.transitions.map((t) => (
+                  <div key={t.id} style={{ left: Math.max(0, (t.cutFrame - 12) * 2) + "px", width: "48px" }} className="absolute top-0 bottom-0 bg-amber-400/25 border-x border-amber-300/70 z-20 pointer-events-none flex items-center justify-center text-[8px] font-mono text-amber-200 uppercase">
+                    {t.type.slice(0, 4)}
+                  </div>
+                ))}
                 {tr.clips.map((c) => {
                   const dur = clipDuration(c);
                   const pacingClass = isQuickCut && dur > maxShotFrames ? 'bg-stone-600/80 border-stone-300' : isQuickCut && dur < minJumpFrames ? 'bg-rose-800/80 border-rose-400' : 'bg-slate-700/85 border-slate-400/60';

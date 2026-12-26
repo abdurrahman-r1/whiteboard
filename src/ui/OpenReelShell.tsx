@@ -32,6 +32,8 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [splitScreen, setSplitScreen] = useState(false);
+  const [annotateMode, setAnnotateMode] = useState(false);
+  const [annotations, setAnnotations] = useState<{ x: number; y: number }[]>([]);
   const [shortcuts, setShortcuts] = useState<Record<string, string>>({
     playPause: 'Space',
     shuttleReverse: 'J',
@@ -304,8 +306,49 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
         </aside>
 
         <section className="flex-1 flex flex-col min-w-0">
-          <div className="flex-1 bg-[#0e1014] flex items-center justify-center p-3 min-h-0">
-            <canvas ref={canvasRef} width={640} height={360} className="max-h-full max-w-full aspect-video bg-black rounded border border-[#252832]" />
+          <div className="flex-1 bg-[#0b0d11] grid grid-cols-1 lg:grid-cols-2 gap-3 p-3 min-h-0">
+            <div className="bg-[#12141a] border border-[#242834] rounded-lg p-2 flex flex-col justify-between min-h-0">
+              <div className="flex justify-between items-center text-[10px] font-mono text-stone-400 pb-1">
+                <span>SOURCE MONITOR • {selectedMedia ? selectedMedia.name : "NO CLIP"}</span>
+                <span>{selectedMedia ? selectedMedia.width + "x" + selectedMedia.height : "1920x1080"}</span>
+              </div>
+              <div className="flex-1 bg-black/80 rounded border border-[#1e222d] flex items-center justify-center overflow-hidden">
+                {selectedMedia?.objectUrl && selectedMedia.type === "video" ? (
+                  <video src={selectedMedia.objectUrl} controls className="max-h-full max-w-full aspect-video" />
+                ) : selectedMedia?.objectUrl && selectedMedia.type === "image" ? (
+                  <img src={selectedMedia.objectUrl} alt={selectedMedia.name} className="max-h-full max-w-full object-contain" />
+                ) : (
+                  <span className="text-[11px] font-mono text-stone-500">Select a bin clip to preview source</span>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-[#12141a] border border-[#242834] rounded-lg p-2 flex flex-col justify-between min-h-0 relative">
+              <div className="flex justify-between items-center text-[10px] font-mono text-stone-300 pb-1">
+                <span>PROGRAM MONITOR • {activeTimeline.name}</span>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => { setAnnotateMode((v) => !v); if (annotateMode) setAnnotations([]); }} className={annotateMode ? "px-1.5 py-0.5 rounded bg-amber-600/30 border border-amber-400/50 text-amber-200" : "px-1.5 py-0.5 rounded bg-[#1d2028] text-stone-400"}>
+                    {annotateMode ? "Clear Pen" : "Annotate"}
+                  </button>
+                  <span>{formatTimecode(playhead, project.settings.frameRate)}</span>
+                </div>
+              </div>
+              <div
+                onPointerMove={(e) => {
+                  if (!annotateMode || e.buttons !== 1) return;
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setAnnotations((prev) => [...prev, { x: e.clientX - r.left, y: e.clientY - r.top }]);
+                }}
+                className="flex-1 bg-black rounded border border-[#1e222d] flex items-center justify-center overflow-hidden relative"
+              >
+                <canvas ref={canvasRef} width={640} height={360} className="max-h-full max-w-full aspect-video" />
+                {annotations.length > 1 && (
+                  <svg className="absolute inset-0 w-full h-full pointer-events-none">
+                    <polyline fill="none" stroke="#f59e0b" strokeWidth="2.5" points={annotations.map((pt) => pt.x + "," + pt.y).join(" ")} />
+                  </svg>
+                )}
+              </div>
+            </div>
           </div>
 
           <div className="h-9 px-3 bg-[#171920] border-y border-[#242731] flex items-center justify-between text-xs">

@@ -1,3 +1,4 @@
+import { ProScopesViewer } from "./ScopesAndWarper";
 import React, { useRef, useState } from 'react';
 import { RotateCcw, Eye, EyeOff, Pipette, SplitSquareHorizontal } from 'lucide-react';
 import { type ClipGrade, type RGBChannels } from '../core/types';
@@ -174,7 +175,6 @@ export const ColourWorkspace: React.FC<{
   const [qualSoft, setQualSoft] = useState(15);
   const [lutStatus, setLutStatus] = useState<string | null>(null);
 
-  const maxScope = Math.max(1, ...scopes.lumaHist, ...scopes.paradeR, ...scopes.paradeG, ...scopes.paradeB);
   const pts = grade[curveKey];
   const poly = pts.map((p) => (p.x * 360) + ',' + ((1 - p.y) * 140)).join(' ');
 
@@ -331,16 +331,8 @@ export const ColourWorkspace: React.FC<{
           )}
         </div>
 
-        <div className="col-span-3 bg-[#1b1d23] border border-[#2a2e39] rounded-md p-2.5 flex flex-col justify-between">
-          <div className="flex justify-between items-center text-[11px] font-medium text-stone-300">
-            <span>RGB Parade Scope</span>
-            <span className="font-mono text-[10px] text-stone-500">32-bit Float</span>
-          </div>
-          <svg viewBox="0 0 192 120" className="w-full flex-1 bg-[#0e1014] rounded border border-[#242833] my-1">
-            {scopes.paradeR.map((v, i) => <rect key={'r' + i} x={i} y={120 - (v / maxScope) * 114} width="1" height={(v / maxScope) * 114} fill="#f43f5e" opacity="0.85" />)}
-            {scopes.paradeG.map((v, i) => <rect key={'g' + i} x={64 + i} y={120 - (v / maxScope) * 114} width="1" height={(v / maxScope) * 114} fill="#10b981" opacity="0.85" />)}
-            {scopes.paradeB.map((v, i) => <rect key={'b' + i} x={128 + i} y={120 - (v / maxScope) * 114} width="1" height={(v / maxScope) * 114} fill="#38bdf8" opacity="0.85" />)}
-          </svg>
+        <div className="col-span-3 flex flex-col">
+          <ProScopesViewer scopes={scopes} grade={grade} />
         </div>
       </div>
 

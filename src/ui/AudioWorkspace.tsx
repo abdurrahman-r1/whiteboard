@@ -1,3 +1,4 @@
+import { openReelAudio } from "../engine/webAudioMixer";
 import React, { useState } from 'react';
 import { type Track, type AudioBus } from '../core/types';
 import { hasBusRoutingLoop } from '../core/timelineOps';
@@ -36,12 +37,12 @@ export const AudioWorkspace: React.FC<{
 
               <label className="text-[10px] text-stone-400 flex flex-col gap-0.5">
                 <div className="flex justify-between"><span>Pan</span><span className="font-mono">{pan === 0 ? 'C' : pan < 0 ? 'L' + Math.abs(pan) : 'R' + pan}</span></div>
-                <input type="range" min="-100" max="100" value={pan} onChange={(e) => setPans({ ...pans, [tr.id]: +e.target.value })} className="accent-stone-400" />
+                <input type="range" min="-100" max="100" value={pan} onChange={(e) => { const val = +e.target.value; openReelAudio.setPan(val / 100); setPans({ ...pans, [tr.id]: val }); }} className="accent-stone-400" />
               </label>
 
               <label className="text-[10px] text-stone-400 flex flex-col gap-0.5">
                 <div className="flex justify-between"><span>Fader</span><span className="font-mono">{db.toFixed(1)} dB</span></div>
-                <input type="range" min="-36" max="12" step="0.5" value={db} onChange={(e) => setFaders({ ...faders, [tr.id]: +e.target.value })} className="accent-slate-400" />
+                <input type="range" min="-36" max="12" step="0.5" value={db} onChange={(e) => { const val = +e.target.value; openReelAudio.setMasterGainDb(val); setFaders({ ...faders, [tr.id]: val }); }} className="accent-slate-400" />
               </label>
             </div>
           );
@@ -60,7 +61,7 @@ export const AudioWorkspace: React.FC<{
                 max="12"
                 step="1"
                 value={eqGains[idx]}
-                onChange={(e) => setEqGains(eqGains.map((v, i) => (i === idx ? +e.target.value : v)))}
+                onChange={(e) => { const val = +e.target.value; openReelAudio.setEQBand(idx, val); setEqGains(eqGains.map((v, i) => (i === idx ? val : v))); }}
                 className="w-12 accent-stone-300"
               />
               <span className="text-[9px] text-stone-400">{band}</span>

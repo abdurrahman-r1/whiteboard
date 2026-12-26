@@ -1,3 +1,4 @@
+import { ColourAdvancedTools } from "./ColourAdvancedTools";
 import React, { useRef, useState } from 'react';
 import { RotateCcw, Eye, EyeOff } from 'lucide-react';
 import { type ClipGrade, type RGBChannels } from '../core/types';
@@ -83,7 +84,7 @@ export const ColourWorkspace: React.FC<{
 
   return (
     <div className="grid grid-cols-12 gap-2.5 h-full">
-      <div className="col-span-7 grid grid-cols-4 gap-2">
+      <div className="col-span-6 grid grid-cols-4 gap-2">
         <RadialWheel title="Lift" value={grade.lift} neutral={0} onChange={(lift) => onChange({ lift })} onReset={() => onChange({ lift: DEFAULT_GRADE.lift })} />
         <RadialWheel title="Gamma" value={grade.gamma} neutral={1} onChange={(gamma) => onChange({ gamma })} onReset={() => onChange({ gamma: DEFAULT_GRADE.gamma })} />
         <RadialWheel title="Gain" value={grade.gain} neutral={1} onChange={(gain) => onChange({ gain })} onReset={() => onChange({ gain: DEFAULT_GRADE.gain })} />
@@ -115,7 +116,7 @@ export const ColourWorkspace: React.FC<{
         ))}
       </div>
 
-      <div className="col-span-3 bg-[#191c23] border border-[#272b36] rounded p-2 flex flex-col">
+      <div className="col-span-2 bg-[#191c23] border border-[#272b36] rounded p-2 flex flex-col">
         <div className="flex justify-between items-center text-[11px] font-semibold text-stone-300 mb-1">
           <span>Scopes</span>
           <div className="flex gap-1">
@@ -134,6 +135,9 @@ export const ColourWorkspace: React.FC<{
             scopes.lumaHist.map((v, i) => <rect key={i} x={i * 3} y={80 - (v / maxScope) * 76} width="2.5" height={(v / maxScope) * 76} fill="#d6d3d1" opacity="0.75" />)
           )}
         </svg>
+      </div>
+      <div className="col-span-2">
+        <ColourAdvancedTools grade={grade} onChange={onChange} />
       </div>
     </div>
   );

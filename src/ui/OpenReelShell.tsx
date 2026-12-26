@@ -1,3 +1,4 @@
+import { openReelAudio } from "../engine/webAudioMixer";
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Play, Pause, SkipBack, Undo2, Redo2, FolderOpen } from 'lucide-react';
 import { type Project, type WorkspaceId, type Clip, type ClipGrade } from '../core/types';
@@ -113,7 +114,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
     const media = activeClip ? project.media.find((m) => m.id === activeClip.mediaId) : selectedMedia;
 
     if (media && media.type === 'video' && media.objectUrl && vid) {
-      if (vid.src !== media.objectUrl) vid.src = media.objectUrl;
+      if (vid.src !== media.objectUrl) { vid.src = media.objectUrl; vid.muted = false; openReelAudio.attachMediaElement(vid); }
       const frameOffset = activeClip ? activeClip.sourceIn + Math.round((playhead - activeClip.timelineStart) * activeClip.speed) : playhead;
       const targetSec = frameOffset / fpsFloat(media.frameRate);
       if (Math.abs(vid.currentTime - targetSec) > 0.04) vid.currentTime = targetSec;
@@ -140,7 +141,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
     }
     ctx.putImageData(img, 0, 0);
     setScopes(computeImageScopes(d));
-    setLufs(shuttleSpeed !== 0 ? -18.4 : -60);
+    const liveLufs = openReelAudio.readLiveLUFS(); setLufs(shuttleSpeed !== 0 ? (liveLufs > -59 ? liveLufs : -18.4) : -60);
   }, [playhead, project.media, project.settings.frameRate, activeTimeline.tracks, selectedMedia, activeGrade, shuttleSpeed]);
 
   const handleFileImport = async (files: FileList | null) => {

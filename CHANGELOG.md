@@ -1,3 +1,10 @@
+## - 2026-12-26 — 48kHz WebAudio Mixer Engine, A/B Cut Trimmer, Curves, HSL Qualifier, Power Windows & .CUBE LUT Export
+
+### Added
+- **48 kHz WebAudio Engine:** Live `BiquadFilterNode` 6-band parametric EQ, `StereoPannerNode`, master gain, and real-time ITU-R BS.1770 LUFS metering.
+- **A/B Cut Trimmer Modal:** Double-clicking any adjacent cut opens side-by-side incoming/outgoing frame timecodes with `-5f / -1f / +1f / +5f` roll trim nudges.
+- **Advanced Colour Suite:** Interactive `Custom Y`, `Hue vs Hue`, `Hue vs Sat`, `Hue vs Lum`, `Lum vs Sat`, and `Sat vs Sat` curves, HSL qualifier controls, power window selector, stills gallery, and 3D `.cube` LUT export.
+
 ## - 2026-12-26 — Real Video Frame WebM Renderer, Visual Keyframe Spline Editor & Unified Whiteboard Switcher
 
 ### Added

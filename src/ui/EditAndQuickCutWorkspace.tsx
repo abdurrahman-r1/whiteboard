@@ -1,3 +1,4 @@
+import { ABCutTrimmerModal } from "./ABCutTrimmerModal";
 import { KeyframeCurveEditor } from "./KeyframeCurveEditor";
 import React, { useState } from 'react';
 import { Lock, Unlock, Volume2, VolumeX, Flag, Sparkles, Grid } from 'lucide-react';
@@ -20,6 +21,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
   const [multicamOpen, setMulticamOpen] = useState(false);
   const [activeAngle, setActiveAngle] = useState(1);
   const [subtitleInput, setSubtitleInput] = useState('');
+  const [abCutIndex, setAbCutIndex] = useState<number | null>(null);
 
   const allClips = timeline.tracks.flatMap((t) => t.clips);
   const selectedClip = allClips.find((c) => c.id === selectedClipId) || allClips[0] || null;
@@ -175,7 +177,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
                   return (
                     <div
                       key={c.id}
-                      onClick={() => setSelectedClipId(c.id)}
+                      onClick={() => setSelectedClipId(c.id)} onDoubleClick={() => { const idx = tr.clips.findIndex(x => x.id === c.id); if (idx < tr.clips.length - 1) setAbCutIndex(idx); }}
                       style={{ left: (c.timelineStart * 2) + 'px', width: Math.max(28, dur * 2) + 'px' }}
                       className={'absolute top-0.5 bottom-0.5 rounded border flex items-center justify-between px-1 text-[10px] cursor-pointer ' + pacingClass + (c.id === selectedClip?.id ? ' ring-1 ring-white' : '')}
                     >
@@ -244,6 +246,18 @@ export const EditAndQuickCutWorkspace: React.FC<{
           <div className="text-stone-500 text-[11px]">Select a clip on the timeline to inspect transform, retime &amp; keyframes.</div>
         )}
       </div>
+      {abCutIndex !== null && timeline.tracks[1]?.clips[abCutIndex] && timeline.tracks[1]?.clips[abCutIndex + 1] && (
+        <ABCutTrimmerModal
+          leftClip={timeline.tracks[1].clips[abCutIndex]}
+          rightClip={timeline.tracks[1].clips[abCutIndex + 1]}
+          rate={project.settings.frameRate}
+          onNudgeCut={(d) => onUpdateTimeline("Roll Cut A/B", (tl) => ({
+            ...tl,
+            tracks: tl.tracks.map((t, ti) => ti !== 1 ? t : applyTrimToTrack(t, t.clips[abCutIndex].id, "out", d, "roll", 5000))
+          }))}
+          onClose={() => setAbCutIndex(null)}
+        />
+      )}
     </div>
   );
 };

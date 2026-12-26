@@ -4,6 +4,20 @@ All notable changes, architectural upgrades, UI refinements, and bug fixes to **
 
 ---
 
+## - 2026-12-26 — Multi-Device Responsive Layout & Crisp Plus Jakarta Sans / JetBrains Mono Typography
+
+### Changed
+* **Crisp Workstation Typography & Font Rendering (`index.html`, `src/index.css`, `tailwind.config.js`):**
+  * Upgraded the global font stack to **Plus Jakarta Sans** (UI & geometric headings), **Inter** (body text), **Newsreader** (editorial serif), and **JetBrains Mono** (tabular timecodes, zoom badges, and shortcut keycaps) with subpixel antialiasing and `optimizeLegibility`.
+  * Locked browser-level viewport pinch scaling (`maximum-scale=1.0, user-scalable=no, viewport-fit=cover`) so mobile and tablet touch gestures pan/zoom the infinite canvas smoothly without distorting UI chrome.
+* **Responsive Whiteboard HUD & Bottom Toolbar Dock (`src/App.tsx`):**
+  * Made the bottom tool dock horizontally scrollable (`overflow-x-auto no-scrollbar`) with `shrink-0` touch-friendly controls on phones and tablets.
+  * Adapted the top-left HUD bar to collapse secondary text labels cleanly on compact screens while preserving one-tap access to **Gallery**, **Timeline Studio**, **Zoom**, and **Shortcuts**.
+* **Responsive 3-Pane Timeline Studio (`src/components/TimelineStudio.tsx`):**
+  * Added an adaptive mobile/tablet pane switcher (**Media Pool**, **Monitor**, **Inspector**) on viewports below `lg` (`1024px`) while preserving the full simultaneous 3-pane NLE workstation layout on laptops and desktops.
+
+---
+
 ## - 2026-12-26 — Studio UI Overhaul, Photoshop Blend Modes, Smart Alignment Guides & Full NLE Suite
 
 ### Added

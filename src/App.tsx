@@ -99,8 +99,8 @@ export function App() {
   const pick = (tool: Tool) => { s.set({ tool, selectedIds: [] }); setMenu('none'); };
 
   const btn = (active: boolean) =>
-    `p-1.5 rounded-lg transition-all duration-150 active:scale-95 ${
-      active ? 'bg-[#d97757] text-white shadow-[0_1px_6px_rgba(217,119,87,0.4)] ring-1 ring-inset ring-white/20' : `${th.muted} hover:text-[#d97757] hover:bg-black/5 dark:hover:bg-white/5`
+    `p-2 sm:p-1.5 rounded-lg shrink-0 transition-transform duration-100 active:scale-95 ${
+      active ? 'bg-[#d97757] text-white shadow-[0_1px_6px_rgba(217,119,87,0.4)] ring-1 ring-inset ring-white/20' : `${th.muted} hover:text-[#d97757] hover:bg-black/5`
     }`;
 
   const zoomToFit = () => {
@@ -149,9 +149,9 @@ export function App() {
 
   return (
     <main className="relative w-screen h-screen overflow-hidden select-none font-sans antialiased">
-      <div className={`fixed top-4 left-4 z-20 flex items-center gap-1.5 px-3 py-1.5 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-xl text-xs font-medium shadow-[0_2px_10px_rgba(0,0,0,0.06)] transition-colors`}>
+      <div className={`fixed top-3 left-3 sm:top-4 sm:left-4 z-20 flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-xl text-xs font-medium max-w-[calc(100vw-88px)]`}>
         <span className="w-2 h-2 rounded-full bg-[#d97757]" />
-        <span className="truncate max-w-[120px]">{s.boardTitle}</span>
+        <span className="truncate max-w-[78px] sm:max-w-[130px] font-semibold tracking-tight">{s.boardTitle}</span>
         <TipBtn label="Canvas Gallery" placement="bottom" onClick={() => s.set({ galleryOpen: !s.galleryOpen })} className={`p-1 rounded-md ${s.galleryOpen ? 'bg-[#d97757] text-white' : `${th.muted} hover:opacity-80`}`}>
           <FolderKanban size={13} />
         </TipBtn>
@@ -261,7 +261,7 @@ export function App() {
       <TimelineStudio />
       <Canvas />
 
-      <div className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-2.5 py-1.5 ${th.panel} ${th.text} backdrop-blur-2xl border ${th.border} rounded-xl max-w-[97vw] transition-colors`}>
+      <div className={`fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-2 sm:px-2.5 py-1.5 ${th.panel} ${th.text} backdrop-blur-2xl border ${th.border} rounded-xl max-w-[96vw] overflow-x-auto no-scrollbar`}>
         <TipBtn label="Select / Move" shortcut={keyCap('cursor')} onClick={() => pick('cursor')} className={btn(s.tool === 'cursor')}>
           <MousePointer2 size={16} />
         </TipBtn>

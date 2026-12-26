@@ -20,6 +20,7 @@ const TRACKS: { id: TrackId; name: string; color: string; accent: string }[] = [
 export const TimelineStudio: React.FC = () => {
   const s = useBoardStore();
   const [workspace, setWorkspace] = useState<'edit' | 'color' | 'deliver'>('edit');
+  const [mobilePane, setMobilePane] = useState<'monitor' | 'pool' | 'inspector'>('monitor');
   const [tool, setTool] = useState<'select' | 'blade'>('select');
   const [snap, setSnap] = useState(true);
   const [safeGuides, setSafeGuides] = useState(true);
@@ -360,14 +361,20 @@ export const TimelineStudio: React.FC = () => {
         </div>
         <div className="flex items-center gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
           {(['edit', 'color', 'deliver'] as const).map((w) => (
-            <button key={w} onClick={() => setWorkspace(w)} className={`px-3.5 py-1 rounded-lg capitalize font-medium transition-colors ${workspace === w ? 'bg-[#d97757] text-white' : 'text-zinc-400 hover:text-white'}`}>{w}</button>
+            <button key={w} onClick={() => { setWorkspace(w); if (w !== 'edit') setMobilePane('inspector'); }} className={`px-2.5 sm:px-3.5 py-1 rounded-lg capitalize font-medium transition-colors ${workspace === w ? 'bg-[#d97757] text-white' : 'text-zinc-400 hover:text-white'}`}>{w}</button>
           ))}
         </div>
         <button onClick={() => { setPlaying(false); s.set({ videoOpen: false }); }} className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800"><X size={16} /></button>
       </div>
 
-      <div className="flex-1 flex min-h-0">
-        <div className="w-64 bg-[#141418] border-r border-zinc-800 flex flex-col">
+      <div className="lg:hidden flex items-center justify-center gap-1 px-3 py-1.5 bg-[#121216] border-b border-zinc-800/80 text-[11px]">
+        {([['pool', 'Media Pool'], ['monitor', 'Monitor'], ['inspector', 'Inspector']] as const).map(([id, lbl]) => (
+          <button key={id} onClick={() => setMobilePane(id)} className={`flex-1 py-1 rounded-lg font-medium ${mobilePane === id ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}>{lbl}</button>
+        ))}
+      </div>
+
+      <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+        <div className={`${mobilePane === 'pool' ? 'flex' : 'hidden'} lg:flex w-full lg:w-64 flex-1 lg:flex-none bg-[#141418] border-b lg:border-b-0 lg:border-r border-zinc-800 flex-col min-h-0`}>
           <div className="p-2.5 border-b border-zinc-800 flex items-center justify-between">
             <span className="font-semibold text-[11px] uppercase tracking-wider text-zinc-400">Media Pool</span>
             <div className="flex items-center gap-1">
@@ -390,7 +397,7 @@ export const TimelineStudio: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex-1 flex flex-col items-center justify-center p-4 bg-[#09090b] relative">
+        <div className={`${mobilePane === 'monitor' ? 'flex' : 'hidden'} lg:flex flex-1 flex-col items-center justify-center p-2.5 sm:p-4 bg-[#09090b] relative min-h-0`}>
           <div className={`relative ${monitorAspectClass} bg-black rounded-xl overflow-hidden border border-zinc-800 shadow-2xl flex items-center justify-center`} style={{ filter: buildFilterCss(grade) }}>
             {[activeV1, activeV2].filter((x): x is TimelineClip => Boolean(x)).map((cl) => (
               cl.kind === 'title' ? (
@@ -430,7 +437,7 @@ export const TimelineStudio: React.FC = () => {
             )}
           </div>
         </div>
-        <div className="w-76 bg-[#141418] border-l border-zinc-800 p-3.5 overflow-y-auto space-y-3">
+        <div className={`${mobilePane === 'inspector' ? 'block' : 'hidden'} lg:block w-full lg:w-76 flex-1 lg:flex-none bg-[#141418] border-t lg:border-t-0 lg:border-l border-zinc-800 p-3.5 overflow-y-auto space-y-3`}>
           {workspace === 'edit' && (
             selectedClip ? (
               <>
@@ -516,7 +523,7 @@ export const TimelineStudio: React.FC = () => {
         </div>
       </div>
 
-      <div className="h-56 bg-[#121216] border-t border-zinc-800 flex flex-col">
+      <div className="h-44 sm:h-56 shrink-0 bg-[#121216] border-t border-zinc-800 flex flex-col">
         <div className="h-7 bg-[#1a1a22] border-b border-zinc-800 px-3 flex items-center justify-between text-[11px] text-zinc-400">
           <div className="flex items-center gap-3">
             <span className="font-mono">MULTI-TRACK TIMELINE ({zoom.toFixed(1)}x)</span>

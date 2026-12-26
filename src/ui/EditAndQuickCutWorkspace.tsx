@@ -1,3 +1,4 @@
+import { KeyframeCurveEditor } from "./KeyframeCurveEditor";
 import React, { useState } from 'react';
 import { Lock, Unlock, Volume2, VolumeX, Flag, Sparkles, Grid } from 'lucide-react';
 import { type Project, type Timeline, type Clip } from '../core/types';
@@ -237,6 +238,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
             >
               + Add Keyframe ({selectedClip.keyframes.length})
             </button>
+            <KeyframeCurveEditor keyframes={selectedClip.keyframes} startFrame={selectedClip.timelineStart} durationFrames={clipDuration(selectedClip)} onChange={(keyframes) => updateSelectedClip({ keyframes })} />
           </>
         ) : (
           <div className="text-stone-500 text-[11px]">Select a clip on the timeline to inspect transform, retime &amp; keyframes.</div>

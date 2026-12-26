@@ -1,3 +1,10 @@
+## - 2026-12-26 — Real Video Frame WebM Renderer, Visual Keyframe Spline Editor & Unified Whiteboard Switcher
+
+### Added
+- **Real Media Compositing in WebM Exporter:** `renderTimelineToWebM` decodes and composites imported `<video>` and `<img>` layers with keyframed opacity, scale, rotation, 32-bit float colour grading, and subtitle burn-in.
+- **Visual Bezier Keyframe Curve Editor:** Added interactive `KeyframeCurveEditor` inside the Edit Clip Inspector supporting Linear, Ease, Bezier, and Hold interpolation.
+- **Unified Studio <-> Whiteboard Switcher:** Added a one-click toggle between **OpenReel Video Studio** and the **Infinite Whiteboard Canvas**.
+
 ## - 2026-12-26 — DaVinci Resolve Color Grading Suite (Primary Wheels, WRGB Bars, Log Wheels, Curves & HSL Qualifier)
 
 ### Added

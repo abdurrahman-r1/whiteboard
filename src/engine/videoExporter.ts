@@ -1,5 +1,5 @@
-import { type Project, type Timeline, type ClipGrade } from '../core/types';
-import { clipDuration, fpsFloat, formatTimecode } from '../core/frameMath';
+import { type Project, type Timeline, type ClipGrade, type MediaItem } from '../core/types';
+import { clipDuration, fpsFloat, formatTimecode, evaluateKeyframes } from '../core/frameMath';
 import { gradePixelFloat32 } from './colorAudioEngine';
 
 export interface ExportOptions {
@@ -7,6 +7,33 @@ export interface ExportOptions {
   height: number;
   burnSubtitles: boolean;
   labelFaceChanges: boolean;
+}
+
+async function prepareMediaElements(mediaList: MediaItem[]): Promise<Map<string, HTMLVideoElement | HTMLImageElement>> {
+  const map = new Map<string, HTMLVideoElement | HTMLImageElement>();
+  for (const m of mediaList) {
+    if (!m.objectUrl) continue;
+    if (m.type === 'video') {
+      const v = document.createElement('video');
+      v.src = m.objectUrl;
+      v.muted = true;
+      v.playsInline = true;
+      await new Promise<void>((res) => {
+        v.onloadedmetadata = () => res();
+        v.onerror = () => res();
+      });
+      map.set(m.id, v);
+    } else if (m.type === 'image') {
+      const img = new Image();
+      img.src = m.objectUrl;
+      await new Promise<void>((res) => {
+        img.onload = () => res();
+        img.onerror = () => res();
+      });
+      map.set(m.id, img);
+    }
+  }
+  return map;
 }
 
 export async function renderTimelineToWebM(
@@ -23,6 +50,7 @@ export async function renderTimelineToWebM(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D unavailable');
 
+  const mediaMap = await prepareMediaElements(project.media);
   const fps = Math.max(1, Math.round(fpsFloat(project.settings.frameRate)));
   const allEnds = timeline.tracks.flatMap((t) => t.clips.map((c) => c.timelineStart + clipDuration(c)));
   const totalFrames = Math.max(fps * 2, ...(allEnds.length ? allEnds : [fps * 2]));
@@ -37,6 +65,7 @@ export async function renderTimelineToWebM(
   });
 
   recorder.start();
+  const videoTracks = [...timeline.tracks].filter((t) => t.type === 'video' && !t.muted).reverse();
   const subTrack = timeline.tracks.find((t) => t.type === 'subtitle');
 
   for (let f = 0; f < totalFrames; f++) {
@@ -47,19 +76,51 @@ export async function renderTimelineToWebM(
 
     ctx.fillStyle = '#0b0d11';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    let drewAnyClip = false;
 
-    // Draw visual frame banner + timecode
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(24, 24, canvas.width - 48, canvas.height - 48);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = 'bold 28px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(project.name, canvas.width / 2, canvas.height / 2 - 14);
-    ctx.font = '18px monospace';
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillText(formatTimecode(f, project.settings.frameRate), canvas.width / 2, canvas.height / 2 + 22);
+    for (const tr of videoTracks) {
+      const clip = tr.clips.find((c) => f >= c.timelineStart && f < c.timelineStart + clipDuration(c));
+      if (!clip) continue;
+      const media = project.media.find((m) => m.id === clip.mediaId);
+      const el = media ? mediaMap.get(media.id) : undefined;
+      if (!media || !el) continue;
 
-    // Apply 32-bit float colour grade
+      if (el instanceof HTMLVideoElement) {
+        const srcFrame = clip.sourceIn + Math.round((f - clip.timelineStart) * clip.speed);
+        const targetSec = srcFrame / fpsFloat(media.frameRate);
+        if (Math.abs(el.currentTime - targetSec) > 0.03) {
+          el.currentTime = targetSec;
+          await new Promise<void>((r) => {
+            el.onseeked = () => r();
+            setTimeout(r, 40);
+          });
+        }
+      }
+
+      const op = evaluateKeyframes(clip.keyframes, 'opacity', f, clip.opacity);
+      const sc = evaluateKeyframes(clip.keyframes, 'scaleX', f, clip.transform.scaleX);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, op));
+      ctx.translate(canvas.width / 2 + clip.transform.x, canvas.height / 2 + clip.transform.y);
+      ctx.rotate((clip.transform.rotation * Math.PI) / 180);
+      ctx.scale(sc, clip.transform.scaleY);
+      ctx.drawImage(el, -canvas.width / 2, -canvas.height / 2, canvas.width, canvas.height);
+      ctx.restore();
+      drewAnyClip = true;
+    }
+
+    if (!drewAnyClip) {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(24, 24, canvas.width - 48, canvas.height - 48);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = 'bold 28px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(project.name, canvas.width / 2, canvas.height / 2 - 14);
+      ctx.font = '18px monospace';
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText(formatTimecode(f, project.settings.frameRate), canvas.width / 2, canvas.height / 2 + 22);
+    }
+
     const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const d = img.data;
     for (let i = 0; i < d.length; i += 4) {
@@ -70,7 +131,6 @@ export async function renderTimelineToWebM(
     }
     ctx.putImageData(img, 0, 0);
 
-    // Burn-in subtitles if enabled
     if (opts.burnSubtitles && subTrack) {
       const sub = subTrack.clips.find((c) => f >= c.timelineStart && f < c.timelineStart + clipDuration(c));
       if (sub?.titleText) {
@@ -78,6 +138,7 @@ export async function renderTimelineToWebM(
         ctx.fillRect(canvas.width * 0.15, canvas.height - 86, canvas.width * 0.7, 44);
         ctx.fillStyle = '#ffffff';
         ctx.font = '20px sans-serif';
+        ctx.textAlign = 'center';
         ctx.fillText(sub.titleText, canvas.width / 2, canvas.height - 57);
       }
     }
@@ -85,6 +146,7 @@ export async function renderTimelineToWebM(
     if (opts.labelFaceChanges) {
       ctx.fillStyle = '#cbd5e1';
       ctx.font = '12px monospace';
+      ctx.textAlign = 'center';
       ctx.fillText('AI Face Modification Applied', canvas.width / 2, 46);
     }
 

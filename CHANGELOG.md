@@ -1,3 +1,10 @@
+## - 2026-12-26 — Pro NLE Live Monitor, Presentation Slide Capture, Alignment & Scene Export
+
+### Added
+- **Timeline Studio Pro Live Compositor:** Added real-time HTML5 Canvas monitor with live Chroma Key compositing, transport playback controls, scrubbable multi-track timeline, and a dedicated **Pro Suite** toolbar button in `TimelineStudio`.
+- **Presentation Slide Deck Capture:** Added **+Frame** viewport capture so every saved slide transitions smoothly in Presentation Mode (`Alt+P`) and exports as its own page in Multi-Page PDF export.
+- **Diagramming Alignment, Flip & Scene Backup:** Added one-click center alignment, horizontal flip, and `.json` scene backup export alongside object grouping (`Ctrl+G`) and Freehand Auto-Tidy (`Alt+T`).
+
 # Changelog
 
 All notable changes, architectural upgrades, UI refinements, and bug fixes to **Whiteboard** are documented in this file.

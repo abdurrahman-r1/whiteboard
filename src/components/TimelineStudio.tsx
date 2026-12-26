@@ -21,6 +21,23 @@ export const TimelineStudio: React.FC = () => {
   const s = useBoardStore();
   const [workspace, setWorkspace] = useState<'edit' | 'color' | 'deliver'>('edit');
   const [mobilePane, setMobilePane] = useState<'monitor' | 'pool' | 'inspector'>('monitor');
+  const [poolW, setPoolW] = useState(240);
+  const [inspW, setInspW] = useState(288);
+  const [timeH, setTimeH] = useState(224);
+  const [paneDrag, setPaneDrag] = useState<{ kind: 'pool' | 'insp' | 'time'; startPos: number; origSize: number } | null>(null);
+
+  useEffect(() => {
+    if (!paneDrag) return;
+    const onMove = (e: PointerEvent) => {
+      if (paneDrag.kind === 'pool') setPoolW(Math.min(420, Math.max(175, paneDrag.origSize + (e.clientX - paneDrag.startPos))));
+      else if (paneDrag.kind === 'insp') setInspW(Math.min(460, Math.max(220, paneDrag.origSize - (e.clientX - paneDrag.startPos))));
+      else setTimeH(Math.min(440, Math.max(140, paneDrag.origSize - (e.clientY - paneDrag.startPos))));
+    };
+    const onUp = () => setPaneDrag(null);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    return () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+  }, [paneDrag]);
   const [tool, setTool] = useState<'select' | 'blade'>('select');
   const [snap, setSnap] = useState(true);
   const [safeGuides, setSafeGuides] = useState(true);
@@ -345,7 +362,7 @@ export const TimelineStudio: React.FC = () => {
     updateClip(selectedClip.id, { keyframes: nextNodes });
   };
 
-  const monitorAspectClass = aspect === '9:16' ? 'h-full max-h-[340px] aspect-[9/16]' : aspect === '1:1' ? 'h-full max-h-[340px] aspect-square' : 'w-full max-w-2xl aspect-video';
+  const monitorAspectClass = aspect === '9:16' ? 'h-full max-h-[320px] aspect-[9/16]' : aspect === '1:1' ? 'h-full max-h-[320px] aspect-square' : 'w-full max-w-[680px] max-h-[340px] aspect-video';
 
   return (
     <div className="fixed inset-0 z-50 bg-[#08080a] text-zinc-100 flex flex-col text-xs select-none antialiased">
@@ -374,7 +391,7 @@ export const TimelineStudio: React.FC = () => {
       </div>
 
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
-        <div className={`${mobilePane === 'pool' ? 'flex' : 'hidden'} lg:flex w-full lg:w-64 flex-1 lg:flex-none bg-[#141418] border-b lg:border-b-0 lg:border-r border-zinc-800 flex-col min-h-0`}>
+        <div style={{ width: window.innerWidth >= 1024 ? poolW : undefined }} className={`${mobilePane === 'pool' ? 'flex' : 'hidden'} lg:flex w-full shrink-0 flex-1 lg:flex-none bg-[#141418] border-b lg:border-b-0 border-zinc-800 flex-col min-h-0`}>
           <div className="p-2.5 border-b border-zinc-800 flex items-center justify-between">
             <span className="font-semibold text-[11px] uppercase tracking-wider text-zinc-400">Media Pool</span>
             <div className="flex items-center gap-1">
@@ -397,7 +414,16 @@ export const TimelineStudio: React.FC = () => {
           </div>
         </div>
 
-        <div className={`${mobilePane === 'monitor' ? 'flex' : 'hidden'} lg:flex flex-1 flex-col items-center justify-center p-2.5 sm:p-4 bg-[#09090b] relative min-h-0`}>
+        <div
+          onPointerDown={(e) => setPaneDrag({ kind: 'pool', startPos: e.clientX, origSize: poolW })}
+          onDoubleClick={() => setPoolW(240)}
+          title="Drag to resize Media Pool (Double-click to reset)"
+          className="hidden lg:flex w-1.5 shrink-0 cursor-col-resize bg-zinc-900 hover:bg-[#d97757]/70 active:bg-[#d97757] items-center justify-center group transition-colors"
+        >
+          <span className="w-0.5 h-7 rounded-full bg-zinc-700 group-hover:bg-white" />
+        </div>
+
+        <div className={`${mobilePane === 'monitor' ? 'flex' : 'hidden'} lg:flex flex-1 flex-col items-center justify-center p-3 sm:p-4 bg-[#09090b] relative min-w-0 min-h-0 overflow-hidden`}>
           <div className={`relative ${monitorAspectClass} bg-black rounded-xl overflow-hidden border border-zinc-800 shadow-2xl flex items-center justify-center`} style={{ filter: buildFilterCss(grade) }}>
             {[activeV1, activeV2].filter((x): x is TimelineClip => Boolean(x)).map((cl) => (
               cl.kind === 'title' ? (
@@ -437,7 +463,16 @@ export const TimelineStudio: React.FC = () => {
             )}
           </div>
         </div>
-        <div className={`${mobilePane === 'inspector' ? 'block' : 'hidden'} lg:block w-full lg:w-76 flex-1 lg:flex-none bg-[#141418] border-t lg:border-t-0 lg:border-l border-zinc-800 p-3.5 overflow-y-auto space-y-3`}>
+        <div
+          onPointerDown={(e) => setPaneDrag({ kind: 'insp', startPos: e.clientX, origSize: inspW })}
+          onDoubleClick={() => setInspW(288)}
+          title="Drag to resize Inspector (Double-click to reset)"
+          className="hidden lg:flex w-1.5 shrink-0 cursor-col-resize bg-zinc-900 hover:bg-[#d97757]/70 active:bg-[#d97757] items-center justify-center group transition-colors"
+        >
+          <span className="w-0.5 h-7 rounded-full bg-zinc-700 group-hover:bg-white" />
+        </div>
+
+        <div style={{ width: window.innerWidth >= 1024 ? inspW : undefined }} className={`${mobilePane === 'inspector' ? 'block' : 'hidden'} lg:block w-full shrink-0 flex-1 lg:flex-none bg-[#141418] border-t lg:border-t-0 border-zinc-800 p-3.5 overflow-y-auto space-y-3 min-h-0`}>
           {workspace === 'edit' && (
             selectedClip ? (
               <>
@@ -523,7 +558,16 @@ export const TimelineStudio: React.FC = () => {
         </div>
       </div>
 
-      <div className="h-44 sm:h-56 shrink-0 bg-[#121216] border-t border-zinc-800 flex flex-col">
+      <div
+        onPointerDown={(e) => setPaneDrag({ kind: 'time', startPos: e.clientY, origSize: timeH })}
+        onDoubleClick={() => setTimeH(224)}
+        title="Drag to resize Timeline height (Double-click to reset)"
+        className="h-1.5 shrink-0 cursor-row-resize bg-zinc-900 hover:bg-[#d97757]/70 active:bg-[#d97757] flex items-center justify-center group transition-colors"
+      >
+        <span className="h-0.5 w-9 rounded-full bg-zinc-700 group-hover:bg-white" />
+      </div>
+
+      <div style={{ height: timeH }} className="shrink-0 bg-[#121216] flex flex-col min-h-0">
         <div className="h-7 bg-[#1a1a22] border-b border-zinc-800 px-3 flex items-center justify-between text-[11px] text-zinc-400">
           <div className="flex items-center gap-3">
             <span className="font-mono">MULTI-TRACK TIMELINE ({zoom.toFixed(1)}x)</span>

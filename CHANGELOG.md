@@ -4,6 +4,18 @@ All notable changes, architectural upgrades, UI refinements, and bug fixes to **
 
 ---
 
+## - 2026-12-26 — Timeline Studio Pane Proportions & Draggable Split-Pane Resizers
+
+### Added
+* **Interactive Split-Pane Drag Resizers (`src/components/TimelineStudio.tsx`):**
+  * Added draggable horizontal (`cursor-col-resize`) and vertical (`cursor-row-resize`) split handles between the **Media Pool**, **Program Monitor**, **Inspector**, and **Multi-Track Timeline** so every bar and panel thickness can be resized smoothly by dragging (with double-click to reset default dimensions).
+
+### Fixed
+* **Timeline Studio Panel & Monitor Proportions (`src/components/TimelineStudio.tsx`):**
+  * Replaced invalid `w-76` utility class with explicit pixel-controlled widths (`240px` Media Pool, `288px` Inspector, `224px` Timeline) and bounded monitor aspect containers so all panes align cleanly without overflowing or collapsing.
+
+---
+
 ## - 2026-12-26 — Multi-Device Responsive Layout & Crisp Plus Jakarta Sans / JetBrains Mono Typography
 
 ### Changed

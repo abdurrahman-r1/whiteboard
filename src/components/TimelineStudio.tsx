@@ -10,11 +10,11 @@ import {
   type AspectRatio, type EasingType, type GradeSettings, type MediaAsset, type TimelineClip, type TrackId, type TransitionType
 } from '../utils/videoEngine';
 
-const TRACKS: { id: TrackId; name: string; color: string }[] = [
-  { id: 'V2', name: 'V2 Overlay', color: 'bg-purple-600/85' },
-  { id: 'V1', name: 'V1 Main', color: 'bg-blue-600/85' },
-  { id: 'A1', name: 'A1 Audio', color: 'bg-emerald-600/85' },
-  { id: 'A2', name: 'A2 SFX', color: 'bg-teal-600/85' },
+const TRACKS: { id: TrackId; name: string; color: string; accent: string }[] = [
+  { id: 'V2', name: 'V2', color: 'bg-gradient-to-b from-violet-600/90 to-violet-700/90', accent: 'bg-violet-400' },
+  { id: 'V1', name: 'V1', color: 'bg-gradient-to-b from-sky-600/90 to-blue-700/90', accent: 'bg-sky-400' },
+  { id: 'A1', name: 'A1', color: 'bg-gradient-to-b from-emerald-600/90 to-emerald-700/90', accent: 'bg-emerald-400' },
+  { id: 'A2', name: 'A2', color: 'bg-gradient-to-b from-teal-600/90 to-teal-700/90', accent: 'bg-teal-400' },
 ];
 
 export const TimelineStudio: React.FC = () => {
@@ -347,11 +347,11 @@ export const TimelineStudio: React.FC = () => {
   const monitorAspectClass = aspect === '9:16' ? 'h-full max-h-[340px] aspect-[9/16]' : aspect === '1:1' ? 'h-full max-h-[340px] aspect-square' : 'w-full max-w-2xl aspect-video';
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0d0d10] text-zinc-100 flex flex-col text-xs select-none">
-      <div className="flex items-center justify-between px-4 py-2 bg-[#16161b] border-b border-zinc-800">
+    <div className="fixed inset-0 z-50 bg-[#08080a] text-zinc-100 flex flex-col text-xs select-none antialiased">
+      <div className="flex items-center justify-between px-4 py-2 bg-[#111114] border-b border-zinc-800/90">
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5 font-semibold text-sm"><Film size={16} className="text-[#d97757]" /><span>Timeline Studio</span></div>
-          <span className="px-2.5 py-0.5 rounded-md bg-black/60 border border-zinc-800 font-mono text-[11px] text-amber-400">{formatTimecode(playhead)}</span>
+          <div className="flex items-center gap-2 font-semibold text-[13px] tracking-tight"><span className="p-1 rounded-md bg-[#d97757]/15 text-[#d97757]"><Film size={14} /></span><span>Timeline Studio</span></div>
+          <span className="px-2.5 py-1 rounded-md bg-[#08080a] border border-zinc-800 font-mono tabular-nums text-[11px] tracking-wider text-amber-400 shadow-inner">{formatTimecode(playhead)}</span>
           <div className="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800 font-mono text-[10px]">
             {(['16:9', '9:16', '1:1'] as AspectRatio[]).map((r) => (
               <button key={r} onClick={() => setAspect(r)} className={`px-2 py-0.5 rounded ${aspect === r ? 'bg-[#d97757] text-white' : 'text-zinc-400 hover:text-white'}`}>{r}</button>
@@ -542,7 +542,12 @@ export const TimelineStudio: React.FC = () => {
             >
               <div className="w-28 shrink-0 px-2 font-mono text-[10px] text-zinc-500 border-r border-zinc-800">TIMECODE</div>
               <div className="flex-1 relative flex justify-between px-2 font-mono text-[10px] text-zinc-500">
-                {Array.from({ length: 8 }, (_, i) => <span key={i}>{((totalDur / 7) * i).toFixed(1)}s</span>)}
+                {Array.from({ length: 11 }, (_, i) => (
+                  <div key={i} className="flex flex-col items-center">
+                    <span>{((totalDur / 10) * i).toFixed(1)}s</span>
+                    <span className="w-px h-1.5 bg-zinc-700 mt-0.5" />
+                  </div>
+                ))}
                 {markers.map((m, idx) => (
                   <div key={idx} style={{ left: `${(m / totalDur) * 100}%` }} title={`Beat Marker ${m}s`} className="absolute top-0 bottom-0 w-1 bg-amber-400" />
                 ))}
@@ -550,14 +555,19 @@ export const TimelineStudio: React.FC = () => {
             </div>
 
             <div ref={trackAreaRef} className="relative divide-y divide-zinc-800/80">
-              <div style={{ left: `calc(112px + ${(playhead / totalDur) * 100}% * ((100% - 112px) / 100%))` }} className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-red-500 z-20" />
+              <div style={{ left: `calc(112px + ${(playhead / totalDur) * 100}% * ((100% - 112px) / 100%))` }} className="pointer-events-none absolute top-0 bottom-0 w-[1.5px] bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)] z-20">
+                <div className="w-2.5 h-2.5 -ml-[4px] -mt-1 bg-rose-500 rotate-45 rounded-[1px]" />
+              </div>
               {TRACKS.map((trk) => {
                 const isMuted = mutedTracks.has(trk.id);
                 const isLocked = lockedTracks.has(trk.id);
                 return (
                   <div key={trk.id} className="flex items-center h-11">
-                    <div className="w-28 shrink-0 h-full bg-[#19191f] border-r border-zinc-800 px-2 flex items-center justify-between">
-                      <span className="font-mono text-[10px] font-semibold text-zinc-300">{trk.name}</span>
+                    <div className="w-28 shrink-0 h-full bg-[#131317] border-r border-zinc-800/90 pr-2 flex items-center justify-between">
+                      <div className="flex items-center gap-2 h-full">
+                        <span className={`w-1 h-full ${trk.accent}`} />
+                        <span className="font-mono text-[11px] font-semibold text-zinc-200">{trk.name}</span>
+                      </div>
                       <div className="flex items-center gap-0.5">
                         <button onClick={() => toggleSet(setMutedTracks, trk.id)} title="Mute / Hide Track" className={`p-1 rounded ${isMuted ? 'bg-red-500/20 text-red-400' : 'text-zinc-500 hover:text-white'}`}>
                           {isMuted ? <VolumeX size={11} /> : <Volume2 size={11} />}
@@ -573,7 +583,7 @@ export const TimelineStudio: React.FC = () => {
                           key={cl.id}
                           onPointerDown={(e) => onClipPointerDown(cl, 'move', e)}
                           style={{ left: `${(cl.start / totalDur) * 100}%`, width: `${Math.max(2, (cl.duration / totalDur) * 100)}%` }}
-                          className={`group absolute top-1 bottom-1 rounded-md px-2 flex items-center justify-between overflow-hidden border ${selectedId === cl.id ? 'border-amber-400 ring-1 ring-amber-400' : 'border-white/15'} ${trk.color} ${isLocked ? 'cursor-not-allowed' : tool === 'blade' ? 'cursor-crosshair' : 'cursor-grab'}`}
+                          className={`group absolute top-1 bottom-1 rounded-[5px] px-2 flex items-center justify-between overflow-hidden border shadow-sm ring-1 ring-inset ring-white/15 ${selectedId === cl.id ? 'border-amber-400 ring-amber-400/60 shadow-[0_0_12px_rgba(251,191,36,0.25)]' : 'border-black/40'} ${trk.color} ${isLocked ? 'cursor-not-allowed' : tool === 'blade' ? 'cursor-crosshair' : 'cursor-grab'}`}
                         >
                           {cl.kind === 'audio' && cl.peaks && (
                             <div className="pointer-events-none absolute inset-x-1 bottom-0.5 h-4 flex items-end gap-[1px] opacity-35">

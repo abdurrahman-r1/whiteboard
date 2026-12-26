@@ -46,10 +46,10 @@ export const DEFAULT_SHORTCUTS: Record<string, ShortcutConfig> = {
 };
 
 export const UI_THEMES: Record<PaperTheme, { panel: string; card: string; sub: string; text: string; muted: string; border: string }> = {
-  alabaster: { panel: 'bg-[#fcfbf9]/95', card: 'bg-white/80', sub: 'bg-[#f4f2eb]', text: 'text-[#1f1e1d]', muted: 'text-[#5c5a55]', border: 'border-[#e6e3da]' },
-  white: { panel: 'bg-white/95', card: 'bg-slate-50/90', sub: 'bg-slate-100', text: 'text-slate-900', muted: 'text-slate-500', border: 'border-slate-200' },
-  blueprint: { panel: 'bg-[#172e4d]/95', card: 'bg-[#1e3a5f]/90', sub: 'bg-[#122540]', text: 'text-[#f0f6fc]', muted: 'text-[#9ec1e6]', border: 'border-[#2c5282]' },
-  dark: { panel: 'bg-[#1f1e1c]/95', card: 'bg-[#292724]/90', sub: 'bg-[#161514]', text: 'text-[#f5f4ef]', muted: 'text-[#a39f96]', border: 'border-[#36332f]' },
+  alabaster: { panel: 'bg-[#fcfbf9]/95 shadow-[0_8px_30px_rgba(20,19,18,0.08)]', card: 'bg-white', sub: 'bg-[#f2efe8]', text: 'text-[#181716]', muted: 'text-[#66635c]', border: 'border-[#dedad0]' },
+  white: { panel: 'bg-white/95 shadow-[0_8px_30px_rgba(15,23,42,0.08)]', card: 'bg-slate-50', sub: 'bg-slate-100/90', text: 'text-slate-900', muted: 'text-slate-500', border: 'border-slate-200/90' },
+  blueprint: { panel: 'bg-[#132640]/95 shadow-[0_10px_34px_rgba(5,15,30,0.45)]', card: 'bg-[#1a3354]', sub: 'bg-[#0e1d33]', text: 'text-[#f0f6fc]', muted: 'text-[#8fb7e0]', border: 'border-[#2b4d78]' },
+  dark: { panel: 'bg-[#161618]/95 shadow-[0_10px_34px_rgba(0,0,0,0.55)]', card: 'bg-[#202024]', sub: 'bg-[#101012]', text: 'text-[#f4f4f6]', muted: 'text-[#9898a2]', border: 'border-[#2c2c32]' },
 };
 
 const KEYS_STORAGE = 'whiteboard-keys-v5';

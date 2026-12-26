@@ -99,8 +99,8 @@ export function App() {
   const pick = (tool: Tool) => { s.set({ tool, selectedIds: [] }); setMenu('none'); };
 
   const btn = (active: boolean) =>
-    `p-2 rounded-xl transition-all duration-150 active:scale-95 ${
-      active ? 'bg-[#d97757] text-white shadow-[0_2px_8px_rgba(217,119,87,0.35)]' : `${th.muted} hover:opacity-90`
+    `p-1.5 rounded-lg transition-all duration-150 active:scale-95 ${
+      active ? 'bg-[#d97757] text-white shadow-[0_1px_6px_rgba(217,119,87,0.4)] ring-1 ring-inset ring-white/20' : `${th.muted} hover:text-[#d97757] hover:bg-black/5 dark:hover:bg-white/5`
     }`;
 
   const zoomToFit = () => {
@@ -261,7 +261,7 @@ export function App() {
       <TimelineStudio />
       <Canvas />
 
-      <div className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-3 py-2 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.12)] max-w-[97vw] transition-colors`}>
+      <div className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-2.5 py-1.5 ${th.panel} ${th.text} backdrop-blur-2xl border ${th.border} rounded-xl max-w-[97vw] transition-colors`}>
         <TipBtn label="Select / Move" shortcut={keyCap('cursor')} onClick={() => pick('cursor')} className={btn(s.tool === 'cursor')}>
           <MousePointer2 size={16} />
         </TipBtn>
@@ -282,6 +282,7 @@ export function App() {
           )}
         </div>
 
+        <div className={`h-4 w-px mx-0.5 border-l ${th.border}`} />
         <TipBtn label="Laser Pointer" shortcut={keyCap('laser')} onClick={() => pick('laser')} className={btn(s.tool === 'laser')}><Flame size={16} /></TipBtn>
         <div data-popover className="relative">
           <TipBtn label={s.activeEraser === 'pointEraser' ? 'Precision Eraser' : 'Object Eraser'} shortcut={keyCap(s.activeEraser)} onClick={() => { if (s.tool !== 'eraser' && s.tool !== 'pointEraser') s.set({ tool: s.activeEraser }); setMenu(menu === 'erasers' ? 'none' : 'erasers'); }} className={`${btn(s.tool === 'eraser' || s.tool === 'pointEraser')} flex items-center gap-0.5`}>
@@ -313,13 +314,15 @@ export function App() {
         </div>
 
         <TipBtn label="Bucket Fill" shortcut={keyCap('fill')} onClick={() => pick('fill')} className={btn(s.tool === 'fill')}><PaintBucket size={16} /></TipBtn>
+        <div className={`h-4 w-px mx-0.5 border-l ${th.border}`} />
         <TipBtn label="Sticky Note" shortcut={keyCap('sticky')} onClick={() => pick('sticky')} className={btn(s.tool === 'sticky')}><StickyNote size={16} /></TipBtn>
         <TipBtn label="Text" shortcut={keyCap('text')} onClick={() => pick('text')} className={btn(s.tool === 'text')}><Type size={16} /></TipBtn>
         <TipBtn label="Insert Table" shortcut={keyCap('table')} onClick={() => s.set({ insertModal: s.insertModal === 'table' ? 'none' : 'table' })} className={btn(s.insertModal === 'table')}><Table2 size={16} /></TipBtn>
         <TipBtn label="Insert Chart" shortcut={keyCap('chart')} onClick={() => s.set({ insertModal: s.insertModal === 'chart' ? 'none' : 'chart' })} className={btn(s.insertModal === 'chart')}><BarChart3 size={16} /></TipBtn>
         <TipBtn label="Insert Image" onClick={() => imgInput.current?.click()} className={btn(false)}><ImagePlus size={16} /></TipBtn>
         <TipBtn label="Eyedropper" shortcut={keyCap('eyedropper')} onClick={() => pick('eyedropper')} className={btn(s.tool === 'eyedropper')}><Pipette size={16} /></TipBtn>
-        <div data-popover className="relative flex items-center pl-1">
+        <div className={`h-4 w-px mx-0.5 border-l ${th.border}`} />
+        <div data-popover className="relative flex items-center">
           <button
             onClick={() => setMenu(menu === 'colors' ? 'none' : 'colors')}
             title="Color Studio"
@@ -369,6 +372,7 @@ export function App() {
           <TipBtn label="Redo" shortcut="Ctrl+Y" onClick={s.redo} disabled={!s.redoStack.length} className={`p-1.5 ${th.muted} disabled:opacity-30 rounded-lg hover:bg-[#d97757]/15`}><Redo2 size={15} /></TipBtn>
         </div>
 
+        <div className={`h-4 w-px mx-0.5 border-l ${th.border}`} />
         <TipBtn label="Snap to Grid" shortcut={keyCap('snap')} onClick={() => s.set({ snapToGrid: !s.snapToGrid })} className={`p-2 rounded-xl ${s.snapToGrid ? 'bg-[#d97757]/15 text-[#d97757]' : th.muted}`}><Magnet size={16} /></TipBtn>
         <TipBtn label="Grid Mode" shortcut={keyCap('grid')} onClick={s.cycleGrid} className={`p-2 rounded-xl flex items-center gap-1 text-xs ${s.gridType !== 'dots' ? 'bg-[#d97757]/15 text-[#d97757]' : th.muted}`}>
           <Grid size={16} />{s.gridType === 'dots' ? '' : s.gridType === 'grid' ? 'Grid' : s.gridType === 'none' ? 'Off' : 'Iso'}

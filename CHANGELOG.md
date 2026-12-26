@@ -4,6 +4,24 @@ All notable changes, architectural upgrades, UI refinements, and bug fixes to **
 
 ---
 
+## - 2026-12-26 — Studio UI Overhaul, Photoshop Blend Modes, Smart Alignment Guides & Full NLE Suite
+
+### Added
+* **Photoshop Layer Blend Modes, Blur & Drop Shadows (`src/store/useBoardStore.ts`, `src/utils/render.ts`, `src/components/LayersPanel.tsx`):**
+  * Added per-layer compositing blend modes (`Normal`, `Multiply`, `Screen`, `Overlay`, `Darken`, `Lighten`), Gaussian blur radius, and drop shadow toggles directly inside the Layers drawer.
+* **Smart Alignment & Center Snap Guides (`src/utils/render.ts`, `src/components/Canvas.tsx`):**
+  * Added live magenta center-alignment guide lines with magnetic snapping when dragging objects relative to other canvas elements.
+* **CapCut, Premiere Pro & After Effects Suite in Timeline Studio (`src/utils/videoEngine.ts`, `src/components/TimelineStudio.tsx`, `src/utils/storage.ts`):**
+  * Added real WebAudio peak waveform bars inside `A1`/`A2` audio clips, `16:9` / `9:16` / `1:1` social aspect-ratio framing, per-clip speed ramping (`0.25x`–`4x`), beat markers (`M`), Ripple Delete (`Shift+Del`), multi-keyframe diamond stops (`◆`) with Bezier/Spring easing, lower-third title overlays, one-click **Auto-Animate Whiteboard Layers**, and automatic IndexedDB timeline persistence.
+* **Precision Brush Eraser & Right-Click Context Menus (`src/utils/render.ts`, `src/components/Canvas.tsx`, `src/App.tsx`):**
+  * Added a drag-to-erase **Precision Brush Eraser (`9`)** alongside the **Object Eraser (`E`)**, suppressed the default browser right-click menu, and added context menus across tables, objects, and the blank canvas.
+
+### Changed
+* **Sharper Workstation Chrome & Timeline Studio Aesthetic (`src/store/useBoardStore.ts`, `src/App.tsx`, `src/components/TimelineStudio.tsx`):**
+  * Refined all four paper themes with deeper surface contrast, crisp `1px` hairline borders, inner specular highlights, structured vertical toolbar dividers, tabular timecode readouts, ruler tick marks, and top-lit NLE clip cards.
+
+---
+
 ## - 2026-12-25 — Offline KaTeX Bundling, Full UI Theme Sync, Keycap Tooltips & Slim AI Sidebar
 
 ### Added

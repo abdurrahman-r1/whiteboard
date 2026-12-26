@@ -1,5 +1,5 @@
 {
   "name": "Whiteboard Studio",
-  "image": "mcr.https://microsoft.com",
+  "image": "https://microsoft.com",
   "postCreateCommand": "npm ci"
 }

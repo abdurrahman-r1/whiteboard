@@ -77,6 +77,7 @@ const loadKeys = (): Record<string, ShortcutConfig> => {
 export type BlendMode = 'source-over' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten';
 export interface Layer { id: string; name: string; visible: boolean; opacity: number; blendMode?: BlendMode; blur?: number; shadow?: boolean; }
 export interface BoardElement {
+  groupId?: string;
   id: string;
   layerId: string;
   type: BrushType | ShapeType | 'text' | 'sticky' | 'image' | 'math' | 'table' | 'chart';

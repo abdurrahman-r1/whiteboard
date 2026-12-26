@@ -98,10 +98,14 @@ export interface BoardElement {
   underline?: boolean;
   src?: string;
   color: string;
+  fillColor?: string;
   strokeWidth: number;
   filled?: boolean;
   rotation?: number;
+  flipX?: boolean;
+  flipY?: boolean;
 }
+
 interface BoardState {
   tool: Tool;
   activeBrush: BrushType;
@@ -121,6 +125,10 @@ interface BoardState {
   shortcutsOpen: boolean;
   layersOpen: boolean;
   aiOpen: boolean;
+  galleryOpen: boolean;
+  videoOpen: boolean;
+  boardId: string;
+  boardTitle: string;
   editingTextId: string | null;
   editingCell: { id: string; r: number; c: number } | null;
   editingChartTitleId: string | null;
@@ -149,12 +157,13 @@ interface BoardState {
   updateLast: (fn: (el: BoardElement) => BoardElement) => void;
   removeElements: (ids: string[]) => void;
   duplicateSelected: () => void;
+  flipSelected: (axis: 'x' | 'y') => void;
+  rotateSelected: (deg: number) => void;
   undo: () => void;
   redo: () => void;
-  loadProject: (data: { layers: Layer[]; elements: BoardElement[]; paper?: PaperTheme }) => void;
+  loadProject: (data: { id?: string; title?: string; layers: Layer[]; elements: BoardElement[]; paper?: PaperTheme }) => void;
   clearBoard: () => void;
 }
-
 const KEY = 'whiteboard-v3';
 const initLayers: Layer[] = [{ id: 'l1', name: 'Layer 1', visible: true, opacity: 1 }];
 const load = () => {
@@ -164,7 +173,6 @@ const load = () => {
 const persist = (layers: Layer[], elements: BoardElement[], paper: PaperTheme, camera?: { x: number; y: number; zoom: number }) => {
   saveBoardToDB({ layers, elements, paper, camera });
 };
-
 const saved = load();
 
 export const useBoardStore = create<BoardState>((set, get) => ({
@@ -186,6 +194,10 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   shortcutsOpen: false,
   layersOpen: false,
   aiOpen: false,
+  galleryOpen: false,
+  videoOpen: false,
+  boardId: 'default-board',
+  boardTitle: 'Untitled Canvas',
   editingTextId: null,
   editingCell: null,
   editingChartTitleId: null,
@@ -210,7 +222,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
         changed = true;
         return {
           ...el,
-          ...(p.color !== undefined ? { color: p.color } : {}),
+          ...(p.color !== undefined ? (el.type === 'sticky' ? { fillColor: p.color, color: p.color } : { color: p.color }) : {}),
           ...(el.type === 'text' ? {
             ...(p.font !== undefined ? { font: p.font } : {}),
             ...(p.fontSize !== undefined ? { fontSize: p.fontSize } : {}),
@@ -237,8 +249,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     const k = key.trim().toLowerCase().slice(0, 1);
     if (!k) return false;
     const current = get().shortcuts;
-    const conflict = Object.entries(current).some(([id, cfg]) => id !== tool && cfg.key.trim().toLowerCase() === k);
-    if (conflict) return false;
+    if (Object.entries(current).some(([id, cfg]) => id !== tool && cfg.key.trim().toLowerCase() === k)) return false;
     const shortcuts = { ...current, [tool]: { ...current[tool], key: k, enabled: true } };
     try { localStorage.setItem(KEYS_STORAGE, JSON.stringify(shortcuts)); } catch {}
     set({ shortcuts });
@@ -288,13 +299,12 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     return { layers, elements, activeLayerId: s.activeLayerId === id ? layers[layers.length - 1].id : s.activeLayerId };
   }),
   addElement: (el) => {
-    let createdId = el.id;
     set((s) => {
       const elements = [...s.elements, { ...el, layerId: s.activeLayerId }];
       persist(s.layers, elements, s.paper);
       return { elements, redoStack: [], selectedIds: [] };
     });
-    return createdId;
+    return el.id;
   },
   updateElements: (fn) => set((s) => {
     const elements = s.elements.map(fn);
@@ -325,6 +335,21 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     persist(s.layers, elements, s.paper);
     return { elements, selectedIds: copies.map((c) => c.id) };
   }),
+  flipSelected: (axis) => set((s) => {
+    if (!s.selectedIds.length) return s;
+    const sel = new Set(s.selectedIds);
+    const elements = s.elements.map((e) => (sel.has(e.id) ? (axis === 'x' ? { ...e, flipX: !e.flipX } : { ...e, flipY: !e.flipY }) : e));
+    persist(s.layers, elements, s.paper);
+    return { elements };
+  }),
+  rotateSelected: (deg) => set((s) => {
+    if (!s.selectedIds.length) return s;
+    const sel = new Set(s.selectedIds);
+    const rad = (deg * Math.PI) / 180;
+    const elements = s.elements.map((e) => (sel.has(e.id) ? { ...e, rotation: (e.rotation || 0) + rad } : e));
+    persist(s.layers, elements, s.paper);
+    return { elements };
+  }),
   undo: () => set((s) => {
     if (!s.elements.length) return s;
     const last = s.elements[s.elements.length - 1];
@@ -349,7 +374,11 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       : [];
     const paper = validPapers.includes(data?.paper as PaperTheme) ? data.paper! : 'alabaster';
     persist(layers, elements, paper);
-    return { layers, activeLayerId: layers[0].id, elements, paper, selectedIds: [], redoStack: [], editingTextId: null };
+    return {
+      ...(data.id ? { boardId: data.id } : {}),
+      ...(data.title ? { boardTitle: data.title } : {}),
+      layers, activeLayerId: layers[0].id, elements, paper, selectedIds: [], redoStack: [], editingTextId: null,
+    };
   }),
   clearBoard: () => set((s) => {
     persist(s.layers, [], s.paper);

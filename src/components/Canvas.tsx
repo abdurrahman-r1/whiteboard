@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { UI_THEMES, useBoardStore, type BrushType, type ShapeType, type Tool } from '../store/useBoardStore';
-import { compressImage, exportToSvg, FONT_STACKS, getBounds, getTransformHandles, hitTest, renderElements, renderLatexToImage, resizeElement, moveElement } from '../utils/render';
+import { compressImage, exportToSvg, findFillTarget, FONT_STACKS, getBounds, getTransformHandles, hitTest, renderElements, renderLatexToImage, resizeElement, moveElement } from '../utils/render';
 
 const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star'];
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
@@ -89,6 +89,7 @@ export const Canvas: React.FC = () => {
     setCtxMenu(null);
     setHoverEdge(null);
   };
+
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const st = useBoardStore.getState();
@@ -233,7 +234,7 @@ export const Canvas: React.FC = () => {
           const ids = (JSON.parse(clipText.slice(3)) as typeof st.elements).map((el) => st.addElement({ ...moveElement(el, 24, 24), id: crypto.randomUUID() }));
           st.set({ selectedIds: ids, tool: 'cursor' });
           return;
-        } catch { /* not board data: paste as text */ }
+        } catch {}
       }
       const isLatex = /^\$\$[\s\S]+\$\$$/.test(clipText) || /^\$[^\n]+\$$/.test(clipText) || /\\(frac|sqrt|sum|int|alpha|beta|gamma|theta|pi|infty|cdot|times|left|right|begin|end|vec|hat|bar|partial|nabla|lim|log|sin|cos|tan|matrix|pmatrix|bmatrix)/.test(clipText);
       const addPlain = () => {
@@ -365,6 +366,10 @@ export const Canvas: React.FC = () => {
     if (s.tool === 'cursor') {
       const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
       if (hit) {
+        if (hit.type === 'sticky' && s.selectedIds.includes(hit.id)) {
+          s.set({ editingTextId: hit.id, selectedIds: [] });
+          return;
+        }
         if (!s.selectedIds.includes(hit.id)) s.set({ selectedIds: [hit.id] });
         setMode('drag'); setLastPt(pos);
       } else {
@@ -374,7 +379,11 @@ export const Canvas: React.FC = () => {
     }
 
     if (s.tool === 'eraser') { setMode('erase'); const hit = hitTest(s.elements, s.layers, pos.x, pos.y); if (hit) s.removeElements([hit.id]); return; }
-    if (s.tool === 'fill') { const hit = hitTest(s.elements, s.layers, pos.x, pos.y); if (hit) s.updateElements((el) => (el.id === hit.id ? { ...el, color: s.color, filled: true } : el)); return; }
+    if (s.tool === 'fill') {
+      const target = findFillTarget(s.elements, s.layers, pos.x, pos.y);
+      if (target) s.updateElements((el) => (el.id === target.id ? { ...el, fillColor: s.color, filled: true } : el));
+      return;
+    }
     if (s.tool === 'eyedropper' && canvasRef.current) {
       const ctx = canvasRef.current.getContext('2d');
       if (ctx) {
@@ -383,10 +392,10 @@ export const Canvas: React.FC = () => {
       }
       return;
     }
-
     if (s.tool === 'text') {
       const existing = hitTest(s.elements, s.layers, pos.x, pos.y);
       if (existing && ['text', 'math', 'sticky', 'table', 'chart', 'rect', 'circle', 'diamond', 'triangle', 'star'].includes(existing.type)) {
+        if (existing.type === 'sticky') { s.set({ editingTextId: existing.id, selectedIds: [] }); return; }
         s.set({ selectedIds: [existing.id], editingTextId: null }); setMode('drag'); setLastPt(pos); return;
       }
       if (s.selectedIds.length) { s.set({ selectedIds: [] }); return; }
@@ -396,7 +405,13 @@ export const Canvas: React.FC = () => {
     }
 
     if (s.tool === 'sticky') {
-      const id = s.addElement({ id: crypto.randomUUID(), type: 'sticky', x: snap(pos.x), y: snap(pos.y), width: 170, height: 150, text: '', color: s.color, strokeWidth: s.strokeWidth });
+      const existing = hitTest(s.elements, s.layers, pos.x, pos.y);
+      if (existing && existing.type === 'sticky') {
+        s.set({ editingTextId: existing.id, selectedIds: [] });
+        return;
+      }
+      const fill = s.color === '#000000' || s.color === '#1f1e1d' ? '#fef08a' : s.color;
+      const id = s.addElement({ id: crypto.randomUUID(), type: 'sticky', x: snap(pos.x), y: snap(pos.y), width: 170, height: 150, text: '', color: fill, fillColor: fill, strokeWidth: s.strokeWidth });
       s.set({ editingTextId: id });
       return;
     }
@@ -409,6 +424,7 @@ export const Canvas: React.FC = () => {
       s.addElement({ id: crypto.randomUUID(), type: s.tool as ShapeType, x: snap(pos.x, e.altKey), y: snap(pos.y, e.altKey), width: 0, height: 0, fromId: target?.id, color: s.color, strokeWidth: s.strokeWidth });
     }
   };
+
   const handleMove = (e: React.PointerEvent) => {
     if (touchMid) return;
     if (mode === 'pan') { s.set({ camera: { ...s.camera, x: e.clientX - lastPt.x, y: e.clientY - lastPt.y } }); return; }
@@ -449,7 +465,7 @@ export const Canvas: React.FC = () => {
     } else if (mode === 'drag' && s.selectedIds.length) {
       const [dx, dy] = [pos.x - lastPt.x, pos.y - lastPt.y];
       const selSet = new Set(s.selectedIds);
-      s.updateElements((el) => (selSet.has(el.id) ? { ...el, x: el.x + dx, y: el.y + dy, points: el.points?.map(([px, py, p]) => [px + dx, py + dy, p]) } : el));
+      s.updateElements((el) => (selSet.has(el.id) ? moveElement(el, dx, dy) : el));
       setLastPt(pos);
     } else if (mode === 'draw') {
       if (BRUSHES.includes(s.tool as BrushType)) {
@@ -477,7 +493,8 @@ export const Canvas: React.FC = () => {
     }
     setMode('none');
   };
-  const editingTextEl = s.editingTextId ? s.elements.find((el) => el.id === s.editingTextId && el.type === 'text') : null;
+
+  const editingEl = s.editingTextId ? s.elements.find((el) => el.id === s.editingTextId) : null;
   const cursor = mode === 'pan' || mode === 'drag' ? 'cursor-grabbing' : space || s.tool === 'cursor' ? 'cursor-default' : s.tool === 'eyedropper' ? 'cursor-copy' : s.tool === 'text' ? 'cursor-text' : 'cursor-crosshair';
 
   return (
@@ -496,36 +513,48 @@ export const Canvas: React.FC = () => {
         onTouchEnd={() => setTouchMid(null)}
         className={`block w-screen h-screen touch-none ${cursor}`}
       />
-      {editingTextEl && (() => {
-        const fs = (editingTextEl.fontSize || 20) * s.camera.zoom;
-        const lines = (editingTextEl.text || '').split('\n');
+      {editingEl && (() => {
+        const isSticky = editingEl.type === 'sticky';
+        const isShape = ['rect', 'circle', 'diamond', 'triangle', 'star'].includes(editingEl.type);
+        const fs = (isSticky ? 15 : isShape ? 14 : editingEl.fontSize || 20) * s.camera.zoom;
+        const lines = (editingEl.text || '').split('\n');
+        const b = getBounds(editingEl);
         return (
           <textarea
             ref={textAreaRef}
-            value={editingTextEl.text || ''}
-            rows={Math.max(1, lines.length)}
-            cols={Math.max(8, ...lines.map((l) => l.length + 2))}
+            value={editingEl.text || ''}
+            rows={isSticky || isShape ? 4 : Math.max(1, lines.length)}
+            cols={isSticky || isShape ? 16 : Math.max(8, ...lines.map((l) => l.length + 2))}
             onPointerDown={(e) => e.stopPropagation()}
-            onChange={(e) => s.updateElements((el) => (el.id === editingTextEl.id ? { ...el, text: e.target.value } : el))}
+            onChange={(e) => s.updateElements((el) => (el.id === editingEl.id ? { ...el, text: e.target.value } : el))}
             onKeyDown={(e) => {
               e.stopPropagation();
               if (e.key === 'Escape') { e.preventDefault(); s.set({ editingTextId: null, selectedIds: [], tool: 'cursor' }); }
-              else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); finishTextEdit(); }
+              else if (e.key === 'Enter' && !e.shiftKey && !isSticky) { e.preventDefault(); finishTextEdit(); }
             }}
-            style={{
-              left: editingTextEl.x * s.camera.zoom + s.camera.x,
-              top: (editingTextEl.y - (editingTextEl.fontSize || 20) * 0.88) * s.camera.zoom + s.camera.y,
+            style={isSticky || isShape ? {
+              left: (b.x + 12) * s.camera.zoom + s.camera.x,
+              top: (b.y + 14) * s.camera.zoom + s.camera.y,
+              width: Math.max(60, (b.w - 24) * s.camera.zoom),
+              height: Math.max(40, (b.h - 24) * s.camera.zoom),
               fontSize: `${fs}px`,
-              lineHeight: editingTextEl.lineHeight || 1.3,
-              letterSpacing: `${(editingTextEl.letterSpacing || 0) * s.camera.zoom}px`,
-              fontFamily: FONT_STACKS[editingTextEl.font || 'sans'],
-              fontWeight: editingTextEl.bold ? 700 : 400,
-              fontStyle: editingTextEl.italic ? 'italic' : 'normal',
-              textDecoration: editingTextEl.underline ? 'underline' : 'none',
-              textAlign: editingTextEl.align || 'left',
-              color: editingTextEl.color,
+              lineHeight: 1.35,
+              fontFamily: FONT_STACKS.sans,
+              color: isSticky ? '#1f1e1d' : editingEl.color,
+            } : {
+              left: editingEl.x * s.camera.zoom + s.camera.x,
+              top: (editingEl.y - (editingEl.fontSize || 20) * 0.88) * s.camera.zoom + s.camera.y,
+              fontSize: `${fs}px`,
+              lineHeight: editingEl.lineHeight || 1.3,
+              letterSpacing: `${(editingEl.letterSpacing || 0) * s.camera.zoom}px`,
+              fontFamily: FONT_STACKS[editingEl.font || 'sans'],
+              fontWeight: editingEl.bold ? 700 : 400,
+              fontStyle: editingEl.italic ? 'italic' : 'normal',
+              textDecoration: editingEl.underline ? 'underline' : 'none',
+              textAlign: editingEl.align || 'left',
+              color: editingEl.color,
             }}
-            className="fixed z-30 select-text bg-transparent border border-dashed border-[#2563eb] rounded-md outline-none resize-none overflow-hidden px-1 py-0"
+            className="fixed z-30 select-text cursor-text bg-transparent border border-dashed border-[#2563eb] rounded-md outline-none resize-none overflow-auto px-1 py-0.5"
           />
         );
       })()}

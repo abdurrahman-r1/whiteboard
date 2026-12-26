@@ -7,12 +7,7 @@ import type { BoardElement, GridType, Layer, PaperTheme } from '../store/useBoar
 const imgCache = new Map<string, HTMLImageElement>();
 export function getCachedImage(src: string, onLoad?: () => void) {
   let img = imgCache.get(src);
-  if (!img) {
-    img = new Image();
-    img.src = src;
-    if (onLoad) img.onload = onLoad;
-    imgCache.set(src, img);
-  }
+  if (!img) { img = new Image(); img.src = src; if (onLoad) img.onload = onLoad; imgCache.set(src, img); }
   return img;
 }
 
@@ -24,8 +19,7 @@ export function compressImage(file: File, onDone: (src: string, w: number, h: nu
       const sc = Math.min(1, 800 / Math.max(img.width, img.height));
       const [w, h] = [Math.round(img.width * sc), Math.round(img.height * sc)];
       const c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
+      c.width = w; c.height = h;
       c.getContext('2d')?.drawImage(img, 0, 0, w, h);
       const disp = Math.min(1, 420 / Math.max(w, h));
       onDone(c.toDataURL('image/webp', 0.8), Math.round(w * disp), Math.round(h * disp));
@@ -58,55 +52,36 @@ export function renderLatexToImage(latex: string, color: string, onDone: (src: s
     document.body.appendChild(holder);
     const { width, height } = div.getBoundingClientRect();
     const [w, h] = [Math.ceil(width), Math.ceil(height)];
-    toPng(div, { pixelRatio: 3, width: w, height: h })
-      .then((src) => onDone(src, w, h), onFail)
-      .finally(() => holder.remove());
-  } catch {
-    onFail();
-  }
+    toPng(div, { pixelRatio: 3, width: w, height: h }).then((src) => onDone(src, w, h), onFail).finally(() => holder.remove());
+  } catch { onFail(); }
 }
 
 const CHART_COLORS = ['#d97757', '#2563eb', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'];
 
 function drawTable(
-  ctx: CanvasRenderingContext2D,
-  el: BoardElement,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
+  ctx: CanvasRenderingContext2D, el: BoardElement, x: number, y: number, w: number, h: number,
   editingCell: { id: string; r: number; c: number } | null,
   hoverEdge: { id: string; kind: 'row-top' | 'row-bottom' | 'col-left' | 'col-right'; index: number; hx: number; hy: number } | null
 ) {
   const rows = el.tableData?.length ? el.tableData : [['', '', ''], ['', '', ''], ['', '', '']];
   const rCount = rows.length;
   const cCount = Math.max(...rows.map((r) => r.length), 1);
-  const cw = w / cCount;
-  const ch = h / rCount;
-
+  const [cw, ch] = [w / cCount, h / rCount];
   ctx.strokeStyle = el.color;
   ctx.lineWidth = 1.4;
   ctx.strokeRect(x, y, w, h);
-
   ctx.font = '13px Inter, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
   for (let r = 0; r < rCount; r++) {
-    if (r > 0) {
-      ctx.beginPath(); ctx.moveTo(x, y + r * ch); ctx.lineTo(x + w, y + r * ch); ctx.stroke();
-    }
+    if (r > 0) { ctx.beginPath(); ctx.moveTo(x, y + r * ch); ctx.lineTo(x + w, y + r * ch); ctx.stroke(); }
     for (let c = 0; c < cCount; c++) {
-      if (r === 0 && c > 0) {
-        ctx.beginPath(); ctx.moveTo(x + c * cw, y); ctx.lineTo(x + c * cw, y + h); ctx.stroke();
-      }
+      if (r === 0 && c > 0) { ctx.beginPath(); ctx.moveTo(x + c * cw, y); ctx.lineTo(x + c * cw, y + h); ctx.stroke(); }
       const isEditing = editingCell?.id === el.id && editingCell.r === r && editingCell.c === c;
       if (isEditing) {
-        ctx.save();
-        ctx.strokeStyle = '#2563eb';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(x + c * cw + 1, y + r * ch + 1, cw - 2, ch - 2);
-        ctx.restore();
+        ctx.save(); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2;
+        ctx.strokeRect(x + c * cw + 1, y + r * ch + 1, cw - 2, ch - 2); ctx.restore();
       }
       const val = rows[r]?.[c] ?? '';
       ctx.fillStyle = el.color;
@@ -114,32 +89,21 @@ function drawTable(
       if (disp) ctx.fillText(disp.slice(0, Math.max(4, Math.floor(cw / 7.5))), x + c * cw + cw / 2, y + r * ch + ch / 2);
     }
   }
-
   if (hoverEdge && hoverEdge.id === el.id) {
     ctx.save();
     ctx.fillStyle = '#2563eb';
-    ctx.beginPath();
-    ctx.arc(hoverEdge.hx, hoverEdge.hy, 9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(hoverEdge.hx, hoverEdge.hy, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.moveTo(hoverEdge.hx - 4, hoverEdge.hy); ctx.lineTo(hoverEdge.hx + 4, hoverEdge.hy);
     ctx.moveTo(hoverEdge.hx, hoverEdge.hy - 4); ctx.lineTo(hoverEdge.hx, hoverEdge.hy + 4);
-    ctx.stroke();
-    ctx.restore();
+    ctx.stroke(); ctx.restore();
   }
 }
 
 function drawChart(
-  ctx: CanvasRenderingContext2D,
-  el: BoardElement,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  hoverChartTitleId: string | null,
-  editingChartTitleId: string | null
+  ctx: CanvasRenderingContext2D, el: BoardElement, x: number, y: number, w: number, h: number,
+  hoverChartTitleId: string | null, editingChartTitleId: string | null
 ) {
   const kind = el.chartType || 'bar';
   const labels = el.chartData?.labels || [];
@@ -149,40 +113,26 @@ function drawChart(
   const [px, py, pw, ph] = [x + pad, y + 40, Math.max(40, w - pad * 1.6), Math.max(40, h - 66)];
   const maxVal = Math.max(...values, 1);
 
-  ctx.save();
-  ctx.fillStyle = el.color;
-  ctx.globalAlpha *= 0.035;
-  ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill();
-  ctx.restore();
-
-  ctx.strokeStyle = el.color;
-  ctx.lineWidth = 1.2;
+  ctx.save(); ctx.fillStyle = el.color; ctx.globalAlpha *= 0.035;
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill(); ctx.restore();
+  ctx.strokeStyle = el.color; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.stroke();
 
   const titleText = el.text || 'Untitled Chart';
   const isHoverTitle = hoverChartTitleId === el.id || editingChartTitleId === el.id;
   ctx.font = '600 14px Inter, system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const tw = ctx.measureText(titleText).width + 16;
   if (isHoverTitle) {
-    ctx.save();
-    ctx.fillStyle = 'rgba(37, 99, 235, 0.12)';
-    ctx.strokeStyle = '#2563eb';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.roundRect(x + w / 2 - tw / 2, y + 8, tw, 22, 6); ctx.fill(); ctx.stroke();
-    ctx.restore();
+    ctx.save(); ctx.fillStyle = 'rgba(37, 99, 235, 0.12)'; ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.roundRect(x + w / 2 - tw / 2, y + 8, tw, 22, 6); ctx.fill(); ctx.stroke(); ctx.restore();
   }
   ctx.fillStyle = isHoverTitle ? '#2563eb' : el.color;
   ctx.fillText(editingChartTitleId === el.id ? `${el.text || ''}|` : titleText, x + w / 2, y + 19);
 
   if (!hasData) {
-    ctx.save();
-    ctx.globalAlpha *= 0.45;
-    ctx.font = '12px Inter, system-ui, sans-serif';
-    ctx.fillStyle = el.color;
-    ctx.fillText('Empty chart — add data via AI or properties', x + w / 2, y + h / 2 + 8);
-    ctx.restore();
+    ctx.save(); ctx.globalAlpha *= 0.45; ctx.font = '12px Inter, system-ui, sans-serif';
+    ctx.fillStyle = el.color; ctx.fillText('Empty chart — add data via AI or properties', x + w / 2, y + h / 2 + 8); ctx.restore();
     return;
   }
 
@@ -193,93 +143,62 @@ function drawChart(
     values.forEach((v, i) => {
       const slice = (Math.max(0, v) / total) * Math.PI * 2;
       ctx.fillStyle = CHART_COLORS[i % CHART_COLORS.length];
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, r, ang, ang + slice);
-      ctx.closePath();
-      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, ang, ang + slice); ctx.closePath(); ctx.fill();
       ang += slice;
     });
     if (kind === 'donut') {
-      ctx.save();
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.beginPath(); ctx.arc(cx, cy, r * 0.54, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+      ctx.save(); ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.54, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
-    ctx.font = '11px Inter, system-ui, sans-serif';
-    ctx.textAlign = 'left';
+    ctx.font = '11px Inter, system-ui, sans-serif'; ctx.textAlign = 'left';
     labels.slice(0, 6).forEach((lbl, i) => {
       const ly = y + 48 + i * 19;
       ctx.fillStyle = CHART_COLORS[i % CHART_COLORS.length];
       ctx.beginPath(); ctx.roundRect(x + w * 0.68, ly - 5, 10, 10, 3); ctx.fill();
-      ctx.fillStyle = el.color;
-      ctx.fillText(`${lbl} (${values[i] ?? 0})`, x + w * 0.68 + 15, ly);
+      ctx.fillStyle = el.color; ctx.fillText(`${lbl} (${values[i] ?? 0})`, x + w * 0.68 + 15, ly);
     });
     return;
   }
 
-  ctx.save();
-  ctx.strokeStyle = el.color;
-  ctx.globalAlpha *= 0.14;
+  ctx.save(); ctx.strokeStyle = el.color; ctx.globalAlpha *= 0.14;
   for (let g = 1; g <= 3; g++) {
     const gy = py + ph - (g / 3) * (ph - 14);
     ctx.beginPath(); ctx.moveTo(px, gy); ctx.lineTo(px + pw, gy); ctx.stroke();
   }
   ctx.restore();
-
-  ctx.strokeStyle = el.color;
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(px, py + 8);
-  ctx.lineTo(px, py + ph);
-  ctx.lineTo(px + pw, py + ph);
-  ctx.stroke();
+  ctx.strokeStyle = el.color; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(px, py + 8); ctx.lineTo(px, py + ph); ctx.lineTo(px + pw, py + ph); ctx.stroke();
 
   const step = pw / values.length;
-  ctx.font = '11px Inter, system-ui, sans-serif';
-  ctx.textAlign = 'center';
-
+  ctx.font = '11px Inter, system-ui, sans-serif'; ctx.textAlign = 'center';
   if (kind === 'bar') {
     const bw = Math.max(12, step * 0.54);
     values.forEach((v, i) => {
       const bh = (Math.max(0, v) / maxVal) * (ph - 16);
-      const bx = px + i * step + (step - bw) / 2;
-      const by = py + ph - bh;
+      const [bx, by] = [px + i * step + (step - bw) / 2, py + ph - bh];
       ctx.fillStyle = CHART_COLORS[i % CHART_COLORS.length];
       ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, [5, 5, 0, 0]); ctx.fill();
-      ctx.fillStyle = el.color;
-      ctx.fillText(String(v), bx + bw / 2, by - 7);
-      ctx.fillText(labels[i] || '', bx + bw / 2, py + ph + 14);
+      ctx.fillStyle = el.color; ctx.fillText(String(v), bx + bw / 2, by - 7); ctx.fillText(labels[i] || '', bx + bw / 2, py + ph + 14);
     });
   } else if (kind === 'line') {
-    ctx.strokeStyle = '#2563eb';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
+    ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.5; ctx.beginPath();
     values.forEach((v, i) => {
-      const lx = px + i * step + step / 2;
-      const ly = py + ph - (Math.max(0, v) / maxVal) * (ph - 16);
+      const [lx, ly] = [px + i * step + step / 2, py + ph - (Math.max(0, v) / maxVal) * (ph - 16)];
       i === 0 ? ctx.moveTo(lx, ly) : ctx.lineTo(lx, ly);
     });
     ctx.stroke();
     values.forEach((v, i) => {
-      const lx = px + i * step + step / 2;
-      const ly = py + ph - (Math.max(0, v) / maxVal) * (ph - 16);
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#2563eb';
-      ctx.lineWidth = 2.2;
+      const [lx, ly] = [px + i * step + step / 2, py + ph - (Math.max(0, v) / maxVal) * (ph - 16)];
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.2;
       ctx.beginPath(); ctx.arc(lx, ly, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = el.color;
-      ctx.fillText(String(v), lx, ly - 10);
-      ctx.fillText(labels[i] || '', lx, py + ph + 14);
+      ctx.fillStyle = el.color; ctx.fillText(String(v), lx, ly - 10); ctx.fillText(labels[i] || '', lx, py + ph + 14);
     });
   } else {
     values.forEach((v, i) => {
-      const sx = px + ((i + 0.5) / values.length) * pw;
-      const sy = py + ph - (Math.max(0, v) / maxVal) * (ph - 16);
+      const [sx, sy] = [px + ((i + 0.5) / values.length) * pw, py + ph - (Math.max(0, v) / maxVal) * (ph - 16)];
       ctx.fillStyle = CHART_COLORS[i % CHART_COLORS.length];
       ctx.beginPath(); ctx.arc(sx, sy, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = el.color;
-      ctx.fillText(labels[i] || String(v), sx, py + ph + 14);
+      ctx.fillStyle = el.color; ctx.fillText(labels[i] || String(v), sx, py + ph + 14);
     });
   }
 }
@@ -300,14 +219,9 @@ export function rotatePoint(px: number, py: number, cx: number, cy: number, angl
 export function getTransformHandles(b: { x: number; y: number; w: number; h: number }, rot = 0, zoom = 1) {
   const [cx, cy] = [b.x + b.w / 2, b.y + b.h / 2];
   const raw: Record<string, { x: number; y: number }> = {
-    nw: { x: b.x, y: b.y },
-    n: { x: cx, y: b.y },
-    ne: { x: b.x + b.w, y: b.y },
-    e: { x: b.x + b.w, y: cy },
-    se: { x: b.x + b.w, y: b.y + b.h },
-    s: { x: cx, y: b.y + b.h },
-    sw: { x: b.x, y: b.y + b.h },
-    w: { x: b.x, y: cy },
+    nw: { x: b.x, y: b.y }, n: { x: cx, y: b.y }, ne: { x: b.x + b.w, y: b.y },
+    e: { x: b.x + b.w, y: cy }, se: { x: b.x + b.w, y: b.y + b.h },
+    s: { x: cx, y: b.y + b.h }, sw: { x: b.x, y: b.y + b.h }, w: { x: b.x, y: cy },
     rot: { x: cx, y: b.y - 26 / zoom },
   };
   const out: Record<string, { x: number; y: number }> = {};
@@ -328,16 +242,11 @@ export function getBounds(el: BoardElement) {
     const fs = el.fontSize || 14 + el.strokeWidth;
     const lines = (el.text || ' ').split('\n');
     const lh = fs * (el.lineHeight || 1.3);
-    const mCanvas = document.createElement('canvas');
-    const mCtx = mCanvas.getContext('2d');
+    const mCtx = document.createElement('canvas').getContext('2d');
     let maxW = 24;
     if (mCtx) {
-      const fam = FONT_STACKS[el.font || 'sans'] || FONT_STACKS.sans;
-      mCtx.font = `${el.italic ? 'italic ' : ''}${el.bold ? 'bold ' : ''}${fs}px ${fam}`;
-      for (const l of lines) {
-        const extra = Math.max(0, l.length - 1) * (el.letterSpacing || 0);
-        maxW = Math.max(maxW, mCtx.measureText(l || ' ').width + extra + 8);
-      }
+      mCtx.font = `${el.italic ? 'italic ' : ''}${el.bold ? 'bold ' : ''}${fs}px ${FONT_STACKS[el.font || 'sans'] || FONT_STACKS.sans}`;
+      for (const l of lines) maxW = Math.max(maxW, mCtx.measureText(l || ' ').width + Math.max(0, l.length - 1) * (el.letterSpacing || 0) + 8);
     }
     const ox = el.align === 'center' ? el.x - maxW / 2 : el.align === 'right' ? el.x - maxW : el.x;
     return { x: ox - 4, y: el.y - fs * 0.88, w: maxW + 8, h: lines.length * lh + 8 };
@@ -351,7 +260,6 @@ export const moveElement = (el: BoardElement, dx: number, dy: number): BoardElem
   points: el.points?.map(([x, y, ...r]) => [x + dx, y + dy, ...r] as NonNullable<BoardElement['points']>[number]),
 });
 
-/** Resize by a handle drag, keeping the opposite edge fixed (rotation-aware). */
 export function resizeElement(el: BoardElement, handle: string, dx: number, dy: number): BoardElement {
   const b = getBounds(el);
   const rot = el.rotation || 0;
@@ -379,20 +287,45 @@ export function resizeElement(el: BoardElement, handle: string, dx: number, dy: 
       : { ...el, x: mx(el.x), y: my(el.y), width: (el.width || 0) * kx, height: (el.height || 0) * ky };
   }
   const [a, n] = [anchor(b), anchor(getBounds(next))];
-  const [tx, ty] = [a.x - n.x, a.y - n.y];
-  return moveElement(next, tx, ty);
+  return moveElement(next, a.x - n.x, a.y - n.y);
 }
 
 export function getAnchor(el: BoardElement, tx: number, ty: number) {
   const b = getBounds(el);
   const [cx, cy] = [b.x + b.w / 2, b.y + b.h / 2];
-  const pts = [
-    { x: cx, y: b.y },
-    { x: b.x + b.w, y: cy },
-    { x: cx, y: b.y + b.h },
-    { x: b.x, y: cy },
-  ];
+  const pts = [{ x: cx, y: b.y }, { x: b.x + b.w, y: cy }, { x: cx, y: b.y + b.h }, { x: b.x, y: cy }];
   return pts.reduce((best, p) => (Math.hypot(p.x - tx, p.y - ty) < Math.hypot(best.x - tx, best.y - ty) ? p : best), pts[0]);
+}
+
+function pointInPoly(px: number, py: number, pts: number[][]): boolean {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = [pts[i][0], pts[i][1]];
+    const [xj, yj] = [pts[j][0], pts[j][1]];
+    if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-9) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+export function findFillTarget(elements: BoardElement[], layers: Layer[], wx: number, wy: number): BoardElement | null {
+  const vis = new Set(layers.filter((l) => l.visible).map((l) => l.id));
+  for (let i = elements.length - 1; i >= 0; i--) {
+    const el = elements[i];
+    if (!vis.has(el.layerId) || el.type === 'arrow' || el.type === 'text' || el.type === 'image' || el.type === 'math') continue;
+    const b = getBounds(el);
+    const pt = el.rotation ? rotatePoint(wx, wy, b.x + b.w / 2, b.y + b.h / 2, -el.rotation) : { x: wx, y: wy };
+    if (el.points && el.points.length >= 4) {
+      if (pointInPoly(pt.x, pt.y, el.points)) return el;
+      continue;
+    }
+    if (pt.x < b.x || pt.x > b.x + b.w || pt.y < b.y || pt.y > b.y + b.h) continue;
+    const [nx, ny] = [(pt.x - b.x) / (b.w || 1) - 0.5, (pt.y - b.y) / (b.h || 1) - 0.5];
+    if (el.type === 'circle' && nx * nx + ny * ny > 0.25) continue;
+    if (el.type === 'diamond' && Math.abs(nx) + Math.abs(ny) > 0.5) continue;
+    if (el.type === 'triangle' && (ny < -0.5 || Math.abs(nx) > (ny + 0.5) * 0.5)) continue;
+    return el;
+  }
+  return null;
 }
 
 export function hitTest(elements: BoardElement[], layers: Layer[], wx: number, wy: number) {
@@ -420,6 +353,7 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
   const startY = center ? y - ((lines.length - 1) * lineH) / 2 : y;
   lines.forEach((l, idx) => ctx.fillText(l, x, startY + idx * lineH));
 }
+
 export function renderElements(
   ctx: CanvasRenderingContext2D,
   elements: BoardElement[],
@@ -480,9 +414,10 @@ export function renderElements(
       ctx.save();
       const rawBounds = getBounds(el);
       const [rcx, rcy] = [rawBounds.x + rawBounds.w / 2, rawBounds.y + rawBounds.h / 2];
-      if (el.rotation) {
+      if (el.rotation || el.flipX || el.flipY) {
         ctx.translate(rcx, rcy);
-        ctx.rotate(el.rotation);
+        if (el.rotation) ctx.rotate(el.rotation);
+        if (el.flipX || el.flipY) ctx.scale(el.flipX ? -1 : 1, el.flipY ? -1 : 1);
         ctx.translate(-rcx, -rcy);
       }
       ctx.fillStyle = el.color;
@@ -502,6 +437,16 @@ export function renderElements(
       }
 
       if (['pen', 'calligraphy', 'chalk', 'highlighter'].includes(el.type) && el.points?.length) {
+        if (el.filled && el.points.length >= 3) {
+          ctx.save();
+          ctx.fillStyle = el.fillColor || el.color;
+          ctx.beginPath();
+          ctx.moveTo(el.points[0][0], el.points[0][1]);
+          for (let i = 1; i < el.points.length; i++) ctx.lineTo(el.points[i][0], el.points[i][1]);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
         const isHi = el.type === 'highlighter';
         if (isHi) ctx.globalAlpha *= 0.35;
         if (el.isStraightLine && el.points.length >= 2) {
@@ -542,21 +487,13 @@ export function renderElements(
         ctx.textAlign = el.align || 'left';
         if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${el.letterSpacing || 0}px`;
         const lh = fs * (el.lineHeight || 1.3);
-        const lines = (el.text || '').split('\n');
-        lines.forEach((line, idx) => {
+        (el.text || '').split('\n').forEach((line, idx) => {
           const ly = y + idx * lh;
           if (line) ctx.fillText(line, x, ly);
           if (el.underline && line) {
             const mw = ctx.measureText(line).width;
             const ux = el.align === 'center' ? x - mw / 2 : el.align === 'right' ? x - mw : x;
             ctx.fillRect(ux, ly + 3, mw, Math.max(1.5, fs * 0.06));
-          }
-          if (el.id === editingTextId && idx === lines.length - 1) {
-            const mw = ctx.measureText(line).width;
-            const cx = el.align === 'center' ? x + mw / 2 : el.align === 'right' ? x : x + mw;
-            ctx.fillStyle = '#d97757';
-            ctx.fillRect(cx + 2, ly - fs * 0.82, 2, fs * 0.96);
-            ctx.fillStyle = el.color;
           }
         });
         if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
@@ -565,10 +502,10 @@ export function renderElements(
       } else if (el.type === 'chart') {
         drawChart(ctx, el, x, y, w || 340, h || 220, hoverChartTitleId, editingChartTitleId);
       } else if (el.type === 'sticky') {
-        const [sw, sh] = [w || 160, h || 140];
-        ctx.fillStyle = el.color === '#000000' || el.color === '#1f1e1d' ? '#fef08a' : el.color;
+        const [sw, sh] = [w || 170, h || 150];
+        ctx.fillStyle = el.fillColor || (el.color === '#000000' || el.color === '#1f1e1d' ? '#fef08a' : el.color);
         ctx.beginPath(); ctx.roundRect(x, y, sw, sh, 10); ctx.fill();
-        if (el.text) {
+        if (el.text && el.id !== editingTextId) {
           ctx.fillStyle = '#1f1e1d';
           ctx.font = '15px Inter, system-ui, sans-serif';
           wrapText(ctx, el.text, x + 14, y + 28, Math.abs(sw) - 28, 20);
@@ -595,19 +532,25 @@ export function renderElements(
           }
           ctx.closePath();
         }
-        if (el.filled && el.type !== 'arrow') { ctx.save(); ctx.globalAlpha *= 0.22; ctx.fill(); ctx.restore(); }
+        if (el.filled && el.type !== 'arrow') {
+          ctx.save();
+          ctx.fillStyle = el.fillColor || el.color;
+          if (!el.fillColor) ctx.globalAlpha *= 0.22;
+          ctx.fill();
+          ctx.restore();
+        }
         ctx.stroke();
-
-        if (el.text && el.type !== 'arrow') {
+        if (el.text && el.type !== 'arrow' && el.id !== editingTextId) {
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.font = '14px Inter, system-ui, sans-serif';
           wrapText(ctx, el.text, x + w / 2, y + h / 2, Math.max(40, Math.abs(w) - 16), 18, true);
         }
       }
+
       if (selectedIds.includes(el.id)) {
         const b = rawBounds;
-        const isSlideBox = ['text', 'math', 'image', 'sticky', 'table', 'chart'].includes(el.type);
+        const isSlideBox = ['text', 'math', 'image', 'sticky', 'table', 'chart', 'rect', 'circle', 'diamond', 'triangle', 'star'].includes(el.type);
         const accent = isSlideBox ? '#2563eb' : '#d97757';
         ctx.strokeStyle = accent;
         ctx.lineWidth = 1.5 / camera.zoom;
@@ -673,7 +616,7 @@ export function renderElements(
 export function exportToSvg(elements: BoardElement[], layers: Layer[], paper: PaperTheme): string {
   const vis = new Set(layers.filter((l) => l.visible).map((l) => l.id));
   const els = elements.filter((e) => vis.has(e.layerId));
-  let [x0, y0, x1, y1] = new Array(0, 0, 800, 600);
+  let [x0, y0, x1, y1] = [0, 0, 800, 600];
   if (els.length) {
     [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const el of els) {
@@ -685,19 +628,21 @@ export function exportToSvg(elements: BoardElement[], layers: Layer[], paper: Pa
   const tag = String.fromCharCode(60);
   const body = els.map((el) => {
     const [w, h] = [el.width || 0, el.height || 0];
+    const fill = el.filled ? (el.fillColor || el.color) : 'none';
+    const fOp = el.filled ? (el.fillColor ? '1' : '0.22') : '0';
     if (el.points?.length) {
       const d = el.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0]} ${p[1]}`).join(' ');
-      return `${tag}path d="${d}" fill="none" stroke="${el.color}" stroke-width="${el.strokeWidth}" stroke-linecap="round" opacity="${el.type === 'highlighter' ? 0.35 : 1}"/>`;
+      return `${tag}path d="${d}" fill="${fill}" fill-opacity="${fOp}" stroke="${el.color}" stroke-width="${el.strokeWidth}" stroke-linecap="round" opacity="${el.type === 'highlighter' ? 0.35 : 1}"/>`;
     }
     if (el.type === 'text' && el.text) {
       const safe = el.text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
       return `${tag}text x="${el.x}" y="${el.y}" fill="${el.color}" font-size="${14 + el.strokeWidth}" font-family="sans-serif">${safe}${tag}/text>`;
     }
     if (el.type === 'circle') {
-      return `${tag}ellipse cx="${el.x + w / 2}" cy="${el.y + h / 2}" rx="${Math.abs(w / 2)}" ry="${Math.abs(h / 2)}" fill="${el.filled ? el.color : 'none'}" fill-opacity="0.22" stroke="${el.color}" stroke-width="${el.strokeWidth}"/>`;
+      return `${tag}ellipse cx="${el.x + w / 2}" cy="${el.y + h / 2}" rx="${Math.abs(w / 2)}" ry="${Math.abs(h / 2)}" fill="${fill}" fill-opacity="${fOp}" stroke="${el.color}" stroke-width="${el.strokeWidth}"/>`;
     }
     if (w || h) {
-      return `${tag}rect x="${Math.min(el.x, el.x + w)}" y="${Math.min(el.y, el.y + h)}" width="${Math.abs(w)}" height="${Math.abs(h)}" rx="8" fill="${el.filled ? el.color : 'none'}" fill-opacity="0.22" stroke="${el.color}" stroke-width="${el.strokeWidth}"/>`;
+      return `${tag}rect x="${Math.min(el.x, el.x + w)}" y="${Math.min(el.y, el.y + h)}" width="${Math.abs(w)}" height="${Math.abs(h)}" rx="8" fill="${fill}" fill-opacity="${fOp}" stroke="${el.color}" stroke-width="${el.strokeWidth}"/>`;
     }
     return '';
   }).join('');

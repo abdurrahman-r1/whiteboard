@@ -23,7 +23,7 @@ export const Canvas: React.FC = () => {
   const [laser, setLaser] = useState<{ x: number; y: number; t: number }[]>([]);
   const [hoverEdge, setHoverEdge] = useState<HoverEdge | null>(null);
   const [hoverChartTitleId, setHoverChartTitleId] = useState<string | null>(null);
-  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; tableId: string; r: number; c: number } | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; wx: number; wy: number; targetId?: string; tableId?: string; r?: number; c?: number } | null>(null);
 
   const camRef = useRef(s.camera);
   camRef.current = s.camera;
@@ -280,16 +280,24 @@ export const Canvas: React.FC = () => {
   };
 
   const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
     const pos = toWorld(e.clientX, e.clientY);
     const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
-    if (hit && hit.type === 'table' && hit.tableData) {
-      e.preventDefault();
-      const b = getBounds(hit);
-      const [rCount, cCount] = [hit.tableData.length, hit.tableData[0]?.length || 3];
-      const r = Math.min(rCount - 1, Math.max(0, Math.floor(((pos.y - b.y) / b.h) * rCount)));
-      const c = Math.min(cCount - 1, Math.max(0, Math.floor(((pos.x - b.x) / b.w) * cCount)));
-      setCtxMenu({ x: e.clientX, y: e.clientY, tableId: hit.id, r, c });
-    } else setCtxMenu(null);
+    if (hit) {
+      if (!s.selectedIds.includes(hit.id)) s.set({ selectedIds: [hit.id] });
+      if (hit.type === 'table' && hit.tableData) {
+        const b = getBounds(hit);
+        const [rCount, cCount] = [hit.tableData.length, hit.tableData[0]?.length || 3];
+        const r = Math.min(rCount - 1, Math.max(0, Math.floor(((pos.y - b.y) / b.h) * rCount)));
+        const c = Math.min(cCount - 1, Math.max(0, Math.floor(((pos.x - b.x) / b.w) * cCount)));
+        setCtxMenu({ x: e.clientX, y: e.clientY, wx: pos.x, wy: pos.y, targetId: hit.id, tableId: hit.id, r, c });
+        return;
+      }
+      setCtxMenu({ x: e.clientX, y: e.clientY, wx: pos.x, wy: pos.y, targetId: hit.id });
+      return;
+    }
+    s.set({ selectedIds: [] });
+    setCtxMenu({ x: e.clientX, y: e.clientY, wx: pos.x, wy: pos.y });
   };
 
   const handleDoubleClick = (e: React.MouseEvent) => {
@@ -558,17 +566,61 @@ export const Canvas: React.FC = () => {
           />
         );
       })()}
-      {ctxMenu && (
-        <div style={{ left: ctxMenu.x, top: ctxMenu.y }} onPointerDown={(e) => e.stopPropagation()} className={`fixed z-50 w-44 py-1.5 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-xl shadow-xl text-xs`}>
-          <button onClick={() => mutateTable(ctxMenu.tableId, 'row-above', ctxMenu.r, ctxMenu.c)} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Insert row above</button>
-          <button onClick={() => mutateTable(ctxMenu.tableId, 'row-below', ctxMenu.r, ctxMenu.c)} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Insert row below</button>
-          <button onClick={() => mutateTable(ctxMenu.tableId, 'col-left', ctxMenu.r, ctxMenu.c)} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Insert column left</button>
-          <button onClick={() => mutateTable(ctxMenu.tableId, 'col-right', ctxMenu.r, ctxMenu.c)} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Insert column right</button>
-          <div className={`my-1 border-t ${th.border}`} />
-          <button onClick={() => mutateTable(ctxMenu.tableId, 'del-row', ctxMenu.r, ctxMenu.c)} className="w-full text-left px-3 py-1.5 text-red-500 hover:bg-red-500/10">Delete row</button>
-          <button onClick={() => mutateTable(ctxMenu.tableId, 'del-col', ctxMenu.r, ctxMenu.c)} className="w-full text-left px-3 py-1.5 text-red-500 hover:bg-red-500/10">Delete column</button>
-        </div>
-      )}
+      {ctxMenu && (() => {
+        const targetEl = ctxMenu.targetId ? s.elements.find((el) => el.id === ctxMenu.targetId) : undefined;
+        const canEditText = targetEl && ['text', 'sticky', 'rect', 'circle', 'diamond', 'triangle', 'star'].includes(targetEl.type);
+        const bringOrder = (front: boolean) => {
+          if (!ctxMenu.targetId) return;
+          const picked = s.elements.filter((el) => s.selectedIds.includes(el.id));
+          const rest = s.elements.filter((el) => !s.selectedIds.includes(el.id));
+          s.set({ elements: front ? [...rest, ...picked] : [...picked, ...rest] });
+          setCtxMenu(null);
+        };
+        return (
+          <div style={{ left: Math.min(window.innerWidth - 200, ctxMenu.x), top: Math.min(window.innerHeight - 280, ctxMenu.y) }} onPointerDown={(e) => e.stopPropagation()} className={`fixed z-50 w-48 py-1.5 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-xl shadow-xl text-xs`}>
+            {ctxMenu.tableId && ctxMenu.r !== undefined && ctxMenu.c !== undefined && (
+              <>
+                <button onClick={() => mutateTable(ctxMenu.tableId!, 'row-above', ctxMenu.r!, ctxMenu.c!)} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Insert row above</button>
+                <button onClick={() => mutateTable(ctxMenu.tableId!, 'row-below', ctxMenu.r!, ctxMenu.c!)} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Insert row below</button>
+                <button onClick={() => mutateTable(ctxMenu.tableId!, 'col-left', ctxMenu.r!, ctxMenu.c!)} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Insert column left</button>
+                <button onClick={() => mutateTable(ctxMenu.tableId!, 'col-right', ctxMenu.r!, ctxMenu.c!)} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Insert column right</button>
+                <button onClick={() => mutateTable(ctxMenu.tableId!, 'del-row', ctxMenu.r!, ctxMenu.c!)} className="w-full text-left px-3 py-1.5 text-red-500 hover:bg-red-500/10">Delete row</button>
+                <button onClick={() => mutateTable(ctxMenu.tableId!, 'del-col', ctxMenu.r!, ctxMenu.c!)} className="w-full text-left px-3 py-1.5 text-red-500 hover:bg-red-500/10">Delete column</button>
+                <div className={`my-1 border-t ${th.border}`} />
+              </>
+            )}
+            {targetEl ? (
+              <>
+                {canEditText && (
+                  <button onClick={() => { s.set({ editingTextId: targetEl.id, selectedIds: [] }); setCtxMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Edit text</button>
+                )}
+                {targetEl.type === 'chart' && (
+                  <button onClick={() => { s.set({ editingChartTitleId: targetEl.id, selectedIds: [] }); setCtxMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Rename chart title</button>
+                )}
+                <button onClick={() => { s.flipSelected('x'); setCtxMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Flip horizontal</button>
+                <button onClick={() => { s.flipSelected('y'); setCtxMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Flip vertical</button>
+                <button onClick={() => { s.rotateSelected(90); setCtxMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Rotate +90°</button>
+                <button onClick={() => { s.duplicateSelected(); setCtxMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Duplicate</button>
+                <button onClick={() => bringOrder(true)} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Bring to front</button>
+                <button onClick={() => bringOrder(false)} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Send to back</button>
+                <div className={`my-1 border-t ${th.border}`} />
+                <button onClick={() => { s.removeElements(s.selectedIds); setCtxMenu(null); }} className="w-full text-left px-3 py-1.5 text-red-500 hover:bg-red-500/10">Delete</button>
+              </>
+            ) : (
+              <>
+                <button onClick={() => { const id = s.addElement({ id: crypto.randomUUID(), type: 'sticky', x: ctxMenu.wx, y: ctxMenu.wy, width: 170, height: 150, text: '', color: '#fef08a', fillColor: '#fef08a', strokeWidth: 2 }); s.set({ editingTextId: id }); setCtxMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Add sticky note here</button>
+                <button onClick={() => { const id = s.addElement({ id: crypto.randomUUID(), type: 'text', x: ctxMenu.wx, y: ctxMenu.wy, text: '', font: s.font, fontSize: s.fontSize, letterSpacing: s.letterSpacing, lineHeight: s.lineHeight, align: s.align, bold: s.bold, italic: s.italic, underline: s.underline, color: s.color, strokeWidth: s.strokeWidth }); s.set({ editingTextId: id }); setCtxMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Add text here</button>
+                <button onClick={() => { s.set({ insertModal: 'table' }); setCtxMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Insert table</button>
+                <button onClick={() => { s.set({ insertModal: 'chart' }); setCtxMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Insert chart</button>
+                <div className={`my-1 border-t ${th.border}`} />
+                <button onClick={() => { zoomToFit(); setCtxMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Zoom to fit</button>
+                <button onClick={() => { s.set({ camera: { x: 0, y: 0, zoom: 1 } }); setCtxMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Reset zoom (100%)</button>
+                <button onClick={() => { s.cycleGrid(); setCtxMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Cycle grid mode</button>
+              </>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 };

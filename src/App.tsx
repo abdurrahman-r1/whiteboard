@@ -55,8 +55,10 @@ export function App() {
         if (useBoardStore.getState().insertModal !== 'none') useBoardStore.getState().set({ insertModal: 'none' });
       }
     };
+    const onCtx = (e: MouseEvent) => { const tag = (e.target as HTMLElement)?.tagName; if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault(); };
+    window.addEventListener('contextmenu', onCtx);
     window.addEventListener('pointerdown', onOutside, true);
-    return () => window.removeEventListener('pointerdown', onOutside, true);
+    return () => { window.removeEventListener('contextmenu', onCtx); window.removeEventListener('pointerdown', onOutside, true); };
   }, []);
 
   const keyCap = (id: string) => (s.shortcuts[id]?.enabled ? s.shortcuts[id].key : undefined);

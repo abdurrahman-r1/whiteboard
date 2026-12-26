@@ -19,27 +19,28 @@ export const DEFAULT_SHORTCUTS: Record<string, ShortcutConfig> = {
   highlighter: { key: 'h', enabled: true, label: 'Highlighter' },
   laser: { key: 'l', enabled: true, label: 'Laser Pointer' },
   eraser: { key: 'e', enabled: true, label: 'Stroke Eraser' },
-  fill: { key: 'g', enabled: true, label: 'Bucket Fill' },
+  fill: { key: 'f', enabled: true, label: 'Bucket Fill' },
   sticky: { key: 's', enabled: true, label: 'Sticky Note' },
-  table: { key: 'd', enabled: true, label: 'Insert Table (3x3)' },
-  chart: { key: 'n', enabled: true, label: 'Insert Chart' },
   text: { key: 't', enabled: true, label: 'Body Text' },
+  eyedropper: { key: 'i', enabled: true, label: 'Eyedropper' },
   titleBig: { key: '1', enabled: true, label: 'Big Title' },
   titleMed: { key: '2', enabled: true, label: 'Medium Title' },
   textBody: { key: '3', enabled: true, label: 'Normal Text Preset' },
-  eyedropper: { key: 'i', enabled: true, label: 'Eyedropper' },
-  snap: { key: 'm', enabled: true, label: 'Toggle Snap to Grid' },
-  grid: { key: 'q', enabled: true, label: 'Cycle Grid Mode' },
-  paper: { key: 'b', enabled: true, label: 'Cycle Paper Colour' },
+  table: { key: 'b', enabled: true, label: 'Insert Table' },
+  chart: { key: 'n', enabled: true, label: 'Insert Chart' },
+  gallery: { key: 'g', enabled: true, label: 'Saved Canvases Gallery' },
+  video: { key: 'm', enabled: true, label: 'Timeline Studio' },
   layers: { key: 'y', enabled: true, label: 'Toggle Layers Drawer' },
-  ai: { key: 'a', enabled: true, label: 'Toggle AI Copilot Sidebar' },
+  ai: { key: 'a', enabled: true, label: 'Toggle AI Copilot' },
+  snap: { key: 'x', enabled: true, label: 'Toggle Snap to Grid' },
+  grid: { key: 'q', enabled: true, label: 'Cycle Grid Mode' },
+  paper: { key: 'd', enabled: true, label: 'Cycle Paper Theme' },
+  rotateCw: { key: 'r', enabled: true, label: 'Rotate +90°' },
+  rotateCcw: { key: 'w', enabled: true, label: 'Rotate -90°' },
+  flipH: { key: 'o', enabled: true, label: 'Flip Horizontal' },
+  flipV: { key: 'u', enabled: true, label: 'Flip Vertical' },
   undo: { key: 'z', enabled: true, label: 'Undo' },
-  redo: { key: 'r', enabled: true, label: 'Redo' },
   saveJson: { key: 'j', enabled: true, label: 'Save Project (.json)' },
-  openJson: { key: 'o', enabled: true, label: 'Open Project (.json)' },
-  exportPng: { key: 'x', enabled: true, label: 'Export PNG' },
-  exportSvg: { key: 'u', enabled: true, label: 'Export SVG' },
-  clear: { key: 'w', enabled: false, label: 'Clear Board' },
 };
 
 export const UI_THEMES: Record<PaperTheme, { panel: string; card: string; sub: string; text: string; muted: string; border: string }> = {
@@ -49,7 +50,7 @@ export const UI_THEMES: Record<PaperTheme, { panel: string; card: string; sub: s
   dark: { panel: 'bg-[#1f1e1c]/95', card: 'bg-[#292724]/90', sub: 'bg-[#161514]', text: 'text-[#f5f4ef]', muted: 'text-[#a39f96]', border: 'border-[#36332f]' },
 };
 
-const KEYS_STORAGE = 'whiteboard-keys-v4';
+const KEYS_STORAGE = 'whiteboard-keys-v5';
 const loadKeys = (): Record<string, ShortcutConfig> => {
   try {
     const raw = JSON.parse(localStorage.getItem(KEYS_STORAGE) || 'null');

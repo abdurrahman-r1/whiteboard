@@ -11,7 +11,7 @@ import { LayersPanel } from './components/LayersPanel';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { AICopilot } from './components/AICopilot';
 import { CanvasGallery } from './components/CanvasGallery';
-import { VideoStudioModal } from './components/VideoStudioModal';
+import { TimelineStudio } from './components/TimelineStudio';
 import { TipBtn } from './components/TipBtn';
 import { UI_THEMES, useBoardStore, type BrushType, type ChartType, type FontFamily, type ShapeType, type Tool } from './store/useBoardStore';
 import { compressImage, exportToSvg, getBounds } from './utils/render';
@@ -256,7 +256,7 @@ export function App() {
       <ShortcutsModal />
       <AICopilot />
       <CanvasGallery />
-      <VideoStudioModal />
+      <TimelineStudio />
       <Canvas />
 
       <div className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-3 py-2 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.12)] max-w-[97vw] transition-colors`}>

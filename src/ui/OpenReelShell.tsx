@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Play, Pause, SkipBack, Undo2, Redo2, FolderOpen } from 'lucide-react';
-import {
-  type Project, type WorkspaceId, type Clip, type ClipGrade
-} from '../core/types';
+import { type Project, type WorkspaceId, type Clip, type ClipGrade } from '../core/types';
 import {
   createInitialProject, CommandHistory, saveProjectSnapshot,
   loadProjectSnapshot, DEFAULT_GRADE
@@ -12,6 +10,9 @@ import { applyEditToTrack, type EditType, type TrimMode } from '../core/timeline
 import { gradePixelFloat32, computeImageScopes } from '../engine/colorAudioEngine';
 import { probeMediaFile, exportTimelineEDL, exportTimelineSRT } from '../io/mediaIO';
 import { defaultLocalAIService } from '../ai/aiPipeline';
+import { ColourWorkspace } from './ColourWorkspace';
+import { EffectsWorkspace } from './EffectsWorkspace';
+import { AudioWorkspace } from './AudioWorkspace';
 
 export const OpenReelShell: React.FC = () => {
   const historyRef = useRef(new CommandHistory());
@@ -22,7 +23,12 @@ export const OpenReelShell: React.FC = () => {
   const [selectedMediaId, setSelectedMediaId] = useState<string | null>(null);
   const [trimMode, setTrimMode] = useState<TrimMode>('ripple');
   const [searchQuery, setSearchQuery] = useState('');
-  const [scopes, setScopes] = useState({ paradeR: new Array(64).fill(0), paradeG: new Array(64).fill(0), paradeB: new Array(64).fill(0), lumaHist: new Array(64).fill(0) });
+  const [scopes, setScopes] = useState({
+    paradeR: new Array(64).fill(0),
+    paradeG: new Array(64).fill(0),
+    paradeB: new Array(64).fill(0),
+    lumaHist: new Array(64).fill(0),
+  });
   const [lufs, setLufs] = useState(-23.0);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -41,13 +47,11 @@ export const OpenReelShell: React.FC = () => {
     }));
   }, []);
 
-  // 30-second autosave to versioned JSON snapshot
   useEffect(() => {
     const id = setInterval(() => saveProjectSnapshot(project), 30000);
     return () => clearInterval(id);
   }, [project]);
 
-  // Master playback loop (supports J/K/L shuttle speeds -4x..+4x)
   useEffect(() => {
     if (shuttleSpeed === 0) return;
     const fps = fpsFloat(project.settings.frameRate);
@@ -63,7 +67,6 @@ export const OpenReelShell: React.FC = () => {
     return () => clearInterval(interval);
   }, [shuttleSpeed, project.settings.frameRate, activeTimeline.inFrame, activeTimeline.outFrame]);
 
-  // Global J / K / L / Space / I / O / Arrow / Undo shortcuts
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return;
@@ -89,7 +92,6 @@ export const OpenReelShell: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [activeTimeline.id, playhead, runCommand]);
 
-  // Render active frame to Viewer Canvas with 32-bit float colour grade & scope analysis
   useEffect(() => {
     const canvas = canvasRef.current;
     const vid = videoRef.current;
@@ -109,9 +111,7 @@ export const OpenReelShell: React.FC = () => {
       const frameOffset = activeClip ? activeClip.sourceIn + Math.round((playhead - activeClip.timelineStart) * activeClip.speed) : playhead;
       const targetSec = frameOffset / fpsFloat(media.frameRate);
       if (Math.abs(vid.currentTime - targetSec) > 0.04) vid.currentTime = targetSec;
-      if (vid.readyState >= 2) {
-        ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-      }
+      if (vid.readyState >= 2) ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
     } else {
       const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
       grad.addColorStop(0, '#1e293b');
@@ -139,9 +139,7 @@ export const OpenReelShell: React.FC = () => {
 
   const handleFileImport = async (files: FileList | null) => {
     if (!files || !files.length) return;
-    const imported = await Promise.all(
-      Array.from(files).map((f) => probeMediaFile(f, 'bin-root', project.settings.frameRate))
-    );
+    const imported = await Promise.all(Array.from(files).map((f) => probeMediaFile(f, 'bin-root', project.settings.frameRate)));
     runCommand('Import Media', (p) => ({ ...p, media: [...p.media, ...imported] }));
     if (imported[0]) setSelectedMediaId(imported[0].id);
   };
@@ -170,23 +168,15 @@ export const OpenReelShell: React.FC = () => {
     };
     runCommand('Edit: ' + editType, (p) => ({
       ...p,
-      timelines: p.timelines.map((tl) => {
-        if (tl.id !== activeTimeline.id) return tl;
-        return {
-          ...tl,
-          tracks: tl.tracks.map((tr) =>
-            tr.id === 'v1' ? applyEditToTrack(tr, clip, playhead, editType, tl.inFrame, tl.outFrame) : tr
-          ),
-        };
+      timelines: p.timelines.map((tl) => tl.id !== activeTimeline.id ? tl : {
+        ...tl,
+        tracks: tl.tracks.map((tr) => tr.id === 'v1' ? applyEditToTrack(tr, clip, playhead, editType, tl.inFrame, tl.outFrame) : tr),
       }),
     }));
   };
 
   const updateGrade = (patch: Partial<ClipGrade>) => {
-    runCommand('Update Grade', (p) => ({
-      ...p,
-      grades: { ...p.grades, default: { ...activeGrade, ...patch } },
-    }));
+    runCommand('Update Grade', (p) => ({ ...p, grades: { ...p.grades, default: { ...activeGrade, ...patch } } }));
   };
 
   const filteredMedia = defaultLocalAIService.searchMediaByQuery(project.media, searchQuery);
@@ -194,6 +184,7 @@ export const OpenReelShell: React.FC = () => {
   return (
     <div className="min-w-[1280px] h-screen flex flex-col bg-[#111317] text-stone-200 font-sans select-none overflow-hidden">
       <video ref={videoRef} className="hidden" muted playsInline />
+
       <header className="h-10 px-4 bg-[#17191f] border-b border-[#252832] flex items-center justify-between text-xs">
         <div className="flex items-center gap-3">
           <span className="font-bold tracking-wider text-stone-100">OPENREEL STUDIO</span>
@@ -233,6 +224,7 @@ export const OpenReelShell: React.FC = () => {
           <div className="flex-1 bg-[#0e1014] flex items-center justify-center p-3 min-h-0">
             <canvas ref={canvasRef} width={640} height={360} className="max-h-full max-w-full aspect-video bg-black rounded border border-[#252832]" />
           </div>
+
           <div className="h-10 px-3 bg-[#171920] border-y border-[#242731] flex items-center justify-between text-xs">
             <div className="flex items-center gap-1.5">
               <button onClick={() => { setShuttleSpeed(0); setPlayhead(0); }} className="p-1.5 rounded bg-[#21242c]"><SkipBack className="w-3.5 h-3.5" /></button>
@@ -254,37 +246,29 @@ export const OpenReelShell: React.FC = () => {
           </div>
 
           <div className="h-60 bg-[#14161b] p-3 overflow-y-auto text-xs">
-            {workspace === 'colour' && (
-              <div className="grid grid-cols-5 gap-2">
-                {(['lift', 'gamma', 'gain', 'offset'] as const).map((w) => (
-                  <div key={w} className="bg-[#1b1e25] p-2 rounded border border-[#282c36] space-y-1">
-                    <div className="uppercase font-semibold text-stone-300">{w}</div>
-                    {(['m', 'r', 'g', 'b'] as const).map((ch) => (
-                      <label key={ch} className="flex justify-between text-[11px]">
-                        <span className="uppercase">{ch}</span>
-                        <input type="number" step="0.02" value={activeGrade[w][ch]} onChange={(e) => updateGrade({ [w]: { ...activeGrade[w], [ch]: +e.target.value } } as any)} className="w-14 bg-[#101216] text-center font-mono rounded" />
-                      </label>
-                    ))}
-                  </div>
-                ))}
-                <div className="bg-[#1b1e25] p-2 rounded border border-[#282c36] space-y-1">
-                  <div className="font-semibold text-stone-300 flex justify-between"><span>Primary</span><span className="font-mono text-[10px] text-stone-500">Peak {Math.max(...scopes.lumaHist)}</span></div>
-                  <label className="flex justify-between text-[11px]"><span>Contrast</span><input type="number" step="0.05" value={activeGrade.contrast} onChange={(e) => updateGrade({ contrast: +e.target.value })} className="w-14 bg-[#101216] text-center font-mono rounded" /></label>
-                  <label className="flex justify-between text-[11px]"><span>Saturation</span><input type="number" step="0.05" value={activeGrade.saturation} onChange={(e) => updateGrade({ saturation: +e.target.value })} className="w-14 bg-[#101216] text-center font-mono rounded" /></label>
-                  <label className="flex justify-between text-[11px]"><span>Temp</span><input type="number" step="1" value={activeGrade.temperature} onChange={(e) => updateGrade({ temperature: +e.target.value })} className="w-14 bg-[#101216] text-center font-mono rounded" /></label>
-                </div>
-              </div>
+            {workspace === 'colour' && <ColourWorkspace grade={activeGrade} scopes={scopes} onChange={updateGrade} />}
+            {workspace === 'effects' && (
+              <EffectsWorkspace
+                nodes={project.compNodes}
+                onChangeNodes={(compNodes) => runCommand('Update Nodes', (p) => ({ ...p, compNodes }))}
+              />
             )}
             {workspace === 'audio' && (
-              <div className="grid grid-cols-3 gap-3">
-                {activeTimeline.tracks.filter((t) => t.type === 'audio').map((tr) => (
-                  <div key={tr.id} className="bg-[#1b1e25] p-3 rounded border border-[#282c36] space-y-2">
-                    <div className="font-semibold">{tr.name} Channel</div>
-                    <div className="font-mono text-emerald-400">ITU-R BS.1770: {lufs.toFixed(1)} LUFS</div>
-                    <button disabled className="px-2 py-1 rounded bg-[#101216] text-stone-500 text-[11px] cursor-not-allowed">VST3/AU Host (Not built yet)</button>
-                  </div>
-                ))}
-              </div>
+              <AudioWorkspace
+                tracks={activeTimeline.tracks}
+                buses={activeTimeline.buses}
+                lufs={lufs}
+                onToggleTrackFlag={(tid, flag) =>
+                  runCommand('Toggle Track', (p) => ({
+                    ...p,
+                    timelines: p.timelines.map((tl) =>
+                      tl.id === activeTimeline.id
+                        ? { ...tl, tracks: tl.tracks.map((tr) => (tr.id === tid ? { ...tr, [flag]: !tr[flag] } : tr)) }
+                        : tl
+                    ),
+                  }))
+                }
+              />
             )}
             {workspace === 'export' && (
               <div className="flex items-center gap-3">
@@ -293,14 +277,14 @@ export const OpenReelShell: React.FC = () => {
                 <button disabled className="px-3 py-1.5 rounded bg-[#101216] text-stone-500 cursor-not-allowed">External SDI/HDMI Deck Output (Not built yet)</button>
               </div>
             )}
-            {workspace !== 'colour' && workspace !== 'audio' && workspace !== 'export' && (
+            {workspace !== 'colour' && workspace !== 'effects' && workspace !== 'audio' && workspace !== 'export' && (
               <div className="space-y-1.5">
                 {activeTimeline.tracks.map((tr) => (
                   <div key={tr.id} className="h-9 bg-[#1a1d24] border border-[#252832] rounded flex items-center relative overflow-hidden">
                     <div className="w-16 px-2 font-mono text-[11px] text-stone-400 border-r border-[#252832]">{tr.name}</div>
                     <div className="flex-1 h-full relative">
                       {tr.clips.map((c) => (
-                        <div key={c.id} style={{ left: (c.timelineStart * 2) + 'px', width: Math.max(24, clipDuration(c) * 2) + 'px' }} className="absolute top-0 bottom-0 bg-slate-700/80 border border-slate-400/50 rounded px-1.5 flex items-center text-[10px] truncate cursor-pointer">
+                        <div key={c.id} style={{ left: (c.timelineStart * 2) + 'px', width: Math.max(24, clipDuration(c) * 2) + 'px' }} className="absolute top-0 bottom-0 bg-slate-700/80 border border-slate-400/50 rounded px-1.5 flex items-center text-[10px] truncate">
                           {c.id}
                         </div>
                       ))}

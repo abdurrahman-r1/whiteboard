@@ -1,3 +1,10 @@
+## - 2026-12-26 — DaVinci Resolve Color Grading Suite (Primary Wheels, WRGB Bars, Log Wheels, Curves & HSL Qualifier)
+
+### Added
+- **DaVinci Resolve Color Page:** Added 4 interactive Primary Color Wheels (**Lift**, **Gamma**, **Gain**, **Offset**) with draggable pucks, WRGB numeric inputs, master horizontal jog wheels, top bar (**Temp**, **Tint**, **Contrast**, **Pivot**, **Mid/Detail**, Auto Color `A`, Eyedropper, Split-Screen Wipe), and bottom bar (**Color Boost**, **Shadows**, **Highlights**, **Saturation**, **Hue**, **Lum Mix**).
+- **Primary WRGB Color Bars & Log Grading Wheels:** Added vertical WRGB faders for Lift/Gamma/Gain/Offset and separate **Shadows**, **Midtones**, and **Highlights** Log wheels with Low/High Range sliders.
+- **Curves & HSL Qualifier:** Added interactive **Custom Curves** (`Y`, `R`, `G`, `B`) over a live histogram, **Hue vs Hue**, **Hue vs Sat**, **Hue vs Lum**, **Lum vs Sat**, **Sat vs Sat**, and **HSL Qualifier + Matte Finesse**.
+
 ## - 2026-12-26 — Pro NLE Live Monitor, Presentation Slide Capture, Alignment & Scene Export
 
 ### Added

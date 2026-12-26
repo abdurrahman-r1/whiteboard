@@ -1,3 +1,5 @@
+import { INITIAL_RESOLVE_GRADE, applyResolveGradeToCanvas, type ResolveGradeState } from "../utils/resolveColorMath";
+import { ResolveColorPage } from "./ResolveColorPage";
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Video, Mic, Square, Link2, Unlink, Play, Pause, SkipBack } from 'lucide-react';
 import { applyChromaKey, extractVideoFilmstrip } from '../utils/studioFeatures';
@@ -29,6 +31,9 @@ export const TimelineStudioPro: React.FC<{
   const [selectedId, setSelectedId] = useState<string | null>(clips[0]?.id ?? null);
   const [activeTool, setActiveTool] = useState<'select' | 'slip' | 'slide'>('select');
   const [playing, setPlaying] = useState(false);
+  const [colorPageOpen, setColorPageOpen] = useState(true);
+  const [resolveGrade, setResolveGrade] = useState<ResolveGradeState>(INITIAL_RESOLVE_GRADE);
+  const [histogram, setHistogram] = useState<number[]>(new Array(64).fill(0));
   const [isRecordingScreen, setIsRecordingScreen] = useState(false);
   const [isRecordingMic, setIsRecordingMic] = useState(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -78,7 +83,9 @@ export const TimelineStudioPro: React.FC<{
       ctx.textAlign = 'center';
       ctx.fillText('Program Monitor • ' + currentTime.toFixed(2) + 's', canvas.width / 2, canvas.height / 2);
     }
-  }, [clips, currentTime]);
+      const nextHist = applyResolveGradeToCanvas(ctx, canvas.width, canvas.height, resolveGrade);
+    setHistogram(nextHist);
+  }, [clips, currentTime, resolveGrade]);
 
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
@@ -176,6 +183,7 @@ export const TimelineStudioPro: React.FC<{
             {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             <span>{playing ? 'Pause' : 'Play'}</span>
           </button>
+          <button onClick={() => setColorPageOpen((v) => !v)} className={colorPageOpen ? "px-2.5 py-1 rounded bg-amber-600/25 border border-amber-500/50 text-amber-200 font-medium" : "px-2.5 py-1 rounded bg-[#1d2026] border border-[#2a2e38] text-stone-300"}>Color Wheels</button>
           {(['select', 'slip', 'slide'] as const).map((t) => (
             <button key={t} onClick={() => setActiveTool(t)} className={activeTool === t ? 'px-2 py-1 rounded capitalize border text-[11px] bg-slate-700/70 border-slate-500 text-stone-100' : 'px-2 py-1 rounded capitalize border text-[11px] bg-[#1d2026] border-[#2a2e38] text-stone-400'}>
               {t}
@@ -228,6 +236,7 @@ export const TimelineStudioPro: React.FC<{
         </div>
       </div>
 
+      {colorPageOpen && <ResolveColorPage grade={resolveGrade} histogram={histogram} onChange={setResolveGrade} />}
       <div onMouseDown={() => { draggingPane.current = 'bottom'; }} onDoubleClick={() => setTimelineHeight(260)} className="h-1.5 bg-[#1d2027] hover:bg-slate-500/50 cursor-row-resize" />
       <div style={{ height: timelineHeight }} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); if (e.clientX - r.left > 48) onSeek(Math.max(0, +(((e.clientX - r.left - 48) / 32).toFixed(2)))); }} className="bg-[#14161b] p-2 overflow-y-auto space-y-1.5 relative">
         {(['V2', 'V1', 'A1', 'A2'] as const).map((track) => (

@@ -163,6 +163,8 @@ interface BoardState {
   updateLast: (fn: (el: BoardElement) => BoardElement) => void;
   removeElements: (ids: string[]) => void;
   duplicateSelected: () => void;
+  groupSelected: () => void;
+  ungroupSelected: () => void;
   flipSelected: (axis: 'x' | 'y') => void;
   rotateSelected: (deg: number) => void;
   undo: () => void;
@@ -244,8 +246,17 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       });
       if (changed) persist(s.layers, elements, s.paper);
     }
+    let nextSelectedIds = p.selectedIds;
+    if (nextSelectedIds && nextSelectedIds.length > 0) {
+      const gids = new Set(elements.filter((el) => nextSelectedIds!.includes(el.id) && el.groupId).map((el) => el.groupId!));
+      if (gids.size > 0) {
+        const expanded = new Set(nextSelectedIds);
+        elements.forEach((el) => { if (el.groupId && gids.has(el.groupId)) expanded.add(el.id); });
+        nextSelectedIds = Array.from(expanded);
+      }
+    }
     if (p.camera) persist(s.layers, elements, s.paper, p.camera);
-    return { ...p, ...(changed ? { elements } : {}) };
+    return { ...p, ...(nextSelectedIds ? { selectedIds: nextSelectedIds } : {}), ...(changed ? { elements } : {}) };
   }),
   applyTextPreset: (preset) => set(() => {
     if (preset === 'big') return { tool: 'text', font: 'display', fontSize: 72, bold: true, italic: false, letterSpacing: -1, lineHeight: 1.1 };
@@ -342,10 +353,54 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     persist(s.layers, elements, s.paper);
     return { elements, selectedIds: copies.map((c) => c.id) };
   }),
+  groupSelected: () => set((s) => {
+    if (s.selectedIds.length < 2) return s;
+    const gid = crypto.randomUUID();
+    const elements = s.elements.map((e) => (s.selectedIds.includes(e.id) ? { ...e, groupId: gid } : e));
+    persist(s.layers, elements, s.paper);
+    return { elements };
+  }),
+  ungroupSelected: () => set((s) => {
+    const gids = new Set(s.elements.filter((e) => s.selectedIds.includes(e.id) && e.groupId).map((e) => e.groupId!));
+    if (!gids.size) return s;
+    const elements = s.elements.map((e) => (e.groupId && gids.has(e.groupId) ? { ...e, groupId: undefined } : e));
+    persist(s.layers, elements, s.paper);
+    return { elements };
+  }),
   flipSelected: (axis) => set((s) => {
-    if (!s.selectedIds.length) return s;
+    const picked = s.elements.filter((e) => s.selectedIds.includes(e.id));
+    if (!picked.length) return s;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const el of picked) {
+      if (el.points && el.points.length) {
+        for (const [px, py] of el.points) {
+          if (px < minX) minX = px; if (px > maxX) maxX = px;
+          if (py < minY) minY = py; if (py > maxY) maxY = py;
+        }
+      } else {
+        const w = el.width || 0, h = el.height || 0;
+        if (el.x < minX) minX = el.x; if (el.x + w > maxX) maxX = el.x + w;
+        if (el.y < minY) minY = el.y; if (el.y + h > maxY) maxY = el.y + h;
+      }
+    }
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
     const sel = new Set(s.selectedIds);
-    const elements = s.elements.map((e) => (sel.has(e.id) ? (axis === 'x' ? { ...e, flipX: !e.flipX } : { ...e, flipY: !e.flipY }) : e));
+    const elements = s.elements.map((e) => {
+      if (!sel.has(e.id)) return e;
+      if (e.points && e.points.length) {
+        const points = e.points.map(([px, py, pr]) => axis === "x" ? [2 * cx - px, py, pr ?? 0.5] : [px, 2 * cy - py, pr ?? 0.5]);
+        return { ...e, points, flipX: axis === "x" ? !e.flipX : e.flipX, flipY: axis === "y" ? !e.flipY : e.flipY };
+      }
+      const w = e.width || 0, h = e.height || 0;
+      return {
+        ...e,
+        x: axis === "x" ? 2 * cx - (e.x + w) : e.x,
+        y: axis === "y" ? 2 * cy - (e.y + h) : e.y,
+        flipX: axis === "x" ? !e.flipX : e.flipX,
+        flipY: axis === "y" ? !e.flipY : e.flipY,
+      };
+    });
     persist(s.layers, elements, s.paper);
     return { elements };
   }),

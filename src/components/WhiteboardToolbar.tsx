@@ -3,14 +3,20 @@ import {
   ArrowRight, Circle, Diamond, Eraser, FolderKanban,
   Grid3X3, Highlighter, Keyboard, Layers, Minus, MousePointer2,
   PaintBucket, PenTool, Plus, Redo2, Sparkles, Square, Star,
-  Pipette, StickyNote, Triangle, Type, Undo2, Video
+  Pipette, StickyNote, Triangle, Type, Undo2, Video, PanelLeft, PanelBottom, Compass
 } from 'lucide-react';
-import { UI_THEMES, useBoardStore, type BrushType, type ShapeType, type Tool } from '../store/useBoardStore';
+import { UI_THEMES, useBoardStore, type BrushType, type PaperTheme, type ShapeType, type Tool } from '../store/useBoardStore';
 import { StudioPowerControls } from './StudioPowerControls';
 import { TipBtn } from './TipBtn';
 
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
 const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star'];
+const PAPER_SWATCHES: { id: PaperTheme; label: string; bg: string }[] = [
+  { id: 'alabaster', label: 'Warm Alabaster', bg: '#f6f4ef' },
+  { id: 'white', label: 'Pure White', bg: '#ffffff' },
+  { id: 'blueprint', label: 'Blueprint', bg: '#132640' },
+  { id: 'dark', label: 'Studio Dark', bg: '#161618' },
+];
 
 export const WhiteboardToolbar: React.FC<{
   autoTidy: boolean;
@@ -21,6 +27,15 @@ export const WhiteboardToolbar: React.FC<{
   const th = UI_THEMES[s.paper];
   const [tableRows, setTableRows] = useState(3);
   const [tableCols, setTableCols] = useState(3);
+  const [dockSide, setDockSide] = useState<'left' | 'bottom'>(() =>
+    (localStorage.getItem('wb-dock-side') as 'left' | 'bottom') || 'bottom'
+  );
+
+  const toggleDockSide = () => {
+    const next = dockSide === 'left' ? 'bottom' : 'left';
+    setDockSide(next);
+    localStorage.setItem('wb-dock-side', next);
+  };
 
   const selectTool = (tool: Tool) => {
     s.set({
@@ -65,10 +80,7 @@ export const WhiteboardToolbar: React.FC<{
       id: crypto.randomUUID(),
       type: 'chart',
       chartType,
-      chartData: {
-        labels: ['A', 'B', 'C', 'D'],
-        values: [42, 68, 53, 81],
-      },
+      chartData: { labels: ['A', 'B', 'C', 'D'], values: [42, 68, 53, 81] },
       x: (window.innerWidth / 2 - s.camera.x) / s.camera.zoom - 180,
       y: (window.innerHeight / 2 - s.camera.y) / s.camera.zoom - 120,
       width: 360,
@@ -80,57 +92,50 @@ export const WhiteboardToolbar: React.FC<{
     s.set({ insertModal: 'none', selectedIds: [id], tool: 'cursor' });
   };
 
-  const ToolButton: React.FC<{ label: string; tool: Tool; icon: React.ReactNode; shortcut?: string }> = ({ label, tool, icon, shortcut }) => (
-    <TipBtn
-      label={label}
-      shortcut={shortcut}
-      placement="right"
-      onClick={() => selectTool(tool)}
-      className={`p-2 rounded-lg transition-all ${s.tool === tool ? 'bg-[#d97757] text-white shadow-md' : `${th.text} hover:bg-[#d97757]/10`}`}
-    >
-      {icon}
-    </TipBtn>
-  );
-
   const ShapeIcon = ({ shape }: { shape: ShapeType }) => {
-    if (shape === 'circle') return <Circle size={17} />;
-    if (shape === 'diamond') return <Diamond size={17} />;
-    if (shape === 'triangle') return <Triangle size={17} />;
-    if (shape === 'arrow') return <ArrowRight size={17} />;
-    if (shape === 'star') return <Star size={17} />;
-    return <Square size={17} />;
+    if (shape === 'circle') return <Circle size={16} />;
+    if (shape === 'diamond') return <Diamond size={16} />;
+    if (shape === 'triangle') return <Triangle size={16} />;
+    if (shape === 'arrow') return <ArrowRight size={16} />;
+    if (shape === 'star') return <Star size={16} />;
+    return <Square size={16} />;
   };
+
+  const toolItems: { label: string; tool: Tool; icon: React.ReactNode; shortcut?: string }[] = [
+    { label: 'Select', tool: 'cursor', icon: <MousePointer2 size={16} />, shortcut: s.shortcuts.cursor?.key },
+    { label: 'Pen', tool: 'pen', icon: <PenTool size={16} />, shortcut: s.shortcuts.pen?.key },
+    { label: 'Highlighter', tool: 'highlighter', icon: <Highlighter size={16} />, shortcut: s.shortcuts.highlighter?.key },
+    { label: 'Eraser', tool: 'eraser', icon: <Eraser size={16} />, shortcut: s.shortcuts.eraser?.key },
+    { label: 'Text', tool: 'text', icon: <Type size={16} />, shortcut: s.shortcuts.text?.key },
+    { label: 'Sticky note', tool: 'sticky', icon: <StickyNote size={16} />, shortcut: s.shortcuts.sticky?.key },
+    { label: 'Fill', tool: 'fill', icon: <PaintBucket size={16} />, shortcut: s.shortcuts.fill?.key },
+    { label: 'Eyedropper', tool: 'eyedropper', icon: <Pipette size={16} />, shortcut: s.shortcuts.eyedropper?.key },
+  ];
 
   return (
     <>
-      <div className={`fixed top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-2 py-1.5 ${th.panel} ${th.text} border ${th.border} rounded-2xl backdrop-blur-xl`}>
+      <div className={`fixed top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-2.5 py-1.5 ${th.panel} ${th.text} border ${th.border} rounded-2xl backdrop-blur-xl`}>
         <div className="flex items-center gap-2 pr-2 border-r border-current/10">
-          <div className="w-7 h-7 rounded-lg bg-[#d97757] text-white flex items-center justify-center font-bold text-xs">WB</div>
-          <input
-            value={s.boardTitle}
-            onChange={(e) => s.set({ boardTitle: e.target.value })}
-            aria-label="Canvas title"
-            className="w-28 bg-transparent outline-none text-xs font-semibold"
-          />
+          <div className={`w-7 h-7 rounded-lg ${th.sub} border ${th.border} flex items-center justify-center`}>
+            <Compass size={15} className="text-[#d97757]" />
+          </div>
+          <input value={s.boardTitle} onChange={(e) => s.set({ boardTitle: e.target.value })} aria-label="Canvas title" className="w-28 bg-transparent outline-none text-xs font-semibold" />
         </div>
+
         <StudioPowerControls
           autoTidy={autoTidy}
           onToggleAutoTidy={onToggleAutoTidy}
           onFocusFrame={(frame) => s.set({ camera: { x: -frame.x * s.camera.zoom, y: -frame.y * s.camera.zoom, zoom: s.camera.zoom } })}
         />
+
         <div className="flex items-center gap-1 pl-2 border-l border-current/10">
-          <TipBtn label="Saved canvases" shortcut={s.shortcuts.gallery?.key} onClick={() => s.set({ galleryOpen: true })} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}>
-            <FolderKanban size={15} />
+          <TipBtn label={dockSide === 'left' ? 'Move toolbar to bottom' : 'Move toolbar to left'} onClick={toggleDockSide} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}>
+            {dockSide === 'left' ? <PanelBottom size={15} /> : <PanelLeft size={15} />}
           </TipBtn>
-          <TipBtn label="Layers" shortcut={s.shortcuts.layers?.key} onClick={() => s.set({ layersOpen: !s.layersOpen })} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}>
-            <Layers size={15} />
-          </TipBtn>
-          <TipBtn label="AI copilot" shortcut={s.shortcuts.ai?.key} onClick={() => s.set({ aiOpen: !s.aiOpen })} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}>
-            <Sparkles size={15} />
-          </TipBtn>
-          <TipBtn label="Keyboard shortcuts" onClick={() => s.set({ shortcutsOpen: true })} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}>
-            <Keyboard size={15} />
-          </TipBtn>
+          <TipBtn label="Saved canvases" shortcut={s.shortcuts.gallery?.key} onClick={() => s.set({ galleryOpen: true })} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><FolderKanban size={15} /></TipBtn>
+          <TipBtn label="Layers" shortcut={s.shortcuts.layers?.key} onClick={() => s.set({ layersOpen: !s.layersOpen })} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Layers size={15} /></TipBtn>
+          <TipBtn label="AI copilot" shortcut={s.shortcuts.ai?.key} onClick={() => s.set({ aiOpen: !s.aiOpen })} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Sparkles size={15} /></TipBtn>
+          <TipBtn label="Keyboard shortcuts" onClick={() => s.set({ shortcutsOpen: true })} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Keyboard size={15} /></TipBtn>
           {onSwitchToStudio && (
             <TipBtn label="Open video studio" onClick={onSwitchToStudio} className="ml-1 px-2.5 py-1.5 rounded-lg bg-[#d97757] text-white text-[11px] font-medium">
               <span className="flex items-center gap-1"><Video size={14} /> Studio</span>
@@ -139,54 +144,62 @@ export const WhiteboardToolbar: React.FC<{
         </div>
       </div>
 
-      <div className={`fixed left-3 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 p-1.5 ${th.panel} ${th.text} border ${th.border} rounded-2xl backdrop-blur-xl`}>
-        <ToolButton label="Select" tool="cursor" shortcut={s.shortcuts.cursor?.key} icon={<MousePointer2 size={17} />} />
-        <ToolButton label="Pen" tool="pen" shortcut={s.shortcuts.pen?.key} icon={<PenTool size={17} />} />
-        <ToolButton label="Highlighter" tool="highlighter" shortcut={s.shortcuts.highlighter?.key} icon={<Highlighter size={17} />} />
-        <ToolButton label="Eraser" tool="eraser" shortcut={s.shortcuts.eraser?.key} icon={<Eraser size={17} />} />
-        <ToolButton label="Text" tool="text" shortcut={s.shortcuts.text?.key} icon={<Type size={17} />} />
-        <ToolButton label="Sticky note" tool="sticky" shortcut={s.shortcuts.sticky?.key} icon={<StickyNote size={17} />} />
-        <ToolButton label="Fill" tool="fill" shortcut={s.shortcuts.fill?.key} icon={<PaintBucket size={17} />} />
-        <ToolButton label="Eyedropper" tool="eyedropper" shortcut={s.shortcuts.eyedropper?.key} icon={<Pipette size={17} />} />
-        <div className={`my-1 border-t ${th.border}`} />
-        <div className="grid grid-cols-2 gap-1">
-          {SHAPES.map((shape) => (
-            <TipBtn
-              key={shape}
-              label={shape[0].toUpperCase() + shape.slice(1)}
-              onClick={() => selectShape(shape)}
-              placement="right"
-              className={`p-1.5 rounded-lg ${s.tool === shape ? 'bg-[#d97757] text-white' : `hover:bg-[#d97757]/10 ${th.text}`}`}
-            >
-              <ShapeIcon shape={shape} />
+      {dockSide === 'left' && (
+        <div className={`fixed left-3 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 p-1.5 ${th.panel} ${th.text} border ${th.border} rounded-2xl backdrop-blur-xl`}>
+          {toolItems.map((it) => (
+            <TipBtn key={it.tool} label={it.label} shortcut={it.shortcut} placement="right" onClick={() => selectTool(it.tool)} className={`p-2 rounded-lg transition-all ${s.tool === it.tool ? 'bg-[#d97757] text-white shadow-md' : `${th.text} hover:bg-[#d97757]/10`}`}>
+              {it.icon}
             </TipBtn>
           ))}
+          <div className={`my-1 border-t ${th.border}`} />
+          <div className="grid grid-cols-2 gap-1">
+            {SHAPES.map((shape) => (
+              <TipBtn key={shape} label={shape[0].toUpperCase() + shape.slice(1)} onClick={() => selectShape(shape)} placement="right" className={`p-1.5 rounded-lg ${s.tool === shape ? 'bg-[#d97757] text-white' : `hover:bg-[#d97757]/10 ${th.text}`}`}>
+                <ShapeIcon shape={shape} />
+              </TipBtn>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
-      <div className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-2.5 py-2 ${th.panel} ${th.text} border ${th.border} rounded-2xl backdrop-blur-xl`}>
+      <div className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2.5 py-2 ${th.panel} ${th.text} border ${th.border} rounded-2xl backdrop-blur-xl`}>
+        {dockSide === 'bottom' && (
+          <>
+            {toolItems.map((it) => (
+              <TipBtn key={it.tool} label={it.label} shortcut={it.shortcut} onClick={() => selectTool(it.tool)} className={`p-1.5 rounded-lg transition-all ${s.tool === it.tool ? 'bg-[#d97757] text-white shadow-sm' : `${th.text} hover:bg-[#d97757]/10`}`}>
+                {it.icon}
+              </TipBtn>
+            ))}
+            <div className={`h-5 border-l ${th.border}`} />
+            {SHAPES.map((shape) => (
+              <TipBtn key={shape} label={shape[0].toUpperCase() + shape.slice(1)} onClick={() => selectShape(shape)} className={`p-1.5 rounded-lg ${s.tool === shape ? 'bg-[#d97757] text-white' : `hover:bg-[#d97757]/10 ${th.text}`}`}>
+                <ShapeIcon shape={shape} />
+              </TipBtn>
+            ))}
+            <div className={`h-5 border-l ${th.border}`} />
+          </>
+        )}
+
         <TipBtn label="Undo" onClick={s.undo} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Undo2 size={15} /></TipBtn>
         <TipBtn label="Redo" onClick={s.redo} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Redo2 size={15} /></TipBtn>
         <div className={`h-5 border-l ${th.border}`} />
-        <input
-          type="color"
-          value={s.color}
-          onChange={(e) => s.set({ color: e.target.value })}
-          aria-label="Ink color"
-          className="w-7 h-7 rounded-lg cursor-pointer bg-transparent"
-        />
-        <label className="flex items-center gap-1.5 text-[10px]">
-          <span className={th.muted}>Stroke</span>
-          <input type="range" min={1} max={24} value={s.strokeWidth} onChange={(e) => s.set({ strokeWidth: Number(e.target.value) })} className="w-20 accent-[#d97757]" />
-        </label>
+        <input type="color" value={s.color} onChange={(e) => s.set({ color: e.target.value })} aria-label="Ink color" className="w-6 h-6 rounded cursor-pointer bg-transparent" />
+        <input type="range" min={1} max={24} value={s.strokeWidth} onChange={(e) => s.set({ strokeWidth: Number(e.target.value) })} title="Stroke width" className="w-16 accent-[#d97757]" />
         <div className={`h-5 border-l ${th.border}`} />
-        <TipBtn label="Zoom out" onClick={() => setZoom(0.8)} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Minus size={15} /></TipBtn>
-        <button onClick={() => s.set({ camera: { x: 0, y: 0, zoom: 1 } })} className="w-12 text-center text-[10px] font-mono">{Math.round(s.camera.zoom * 100)}%</button>
-        <TipBtn label="Zoom in" onClick={() => setZoom(1.25)} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Plus size={15} /></TipBtn>
+
+        <div className="flex items-center gap-1" title="Canvas Background Colour">
+          {PAPER_SWATCHES.map((sw) => (
+            <button key={sw.id} onClick={() => s.set({ paper: sw.id })} title={'Background: ' + sw.label} style={{ backgroundColor: sw.bg }} className={`w-4 h-4 rounded-full border ${s.paper === sw.id ? 'ring-2 ring-[#d97757] border-white' : 'border-stone-400/50'}`} />
+          ))}
+        </div>
+
         <div className={`h-5 border-l ${th.border}`} />
-        <TipBtn label="Cycle grid" onClick={s.cycleGrid} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Grid3X3 size={15} /></TipBtn>
-        <TipBtn label="Insert table" onClick={() => s.set({ insertModal: 'table' })} className={`px-2 py-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text} text-[11px]`}>Table</TipBtn>
-        <TipBtn label="Insert chart" onClick={() => s.set({ insertModal: 'chart' })} className={`px-2 py-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text} text-[11px]`}>Chart</TipBtn>
+        <TipBtn label="Zoom out" onClick={() => setZoom(0.8)} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Minus size={14} /></TipBtn>
+        <button onClick={() => s.set({ camera: { x: 0, y: 0, zoom: 1 } })} className="w-10 text-center text-[10px] font-mono">{Math.round(s.camera.zoom * 100)}%</button>
+        <TipBtn label="Zoom in" onClick={() => setZoom(1.25)} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Plus size={14} /></TipBtn>
+        <TipBtn label="Cycle grid" onClick={s.cycleGrid} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Grid3X3 size={14} /></TipBtn>
+        <TipBtn label="Insert table" onClick={() => s.set({ insertModal: 'table' })} className={`px-1.5 py-1 rounded-lg hover:bg-[#d97757]/10 ${th.text} text-[11px]`}>Table</TipBtn>
+        <TipBtn label="Insert chart" onClick={() => s.set({ insertModal: 'chart' })} className={`px-1.5 py-1 rounded-lg hover:bg-[#d97757]/10 ${th.text} text-[11px]`}>Chart</TipBtn>
       </div>
 
       {s.insertModal !== 'none' && (

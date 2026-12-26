@@ -1,3 +1,4 @@
+import { StabilizeAndLookPanel } from "./StabilizeAndLookPanel";
 import { SourceTapeAndCollabBar } from "./SourceTapeAndCollabBar";
 import { ABCutTrimmerModal } from "./ABCutTrimmerModal";
 import { KeyframeCurveEditor } from "./KeyframeCurveEditor";
@@ -269,6 +270,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
               <button onClick={() => updateSelectedClip({ transform: { ...selectedClip.transform, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 } })} className="py-1 rounded bg-[#232732] hover:bg-[#2d3240] text-[10px]">Reset Transform</button>
             </div>
             <KeyframeCurveEditor keyframes={selectedClip.keyframes} startFrame={selectedClip.timelineStart} durationFrames={clipDuration(selectedClip)} onChange={(keyframes) => updateSelectedClip({ keyframes })} />
+            <StabilizeAndLookPanel />
           </>
         ) : (
           <div className="text-stone-500 text-[11px]">Select a clip on the timeline to inspect transform, retime &amp; keyframes.</div>

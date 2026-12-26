@@ -1,3 +1,15 @@
+## - 2026-12-26 — Video Stabilisation, Radial Lens Correction, Film Grain & Vignette Engine
+
+### Added
+- **Video Stabilisation & Lens Distortion Correction:** Added smoothing, crop ratio, camera lock transform solver, and radial `k1` lens undistortion (`stabilizeAndRepair.ts`).
+- **Film Grain & Vignette Repair/Look Controls:** Added interactive inspector controls and pixel-space vignette/grain processing with unit tests.
+
+## - 2026-12-26 — Video Stabilisation, Radial Lens Correction, Film Grain & Vignette Engine
+
+### Added
+- **Video Stabilisation & Lens Distortion Correction:** Added smoothing, crop ratio, camera lock transform solver, and radial `k1` lens undistortion (`stabilizeAndRepair.ts`).
+- **Film Grain & Vignette Repair/Look Controls:** Added interactive inspector controls and pixel-space vignette/grain processing with unit tests.
+
 ## - 2026-12-26 — Batch Render Queue, WebMIDI Control Surface Mapper & OGraf/Lottie Graphic Overlay
 
 ### Added

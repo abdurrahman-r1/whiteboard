@@ -189,3 +189,17 @@ assert.equal(ccHit?.command, 'masterFader');
 assert.equal(ccHit?.normalized, 1);
 assert.equal(decodeMidiControlChange(0x90, 7, 127, DEFAULT_MIDI_MAPPINGS), null);
 console.log('WEBMIDI HARDWARE MAPPER & RENDER QUEUE TESTS PASSED');
+
+import { computeStabilizedTransform, applyRadialLensCorrection, applyFilmGrainAndVignette } from "../../engine/stabilizeAndRepair";
+{
+  const locked = computeStabilizedTransform(10, -6, { smoothing: 0.5, cropRatio: 0.8, cameraLock: true });
+  assert.equal(locked.tx, -10);
+  assert.equal(locked.ty, 6);
+  assert.equal(locked.scale, 1.25);
+  const lens = applyRadialLensCorrection(1, 0, -0.2);
+  assert.equal(lens.u, 0.8);
+  const px = new Uint8ClampedArray([200, 200, 200, 255]);
+  applyFilmGrainAndVignette(px, 1, 1, 0, 0.5);
+  assert.equal(px[0], 100);
+  console.log("STABILISATION, LENS CORRECTION & FILM LOOK TESTS PASSED");
+}

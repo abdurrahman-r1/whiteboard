@@ -1,3 +1,4 @@
+import { TetheredCapturePanel } from "./TetheredCapturePanel";
 import { CameraCardAndVRPanel } from "./CameraCardAndVRPanel";
 import React, { useState, useRef } from 'react';
 import { Star, Flag, Wand2, Scissors, Square } from 'lucide-react';
@@ -133,9 +134,7 @@ export const LibraryPhotoAIWorkspace: React.FC<{
             <Scissors className="w-3 h-3" /> Assemble Script Cut
           </button>
           {mode === 'photo' && (
-            <button disabled className="px-2 py-1 rounded bg-[#101216] text-stone-500 text-[10px] cursor-not-allowed">
-              Tethered Capture (Not built yet)
-            </button>
+            <TetheredCapturePanel frameRate={project.settings.frameRate} onCaptureMedia={(item) => onUpdateProject("Tethered Capture", (p) => ({ ...p, media: [...p.media, item] }))} />
           )}
         </div>
       </div>

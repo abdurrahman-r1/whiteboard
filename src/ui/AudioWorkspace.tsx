@@ -1,3 +1,4 @@
+import { AudioPluginRack } from "./AudioPluginRack";
 import { SurroundAndParticlesPanel } from "./SurroundAndParticlesPanel";
 import { AudioSampleAndADR } from "./AudioSampleAndADR";
 import React, { useState } from 'react';
@@ -118,9 +119,7 @@ export const AudioWorkspace: React.FC<{
           <button onClick={bounceNormalizedWav} className="w-full py-1 rounded bg-slate-700 hover:bg-slate-600 text-[10px] font-medium">
             Bounce Normalized .WAV (-1 dBFS)
           </button>
-          <button disabled className="w-full py-1 rounded bg-[#101216] text-stone-500 text-[10px] border border-[#252832] cursor-not-allowed">
-            VST3/AU Host (Not built yet)
-          </button>
+          <AudioPluginRack />
         </div>
       </div>
       </div>

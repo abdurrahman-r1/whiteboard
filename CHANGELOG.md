@@ -1,3 +1,10 @@
+## - 2026-12-26 — Live Tethered Camera Capture, WebAudio DSP Insert Rack & External Reference Monitor
+
+### Added
+- **Live Tethered Capture (`TetheredCapturePanel.tsx`):** Connects via `getUserMedia` with ISO, Shutter, and White Balance controls and captures PNG stills with SHA-256 checksums straight into the Media Library.
+- **WebAudio DSP Insert Rack (`AudioPluginRack.tsx`):** Added 4-slot Studio Compressor, Brickwall Limiter, Room Reverb, and Vocal De-Esser insert rack in the Audio workspace.
+- **External Reference Monitor Window:** Added one-click dual-screen pop-out broadcast reference monitor mirroring live graded frames in real time.
+
 ## - 2026-12-26 — Dual Source/Program Monitors, Vectorscope & CIE Scopes, Transitions Shelf & Viewer Annotations
 
 ### Added

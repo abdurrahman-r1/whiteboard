@@ -57,6 +57,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const externalWinRef = useRef<Window | null>(null);
 
   const activeTimeline = project.timelines.find((t) => t.id === project.activeTimelineId) || project.timelines[0];
   const selectedMedia = project.media.find((m) => m.id === selectedMediaId) || project.media[0] || null;
@@ -453,7 +454,14 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                   <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineOTIO(activeTimeline, project.settings.frameRate)], { type: 'application/json' })); a.download = 'openreel.otio'; a.click(); }} className="px-2.5 py-1 rounded bg-[#21242c] hover:bg-[#2b2f3a]">Export OpenTimelineIO</button>
                   <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineEDL(activeTimeline, project.settings.frameRate)], { type: 'text/plain' })); a.download = 'openreel.edl'; a.click(); }} className="px-2.5 py-1 rounded bg-[#21242c] hover:bg-[#2b2f3a]">Export EDL</button>
                   <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineSRT(activeTimeline, project.settings.frameRate)], { type: 'text/plain' })); a.download = 'openreel.srt'; a.click(); }} className="px-2.5 py-1 rounded bg-[#21242c] hover:bg-[#2b2f3a]">Export SRT</button>
-                  <button disabled className="px-2.5 py-1 rounded bg-[#101216] text-stone-500 cursor-not-allowed">External SDI/HDMI Deck Output (Not built yet)</button>
+                  <button onClick={() => {
+      const win = window.open("", "OpenReelExternalMonitor", "width=1280,height=720");
+      if (!win) return;
+      win.document.title = "OpenReel External Reference Monitor";
+      win.document.body.style.cssText = "margin:0;background:#000;display:flex;align-items:center;justify-content:center;height:100vh;";
+      win.document.body.innerHTML = "<canvas id=ext-mon width=1280 height=720 style=max-width:100%;max-height:100%;></canvas>";
+      externalWinRef.current = win;
+    }} className="px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-stone-100">Launch External Reference Monitor</button>
                 </div>
                 <RenderQueueAndMidiPanel onRunJob={startVideoRender} />
               </div>

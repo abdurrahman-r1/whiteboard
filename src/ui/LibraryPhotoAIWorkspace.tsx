@@ -1,3 +1,4 @@
+import { CameraCardAndVRPanel } from "./CameraCardAndVRPanel";
 import React, { useState, useRef } from 'react';
 import { Star, Flag, Wand2, Scissors, Square } from 'lucide-react';
 import { type Project, type MediaItem } from '../core/types';
@@ -98,6 +99,7 @@ export const LibraryPhotoAIWorkspace: React.FC<{
             </div>
           ))}
         </div>
+        <CameraCardAndVRPanel />
       </div>
 
       <div className="col-span-4 bg-[#191c23] border border-[#272b36] rounded p-2.5 flex flex-col justify-between">

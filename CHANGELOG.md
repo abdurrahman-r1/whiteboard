@@ -1,3 +1,9 @@
+## - 2026-12-26 — Dialogue Ducking, Spectral Noise Reduction, Voice Isolation, Camera Card SHA-256 Backup & VR/3D Modes
+
+### Added
+- **Audio Dialogue Ducking, Noise Gate & Voice Isolation:** Added side-chain music ducking from dialogue tracks, spectral noise floor gating, and voice bandpass isolation (`audioProcessors.ts`) with unit tests.
+- **Camera Card SHA-256 Backup & VR180/360/Stereoscopic 3D Selector:** Added multi-file SHA-256 checksum card verification and stereoscopic 3D / VR projection mode controls in the Library workspace.
+
 ## - 2026-12-26 — Video Stabilisation, Radial Lens Correction, Film Grain & Vignette Engine
 
 ### Added

@@ -203,3 +203,18 @@ import { computeStabilizedTransform, applyRadialLensCorrection, applyFilmGrainAn
   assert.equal(px[0], 100);
   console.log("STABILISATION, LENS CORRECTION & FILM LOOK TESTS PASSED");
 }
+
+import { applyDialogueDucking, applySpectralNoiseGate, applyVoiceBandpassIsolation } from '../../engine/audioProcessors';
+{
+  const ducked = applyDialogueDucking(new Float32Array([0.8, 0.8]), new Float32Array([0.0, 0.5]), 0.1, 0.25);
+  assert.ok(Math.abs(ducked[0] - 0.8) < 1e-5);
+  assert.ok(Math.abs(ducked[1] - 0.2) < 1e-5);
+
+  const gated = applySpectralNoiseGate(new Float32Array([0.005, 0.5]), 0.02);
+  assert.ok(gated[0] < 0.001);
+  assert.equal(gated[1], 0.5);
+
+  const isolated = applyVoiceBandpassIsolation(new Float32Array([0.2, 0.6]), 0.5);
+  assert.equal(isolated.length, 2);
+  console.log('DIALOGUE DUCKING, NOISE GATE & VOICE ISOLATION TESTS PASSED');
+}

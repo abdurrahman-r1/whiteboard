@@ -1,5 +1,5 @@
 {
   "name": "Whiteboard Studio",
-  "image": "https://microsoft.com",
+  "image": "node:20-bookworm",
   "postCreateCommand": "npm ci"
 }

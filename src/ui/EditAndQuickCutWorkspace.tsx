@@ -22,6 +22,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
   const [activeAngle, setActiveAngle] = useState(1);
   const [subtitleInput, setSubtitleInput] = useState('');
   const [abCutIndex, setAbCutIndex] = useState<number | null>(null);
+  const [copiedClip, setCopiedClip] = useState<Clip | null>(null);
 
   const allClips = timeline.tracks.flatMap((t) => t.clips);
   const selectedClip = allClips.find((c) => c.id === selectedClipId) || allClips[0] || null;
@@ -104,6 +105,27 @@ export const EditAndQuickCutWorkspace: React.FC<{
               className="bg-[#101216] border border-[#282c37] rounded px-2 py-0.5 text-[11px] w-44"
             />
             <button onClick={addSubtitleAtPlayhead} className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-[11px]">+ Title/Sub</button>
+            <button onClick={() => onUpdateTimeline("Add Adjustment Clip", (tl) => ({
+              ...tl,
+              tracks: tl.tracks.map((tr) => tr.id !== "v2" ? tr : {
+                ...tr,
+                clips: [...tr.clips, {
+                  id: "adj-" + Date.now(), mediaId: "adjustment", timelineStart: playhead, sourceIn: 0, sourceOut: 90,
+                  speed: 1, speedCurve: [], retimeMode: "nearest",
+                  transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 },
+                  opacity: 1, blendMode: "normal", volumeDb: 0, pan: 0, pitchSemitones: 0, effects: ["grade"], keyframes: [],
+                  gradeId: "default", linkedClipId: null, isAdjustment: true, titleText: "Adjustment Layer"
+                }]
+              })
+            }))} className="px-2 py-0.5 rounded bg-[#232732] hover:bg-[#2d3240] text-[11px]">+ Adj Clip</button>
+            <button onClick={() => selectedClip && setCopiedClip(selectedClip)} disabled={!selectedClip} className="px-2 py-0.5 rounded bg-[#232732] disabled:opacity-40 text-[11px]">Copy</button>
+            <button onClick={() => copiedClip && onUpdateTimeline("Paste Clip", (tl) => ({
+              ...tl,
+              tracks: tl.tracks.map((tr) => tr.id !== "v1" ? tr : {
+                ...tr,
+                clips: [...tr.clips, { ...copiedClip, id: "paste-" + Date.now(), timelineStart: playhead }]
+              })
+            }))} disabled={!copiedClip} className="px-2 py-0.5 rounded bg-[#232732] disabled:opacity-40 text-[11px]">Paste</button>
           </div>
 
           {isQuickCut && (
@@ -240,6 +262,10 @@ export const EditAndQuickCutWorkspace: React.FC<{
             >
               + Add Keyframe ({selectedClip.keyframes.length})
             </button>
+            <div className="grid grid-cols-2 gap-1 pt-1">
+              <button onClick={() => updateSelectedClip({ transform: { ...selectedClip.transform, x: 180, y: 100, scaleX: 0.35, scaleY: 0.35 } })} className="py-1 rounded bg-[#232732] hover:bg-[#2d3240] text-[10px]">PiP Corner</button>
+              <button onClick={() => updateSelectedClip({ transform: { ...selectedClip.transform, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 } })} className="py-1 rounded bg-[#232732] hover:bg-[#2d3240] text-[10px]">Reset Transform</button>
+            </div>
             <KeyframeCurveEditor keyframes={selectedClip.keyframes} startFrame={selectedClip.timelineStart} durationFrames={clipDuration(selectedClip)} onChange={(keyframes) => updateSelectedClip({ keyframes })} />
           </>
         ) : (

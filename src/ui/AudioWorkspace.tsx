@@ -1,3 +1,4 @@
+import { AudioSampleAndADR } from "./AudioSampleAndADR";
 import React, { useState } from 'react';
 import { type Track, type AudioBus } from '../core/types';
 import { hasBusRoutingLoop } from '../core/timelineOps';
@@ -55,7 +56,8 @@ export const AudioWorkspace: React.FC<{
   };
 
   return (
-    <div className="grid grid-cols-12 gap-2.5 h-full text-xs">
+    <div className="flex flex-col h-full text-xs overflow-y-auto">
+      <div className="grid grid-cols-12 gap-2.5">
       <div className="col-span-5 flex gap-2 overflow-x-auto">
         {audioTracks.map((tr) => {
           const db = faders[tr.id] ?? 0;
@@ -120,6 +122,8 @@ export const AudioWorkspace: React.FC<{
           </button>
         </div>
       </div>
+      </div>
+      <AudioSampleAndADR />
     </div>
   );
 };

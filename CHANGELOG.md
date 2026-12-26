@@ -1,3 +1,10 @@
+## - 2026-12-26 — Adjustment Clips, Copy/Paste Clips, PiP Presets, Audio Cross-Correlation Sync & Sample Redraw
+
+### Added
+- **Adjustment Clips & Cross-Timeline Copy/Paste:** Add adjustment layers on `V2`, copy/paste clips at any playhead position, and apply one-click Picture-in-Picture presets.
+- **Audio Cross-Correlation Sync Engine:** Added normalized sample-lag cross-correlation (`findAudioSyncOffsetSamples`) with unit test verification.
+- **Single-Sample Waveform Redraw & ADR Cue List:** Interactive 48-sample pencil redraw canvas and dialogue replacement cue manager in the Audio workspace.
+
 ## - 2026-12-26 — Multi-Timeline Tabs, 3D .CUBE LUT Import, Bezier Roto/Tracker, JS Expressions & 48kHz WAV Bounce
 
 ### Added

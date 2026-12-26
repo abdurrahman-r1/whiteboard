@@ -115,3 +115,14 @@ assert.ok(Math.abs(norm[1]) > 0.88 && Math.abs(norm[1]) < 0.90);
 const wavBlob = encodeFloat32ToWAV(norm, 48000);
 assert.equal(wavBlob.type, 'audio/wav');
 console.log('LUT PARSER & WAV BOUNCE TESTS PASSED');
+
+import { findAudioSyncOffsetSamples } from '../../engine/audioSync';
+
+const refSig = new Float32Array(200);
+refSig[40] = 0.9;
+refSig[41] = -0.7;
+const targetSig = new Float32Array(200);
+targetSig[55] = 0.9;
+targetSig[56] = -0.7;
+assert.equal(findAudioSyncOffsetSamples(refSig, targetSig, 50), 15);
+console.log('AUDIO CROSS-CORRELATION SYNC TEST PASSED');

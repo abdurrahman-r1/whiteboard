@@ -1,3 +1,4 @@
+import { RenderQueueAndMidiPanel } from "./RenderQueueAndMidiPanel";
 import { openReelAudio } from "../engine/webAudioMixer";
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Play, Pause, SkipBack, Undo2, Redo2, FolderOpen } from 'lucide-react';
@@ -384,6 +385,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                   <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineSRT(activeTimeline, project.settings.frameRate)], { type: 'text/plain' })); a.download = 'openreel.srt'; a.click(); }} className="px-2.5 py-1 rounded bg-[#21242c] hover:bg-[#2b2f3a]">Export SRT</button>
                   <button disabled className="px-2.5 py-1 rounded bg-[#101216] text-stone-500 cursor-not-allowed">External SDI/HDMI Deck Output (Not built yet)</button>
                 </div>
+                <RenderQueueAndMidiPanel onRunJob={startVideoRender} />
               </div>
             )}
           </div>

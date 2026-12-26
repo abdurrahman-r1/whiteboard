@@ -1,3 +1,10 @@
+## - 2026-12-26 — Batch Render Queue, WebMIDI Control Surface Mapper & OGraf/Lottie Graphic Overlay
+
+### Added
+- **Batch Render Queue:** Enqueue multiple resolution/aspect presets (`1080p`, `Vertical 9:16`, `Square 1:1`) and render sequentially.
+- **WebMIDI / HID Control Surface Mapper:** Decode CC messages to shuttle, fader, and primary colour wheel controls with unit tests.
+- **OGraf / Lottie Graphic Layer Controls:** Live lower-third HTML/Lottie graphic overlay text configuration in the Export workspace.
+
 ## - 2026-12-26 — Continuous Source Tape Scrub Strip, Timeline Diff Compare & Collaboration Review Notes
 
 ### Added

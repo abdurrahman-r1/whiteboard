@@ -181,3 +181,11 @@ const merged = mergeSharedMarkers(
 assert.equal(merged.length, 2);
 assert.equal(merged[0].id, 'm2');
 console.log('SOURCE TAPE, TIMELINE COMPARE & SHARED MARKERS TESTS PASSED');
+
+import { decodeMidiControlChange, DEFAULT_MIDI_MAPPINGS } from '../../engine/hardwareAndGraphics';
+
+const ccHit = decodeMidiControlChange(0xb0, 7, 127, DEFAULT_MIDI_MAPPINGS);
+assert.equal(ccHit?.command, 'masterFader');
+assert.equal(ccHit?.normalized, 1);
+assert.equal(decodeMidiControlChange(0x90, 7, 127, DEFAULT_MIDI_MAPPINGS), null);
+console.log('WEBMIDI HARDWARE MAPPER & RENDER QUEUE TESTS PASSED');

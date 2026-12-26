@@ -1,3 +1,4 @@
+import { SourceTapeAndCollabBar } from "./SourceTapeAndCollabBar";
 import { ABCutTrimmerModal } from "./ABCutTrimmerModal";
 import { KeyframeCurveEditor } from "./KeyframeCurveEditor";
 import React, { useState } from 'react';
@@ -128,7 +129,8 @@ export const EditAndQuickCutWorkspace: React.FC<{
             }))} disabled={!copiedClip} className="px-2 py-0.5 rounded bg-[#232732] disabled:opacity-40 text-[11px]">Paste</button>
           </div>
 
-          {isQuickCut && (
+          <SourceTapeAndCollabBar media={project.media} timelines={project.timelines} activeTimeline={timeline} onSelectMediaFrame={(_, f) => onSeek(f)} />
+        {isQuickCut && (
             <div className="flex items-center gap-2 text-[11px] text-stone-400">
               <span>Max Shot(f): <input type="number" value={maxShotFrames} onChange={(e) => setMaxShotFrames(+e.target.value)} className="w-12 bg-[#101216] text-center font-mono rounded" /></span>
               <span>Min Jump(f): <input type="number" value={minJumpFrames} onChange={(e) => setMinJumpFrames(+e.target.value)} className="w-12 bg-[#101216] text-center font-mono rounded" /></span>

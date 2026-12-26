@@ -162,3 +162,22 @@ const burst = stepParticleSystem([{ x: 10, y: 10, vx: 1, vy: 0, life: 1 }], 0.5,
 assert.equal(burst[0].y, 10);
 assert.equal(burst[0].vy, 0.5);
 console.log('SURROUND PANNER, PARTICLE EMITTER & SHORTCUT PRESET TESTS PASSED');
+
+import { compareTimelines, mergeSharedMarkers } from '../collabAndCompare';
+
+const tlA = createInitialProject().timelines[0];
+const tlB = {
+  ...tlA,
+  tracks: tlA.tracks.map((t, i) => i !== 1 ? t : { ...t, clips: [makeClip('new-1', 10, 0, 40)] }),
+};
+const diff = compareTimelines(tlA, tlB);
+assert.equal(diff.length, 1);
+assert.equal(diff[0].status, 'added');
+
+const merged = mergeSharedMarkers(
+  [{ id: 'm1', frame: 30, durationFrames: 1, color: '#fff', title: 'A', note: '', keywords: [] }],
+  [{ id: 'm2', frame: 10, durationFrames: 1, color: '#fff', title: 'B', note: '', keywords: [] }]
+);
+assert.equal(merged.length, 2);
+assert.equal(merged[0].id, 'm2');
+console.log('SOURCE TAPE, TIMELINE COMPARE & SHARED MARKERS TESTS PASSED');

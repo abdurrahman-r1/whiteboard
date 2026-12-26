@@ -1,3 +1,9 @@
+## - 2026-12-26 — Continuous Source Tape Scrub Strip, Timeline Diff Compare & Collaboration Review Notes
+
+### Added
+- **Continuous Source Tape:** Scrub across all imported bin clips as one continuous strip in Edit & Quick Cut.
+- **Timeline Compare & Shared Markers:** Compare active timeline clip additions/moves/removals against base timelines and post timestamped collaboration review notes.
+
 ## - 2026-12-26 — 5.1 Surround Panner, Particle Emitter Simulation & Shortcut Preset JSON Export
 
 ### Added

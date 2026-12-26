@@ -4,7 +4,7 @@ import { UI_THEMES, useBoardStore } from '../store/useBoardStore';
 interface TipBtnProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;
   shortcut?: string;
-  placement?: 'top' | 'bottom';
+  placement?: 'top' | 'bottom' | 'right';
 }
 
 export const TipBtn: React.FC<TipBtnProps> = ({
@@ -17,7 +17,11 @@ export const TipBtn: React.FC<TipBtnProps> = ({
 }) => {
   const paper = useBoardStore((s) => s.paper);
   const th = UI_THEMES[paper];
-  const posCls = placement === 'top' ? 'bottom-full mb-2 left-1/2 -translate-x-1/2' : 'top-full mt-2 left-1/2 -translate-x-1/2';
+  const posCls = placement === 'top'
+    ? 'bottom-full mb-2 left-1/2 -translate-x-1/2'
+    : placement === 'right'
+      ? 'left-full ml-2 top-1/2 -translate-y-1/2'
+      : 'top-full mt-2 left-1/2 -translate-x-1/2';
 
   return (
     <div className="relative group/tip inline-flex">

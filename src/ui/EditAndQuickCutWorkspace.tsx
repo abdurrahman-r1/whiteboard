@@ -26,6 +26,8 @@ export const EditAndQuickCutWorkspace: React.FC<{
   const [subtitleInput, setSubtitleInput] = useState('');
   const [abCutIndex, setAbCutIndex] = useState<number | null>(null);
   const [copiedClip, setCopiedClip] = useState<Clip | null>(null);
+  const [timelineScale, setTimelineScale] = useState(2);
+  const [snapEnabled, setSnapEnabled] = useState(true);
 
   const allClips = timeline.tracks.flatMap((t) => t.clips);
   const selectedClip = allClips.find((c) => c.id === selectedClipId) || allClips[0] || null;
@@ -171,6 +173,11 @@ export const EditAndQuickCutWorkspace: React.FC<{
                 clips: [...tr.clips, { ...copiedClip, id: "paste-" + Date.now(), timelineStart: playhead }]
               })
             }))} disabled={!copiedClip} className="px-2 py-0.5 rounded bg-[#232732] disabled:opacity-40 text-[11px]">Paste</button>
+            <div className="flex items-center gap-1 pl-1 border-l border-[#303541]">
+              <button onClick={() => setTimelineScale((scale) => Math.max(0.5, scale / 1.25))} className="w-5 h-5 rounded bg-[#232732] hover:bg-[#2d3240]" title="Zoom timeline out">-</button>
+              <button onClick={() => setTimelineScale((scale) => Math.min(8, scale * 1.25))} className="w-5 h-5 rounded bg-[#232732] hover:bg-[#2d3240]" title="Zoom timeline in">+</button>
+              <button onClick={() => setSnapEnabled((enabled) => !enabled)} className={snapEnabled ? 'px-1.5 py-0.5 rounded bg-sky-900/60 text-sky-200 border border-sky-700/60 text-[10px]' : 'px-1.5 py-0.5 rounded bg-[#232732] text-stone-500 text-[10px]'} title="Snap to markers and clip edges">Snap</button>
+            </div>
           </div>
 
           <SourceTapeAndCollabBar media={project.media} timelines={project.timelines} activeTimeline={timeline} onSelectMediaFrame={(_, f) => onSeek(f)} />
@@ -202,7 +209,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
             {timeline.tracks[1]?.clips.map((c) => {
               const dur = clipDuration(c);
               const warnCol = dur > maxShotFrames ? 'bg-stone-500' : dur < minJumpFrames ? 'bg-rose-600' : 'bg-slate-600';
-              return <div key={c.id} style={{ width: Math.max(10, dur * 0.5) + 'px' }} className={'h-3 rounded-sm ' + warnCol} title={c.id + ' (' + dur + 'f)'} />;
+              return <div key={c.id} style={{ width: Math.max(10, dur * timelineScale * 0.25) + 'px' }} className={'h-3 rounded-sm ' + warnCol} title={c.id + ' (' + dur + 'f)'} />;
             })}
           </div>
         )}
@@ -211,16 +218,16 @@ export const EditAndQuickCutWorkspace: React.FC<{
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
             const px = Math.max(0, e.clientX - r.left - 80);
-            onSeek(Math.round(px / 2));
+            onSeek(Math.round(px / timelineScale));
           }}
           className="h-5 bg-[#13151b] border border-[#252832] rounded flex items-center cursor-ew-resize relative overflow-hidden"
         >
           <div className="w-20 px-2 font-mono text-[10px] text-stone-400 border-r border-[#252832]">{formatTimecode(playhead, project.settings.frameRate)}</div>
           <div className="flex-1 h-full relative">
             {timeline.markers.map((m) => (
-              <div key={m.id} style={{ left: (m.frame * 2) + 'px' }} className="absolute top-0 bottom-0 w-1 bg-sky-400" title={m.title} />
+              <div key={m.id} style={{ left: (m.frame * timelineScale) + 'px' }} className="absolute top-0 bottom-0 w-1 bg-sky-400" title={m.title} />
             ))}
-            <div style={{ left: (playhead * 2) + 'px' }} className="absolute top-0 bottom-0 w-0.5 bg-amber-400" />
+            <div style={{ left: (playhead * timelineScale) + 'px' }} className="absolute top-0 bottom-0 w-0.5 bg-amber-400" />
           </div>
         </div>
 
@@ -240,7 +247,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
               </div>
               <div className="flex-1 h-full relative">
                 {tr.transitions.map((t) => (
-                  <div key={t.id} style={{ left: Math.max(0, (t.cutFrame - 12) * 2) + "px", width: "48px" }} className="absolute top-0 bottom-0 bg-amber-400/25 border-x border-amber-300/70 z-20 pointer-events-none flex items-center justify-center text-[8px] font-mono text-amber-200 uppercase">
+                  <div key={t.id} style={{ left: Math.max(0, (t.cutFrame - 12) * timelineScale) + "px", width: (24 * timelineScale) + "px" }} className="absolute top-0 bottom-0 bg-amber-400/25 border-x border-amber-300/70 z-20 pointer-events-none flex items-center justify-center text-[8px] font-mono text-amber-200 uppercase">
                     {t.type.slice(0, 4)}
                   </div>
                 ))}
@@ -256,8 +263,19 @@ export const EditAndQuickCutWorkspace: React.FC<{
                         const startX = e.clientX;
                         const origStart = c.timelineStart;
                         const onMove = (ev: PointerEvent) => {
-                          const deltaFrames = Math.round((ev.clientX - startX) / 2);
-                          const nextStart = Math.max(0, origStart + deltaFrames);
+                          const deltaFrames = Math.round((ev.clientX - startX) / timelineScale);
+                          let nextStart = Math.max(0, origStart + deltaFrames);
+                          if (snapEnabled) {
+                            const candidates = [
+                              0,
+                              ...timeline.markers.map((m) => m.frame),
+                              ...tr.clips.filter((x) => x.id !== c.id).flatMap((x) => [x.timelineStart, clipTimelineEnd(x)]),
+                            ];
+                            const nearest = candidates.reduce((best, candidate) =>
+                              Math.abs(candidate - nextStart) < Math.abs(best - nextStart) ? candidate : best
+                            , nextStart);
+                            if (Math.abs(nearest - nextStart) <= 8) nextStart = nearest;
+                          }
                           onUpdateTimeline("Move Clip", (tl) => ({
                             ...tl,
                             tracks: tl.tracks.map((t) => t.id !== tr.id ? t : {
@@ -270,7 +288,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
                         window.addEventListener("pointermove", onMove);
                         window.addEventListener("pointerup", onUp);
                       }} onDoubleClick={() => { const idx = tr.clips.findIndex(x => x.id === c.id); if (idx < tr.clips.length - 1) setAbCutIndex(idx); }}
-                      style={{ left: (c.timelineStart * 2) + 'px', width: Math.max(28, dur * 2) + 'px' }}
+                      style={{ left: (c.timelineStart * timelineScale) + 'px', width: Math.max(28, dur * timelineScale) + 'px' }}
                       className={'absolute top-0.5 bottom-0.5 rounded border flex items-center justify-between px-1 text-[10px] cursor-pointer ' + pacingClass + (c.id === selectedClip?.id ? ' ring-1 ring-white' : '')}
                     >
                       <button

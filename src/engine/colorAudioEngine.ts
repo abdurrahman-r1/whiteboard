@@ -44,6 +44,99 @@ export function gradePixelFloat32(
   return [Math.min(1, Math.max(0, r)), Math.min(1, Math.max(0, g)), Math.min(1, Math.max(0, b))];
 }
 
+export interface GradeLookup {
+  r: Float32Array;
+  g: Float32Array;
+  b: Float32Array;
+  contrast: number;
+  pivot: number;
+  saturation: number;
+  colorBoost: number;
+  bypass: boolean;
+}
+
+export function createGradeLookup(grade: ClipGrade): GradeLookup {
+  const r = new Float32Array(256);
+  const g = new Float32Array(256);
+  const b = new Float32Array(256);
+
+  for (let i = 0; i < 256; i++) {
+    const input = i / 255;
+    r[i] = evaluatePrimaryChannel(
+      input + grade.temperature * 0.002,
+      grade.lift.r + grade.lift.m,
+      grade.gamma.r * grade.gamma.m,
+      grade.gain.r * grade.gain.m,
+      grade.offset.r + grade.offset.m
+    );
+    g[i] = evaluatePrimaryChannel(
+      input + grade.tint * 0.002,
+      grade.lift.g + grade.lift.m,
+      grade.gamma.g * grade.gamma.m,
+      grade.gain.g * grade.gain.m,
+      grade.offset.g + grade.offset.m
+    );
+    b[i] = evaluatePrimaryChannel(
+      input - grade.temperature * 0.002,
+      grade.lift.b + grade.lift.m,
+      grade.gamma.b * grade.gamma.m,
+      grade.gain.b * grade.gain.m,
+      grade.offset.b + grade.offset.m
+    );
+  }
+
+  return {
+    r,
+    g,
+    b,
+    contrast: grade.contrast,
+    pivot: grade.pivot,
+    saturation: grade.saturation,
+    colorBoost: grade.colorBoost,
+    bypass: grade.bypass,
+  };
+}
+
+export function gradePixelWithLookup(
+  rIn: number,
+  gIn: number,
+  bIn: number,
+  lookup: GradeLookup
+): [number, number, number] {
+  if (lookup.bypass) return [rIn / 255, gIn / 255, bIn / 255];
+
+  let r = lookup.r[Math.min(255, Math.max(0, Math.round(rIn)))];
+  let g = lookup.g[Math.min(255, Math.max(0, Math.round(gIn)))];
+  let b = lookup.b[Math.min(255, Math.max(0, Math.round(bIn)))];
+
+  r = (r - lookup.pivot) * lookup.contrast + lookup.pivot;
+  g = (g - lookup.pivot) * lookup.contrast + lookup.pivot;
+  b = (b - lookup.pivot) * lookup.contrast + lookup.pivot;
+
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const sat = Math.max(0, lookup.saturation * (1 + lookup.colorBoost));
+  r = lum + (r - lum) * sat;
+  g = lum + (g - lum) * sat;
+  b = lum + (b - lum) * sat;
+
+  return [Math.min(1, Math.max(0, r)), Math.min(1, Math.max(0, g)), Math.min(1, Math.max(0, b))];
+}
+
+export function isGradeNeutral(grade: ClipGrade): boolean {
+  return grade.bypass
+    || (
+      grade.lift.m === 0 && grade.lift.r === 0 && grade.lift.g === 0 && grade.lift.b === 0
+      && grade.gamma.m === 1 && grade.gamma.r === 1 && grade.gamma.g === 1 && grade.gamma.b === 1
+      && grade.gain.m === 1 && grade.gain.r === 1 && grade.gain.g === 1 && grade.gain.b === 1
+      && grade.offset.m === 0 && grade.offset.r === 0 && grade.offset.g === 0 && grade.offset.b === 0
+      && grade.contrast === 1
+      && grade.saturation === 1
+      && grade.temperature === 0
+      && grade.tint === 0
+      && grade.colorBoost === 0
+    );
+}
+
 export function computeImageScopes(data: Uint8ClampedArray): {
   paradeR: number[];
   paradeG: number[];

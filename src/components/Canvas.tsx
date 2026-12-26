@@ -2,13 +2,18 @@ import { recognizeFreehandShape } from "../utils/studioFeatures";
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { UI_THEMES, useBoardStore, type BrushType, type ShapeType, type Tool } from '../store/useBoardStore';
 import { compressImage, erasePointsAt, exportToSvg, findFillTarget, FONT_STACKS, getBounds, getTransformHandles, hitTest, renderElements, renderLatexToImage, resizeElement, moveElement } from '../utils/render';
+import { AICopilot } from './AICopilot';
+import { CanvasGallery } from './CanvasGallery';
+import { LayersPanel } from './LayersPanel';
+import { ShortcutsModal } from './ShortcutsModal';
+import { WhiteboardToolbar } from './WhiteboardToolbar';
 
 const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star'];
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
 
 type HoverEdge = { id: string; kind: 'row-top' | 'row-bottom' | 'col-left' | 'col-right'; index: number; hx: number; hy: number };
 
-export const Canvas: React.FC = () => {
+export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchToStudio }) => {
   React.useEffect(() => {
     const unsub = useBoardStore.subscribe((state: any, prev: any) => {
       if (state.selectedId && state.selectedId !== prev?.selectedId && state.elements) {
@@ -60,11 +65,19 @@ export const Canvas: React.FC = () => {
   const [hoverChartTitleId, setHoverChartTitleId] = useState<string | null>(null);
   const [guides, setGuides] = useState<{ x?: number; y?: number }>({});
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; wx: number; wy: number; targetId?: string; tableId?: string; r?: number; c?: number } | null>(null);
+  const [autoTidy, setAutoTidy] = useState(true);
 
   const camRef = useRef(s.camera);
   camRef.current = s.camera;
 
   const snap = (v: number, force = false) => (s.snapToGrid || force ? Math.round(v / 28) * 28 : v);
+
+  const toggleAutoTidy = () => {
+    setAutoTidy((enabled) => {
+      (window as Window & { __autoTidyEnabled?: boolean }).__autoTidyEnabled = !enabled;
+      return !enabled;
+    });
+  };
 
   const draw = useCallback(() => {
     const c = canvasRef.current;
@@ -577,6 +590,11 @@ export const Canvas: React.FC = () => {
 
   return (
     <div onDragOver={(e) => { e.preventDefault(); setDragOver(true); }} onDragLeave={() => setDragOver(false)} onDrop={handleDrop} className="relative w-screen h-screen">
+      <WhiteboardToolbar autoTidy={autoTidy} onToggleAutoTidy={toggleAutoTidy} onSwitchToStudio={onSwitchToStudio} />
+      <LayersPanel />
+      <AICopilot />
+      <CanvasGallery />
+      <ShortcutsModal />
       {dragOver && <div className="pointer-events-none fixed inset-4 z-40 rounded-3xl border-2 border-dashed border-[#d97757] bg-[#d97757]/10 flex items-center justify-center text-sm font-medium text-[#d97757]">Drop image or .json onto canvas</div>}
       <canvas
         id="board-canvas"

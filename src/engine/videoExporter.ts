@@ -1,6 +1,6 @@
 import { type Project, type Timeline, type ClipGrade, type MediaItem } from '../core/types';
 import { clipDuration, fpsFloat, formatTimecode, evaluateKeyframes } from '../core/frameMath';
-import { gradePixelFloat32 } from './colorAudioEngine';
+import { createGradeLookup, gradePixelWithLookup } from './colorAudioEngine';
 
 export interface ExportOptions {
   width: number;
@@ -65,6 +65,7 @@ export async function renderTimelineToWebM(
   });
 
   recorder.start();
+  const gradeLookup = createGradeLookup(grade);
   const videoTracks = [...timeline.tracks].filter((t) => t.type === 'video' && !t.muted).reverse();
   const subTrack = timeline.tracks.find((t) => t.type === 'subtitle');
 
@@ -124,7 +125,7 @@ export async function renderTimelineToWebM(
     const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const d = img.data;
     for (let i = 0; i < d.length; i += 4) {
-      const [r, g, b] = gradePixelFloat32(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, grade);
+      const [r, g, b] = gradePixelWithLookup(d[i], d[i + 1], d[i + 2], gradeLookup);
       d[i] = Math.round(r * 255);
       d[i + 1] = Math.round(g * 255);
       d[i + 2] = Math.round(b * 255);

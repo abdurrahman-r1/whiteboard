@@ -2,7 +2,7 @@ import { saveMediaBlob, loadMediaBlobUrl } from "../io/mediaStorageDB";
 import { applyNodeGraphToCanvas } from "../engine/nodeCompositor";
 import { RenderQueueAndMidiPanel } from "./RenderQueueAndMidiPanel";
 import { openReelAudio } from "../engine/webAudioMixer";
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { Suspense, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Play, Pause, SkipBack, Undo2, Redo2, FolderOpen } from 'lucide-react';
 import { type Project, type WorkspaceId, type Clip, type ClipGrade } from '../core/types';
 import {
@@ -11,15 +11,16 @@ import {
 } from '../core/projectStore';
 import { formatTimecode, clipDuration, fpsFloat } from '../core/frameMath';
 import { applyEditToTrack, type EditType, type TrimMode } from '../core/timelineOps';
-import { gradePixelFloat32, computeImageScopes } from '../engine/colorAudioEngine';
+import { createGradeLookup, gradePixelWithLookup, isGradeNeutral, computeImageScopes } from '../engine/colorAudioEngine';
 import { probeMediaFile, exportTimelineEDL, exportTimelineSRT, exportTimelineFCPXML, exportTimelineOTIO } from '../io/mediaIO';
 import { renderTimelineToWebM } from '../engine/videoExporter';
 import { defaultLocalAIService } from '../ai/aiPipeline';
-import { ColourWorkspace } from './ColourWorkspace';
-import { EffectsWorkspace } from './EffectsWorkspace';
-import { AudioWorkspace } from './AudioWorkspace';
 import { EditAndQuickCutWorkspace } from './EditAndQuickCutWorkspace';
-import { LibraryPhotoAIWorkspace } from './LibraryPhotoAIWorkspace';
+
+const ColourWorkspace = React.lazy(() => import('./ColourWorkspace').then((module) => ({ default: module.ColourWorkspace })));
+const EffectsWorkspace = React.lazy(() => import('./EffectsWorkspace').then((module) => ({ default: module.EffectsWorkspace })));
+const AudioWorkspace = React.lazy(() => import('./AudioWorkspace').then((module) => ({ default: module.AudioWorkspace })));
+const LibraryPhotoAIWorkspace = React.lazy(() => import('./LibraryPhotoAIWorkspace').then((module) => ({ default: module.LibraryPhotoAIWorkspace })));
 
 export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({ onSwitchToWhiteboard }) => {
   const historyRef = useRef(new CommandHistory());
@@ -58,10 +59,13 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const externalWinRef = useRef<Window | null>(null);
+  const scopeLastUpdateRef = useRef(0);
 
   const activeTimeline = project.timelines.find((t) => t.id === project.activeTimelineId) || project.timelines[0];
   const selectedMedia = project.media.find((m) => m.id === selectedMediaId) || project.media[0] || null;
   const activeGrade: ClipGrade = project.grades.default || DEFAULT_GRADE;
+  const gradeLookup = useMemo(() => createGradeLookup(activeGrade), [activeGrade]);
+  const gradeIsNeutral = isGradeNeutral(activeGrade);
 
   const runCommand = useCallback((label: string, fn: (p: Project) => Project) => {
     setProject((prev) => historyRef.current.execute(prev, { id: 'cmd-' + Date.now(), label, apply: fn, undo: () => prev }));
@@ -87,14 +91,28 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   useEffect(() => {
     if (shuttleSpeed === 0) return;
     const fps = fpsFloat(project.settings.frameRate);
-    const interval = setInterval(() => {
-      setPlayhead((f) => {
-        const next = Math.max(0, Math.round(f + shuttleSpeed));
-        if (activeTimeline.outFrame !== null && next > activeTimeline.outFrame && shuttleSpeed > 0) return activeTimeline.inFrame ?? 0;
-        return next;
-      });
-    }, Math.max(12, Math.round(1000 / fps)));
-    return () => clearInterval(interval);
+    const frameDuration = Math.max(12, 1000 / fps);
+    let previousTime = performance.now();
+    let accumulator = 0;
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      accumulator += now - previousTime;
+      previousTime = now;
+      const frameSteps = Math.floor(accumulator / frameDuration);
+      if (frameSteps > 0) {
+        accumulator -= frameSteps * frameDuration;
+        setPlayhead((f) => {
+          const next = Math.max(0, Math.round(f + shuttleSpeed * frameSteps));
+          if (activeTimeline.outFrame !== null && next > activeTimeline.outFrame && shuttleSpeed > 0) return activeTimeline.inFrame ?? 0;
+          return next;
+        });
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
   }, [shuttleSpeed, project.settings.frameRate, activeTimeline.inFrame, activeTimeline.outFrame]);
 
   useEffect(() => {
@@ -150,25 +168,34 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
       ctx.fillText('OPENREEL PROGRAM VIEWER • ' + formatTimecode(playhead, project.settings.frameRate), canvas.width / 2, canvas.height / 2);
     }
 
+    const now = performance.now();
+    const scopeDue = now - scopeLastUpdateRef.current >= 66.666;
+    const needsMainReadback = !gradeIsNeutral || (splitScreen && scopeDue);
     const origImg = splitScreen ? ctx.getImageData(0, 0, Math.floor(canvas.width / 2), canvas.height) : null;
-    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const d = img.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const [r, g, b] = gradePixelFloat32(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, activeGrade);
-      d[i] = Math.round(r * 255);
-      d[i + 1] = Math.round(g * 255);
-      d[i + 2] = Math.round(b * 255);
+    const img = needsMainReadback ? ctx.getImageData(0, 0, canvas.width, canvas.height) : null;
+
+    if (img && !gradeIsNeutral) {
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const [r, g, b] = gradePixelWithLookup(d[i], d[i + 1], d[i + 2], gradeLookup);
+        d[i] = Math.round(r * 255);
+        d[i + 1] = Math.round(g * 255);
+        d[i + 2] = Math.round(b * 255);
+      }
+      ctx.putImageData(img, 0, 0);
     }
-    ctx.putImageData(img, 0, 0);
     applyNodeGraphToCanvas(ctx, canvas.width, canvas.height, project.compNodes);
     if (splitScreen && origImg) {
       ctx.putImageData(origImg, 0, 0);
       ctx.fillStyle = "#e2e8f0";
       ctx.fillRect(Math.floor(canvas.width / 2) - 1, 0, 2, canvas.height);
     }
-    setScopes(computeImageScopes(d));
+    if (scopeDue && img) {
+      scopeLastUpdateRef.current = now;
+      setScopes(computeImageScopes(img.data));
+    }
     const liveLufs = openReelAudio.readLiveLUFS(); setLufs(shuttleSpeed !== 0 ? (liveLufs > -59 ? liveLufs : -18.4) : -60);
-  }, [playhead, project.media, project.settings.frameRate, project.compNodes, activeTimeline.tracks, selectedMedia, activeGrade, shuttleSpeed, splitScreen]);
+  }, [playhead, project.media, project.settings.frameRate, project.compNodes, activeTimeline.tracks, selectedMedia, activeGrade, gradeLookup, gradeIsNeutral, shuttleSpeed, splitScreen]);
 
   const handleFileImport = async (files: FileList | null) => {
     if (!files || !files.length) return;
@@ -373,6 +400,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
           </div>
 
           <div className={workspace === "colour" ? "h-[400px] bg-[#14161b] p-2.5 overflow-y-auto text-xs" : "h-64 bg-[#14161b] p-2.5 overflow-y-auto text-xs"}>
+            <Suspense fallback={<div className="text-stone-500 text-[11px] font-mono">Loading workspace…</div>}>
             {(workspace === 'library' || workspace === 'photo') && (
               <LibraryPhotoAIWorkspace
                 mode={workspace}
@@ -466,6 +494,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                 <RenderQueueAndMidiPanel onRunJob={startVideoRender} />
               </div>
             )}
+            </Suspense>
           </div>
         </section>
       </div>

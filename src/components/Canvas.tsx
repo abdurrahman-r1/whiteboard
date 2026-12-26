@@ -24,6 +24,7 @@ export const Canvas: React.FC = () => {
   const [eraserPos, setEraserPos] = useState<{ x: number; y: number } | null>(null);
   const [hoverEdge, setHoverEdge] = useState<HoverEdge | null>(null);
   const [hoverChartTitleId, setHoverChartTitleId] = useState<string | null>(null);
+  const [guides, setGuides] = useState<{ x?: number; y?: number }>({});
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; wx: number; wy: number; targetId?: string; tableId?: string; r?: number; c?: number } | null>(null);
 
   const camRef = useRef(s.camera);
@@ -41,10 +42,10 @@ export const Canvas: React.FC = () => {
       renderElements(
         ctx, s.elements, s.layers, s.camera, s.gridType, s.paper,
         s.selectedIds, marquee, laser, s.editingTextId, s.editingCell,
-        hoverEdge, hoverChartTitleId, s.editingChartTitleId, draw
+        hoverEdge, hoverChartTitleId, s.editingChartTitleId, draw, guides
       );
     }
-  }, [s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, laser, s.editingTextId, s.editingCell, hoverEdge, hoverChartTitleId, s.editingChartTitleId]);
+  }, [s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, laser, s.editingTextId, s.editingCell, hoverEdge, hoverChartTitleId, s.editingChartTitleId, guides]);
 
   useEffect(() => { draw(); }, [draw]);
   useEffect(() => { if (s.editingTextId) requestAnimationFrame(() => textAreaRef.current?.focus()); }, [s.editingTextId]);
@@ -491,8 +492,23 @@ export const Canvas: React.FC = () => {
       s.updateElements((el) => (el.id === s.selectedIds[0] ? resizeElement(el, resizeHandle, dx, dy) : el));
       setLastPt(pos);
     } else if (mode === 'drag' && s.selectedIds.length) {
-      const [dx, dy] = [pos.x - lastPt.x, pos.y - lastPt.y];
+      let [dx, dy] = [pos.x - lastPt.x, pos.y - lastPt.y];
       const selSet = new Set(s.selectedIds);
+      const moving = s.elements.filter((el) => selSet.has(el.id));
+      const nextGuides: { x?: number; y?: number } = {};
+      if (moving.length === 1) {
+        const mb = getBounds(moving[0]);
+        const [mcx, mcy] = [mb.x + dx + mb.w / 2, mb.y + dy + mb.h / 2];
+        const tol = 6 / s.camera.zoom;
+        for (const other of s.elements) {
+          if (selSet.has(other.id)) continue;
+          const ob = getBounds(other);
+          const [ocx, ocy] = [ob.x + ob.w / 2, ob.y + ob.h / 2];
+          if (Math.abs(mcx - ocx) < tol) { dx += ocx - mcx; nextGuides.x = ocx; }
+          if (Math.abs(mcy - ocy) < tol) { dy += ocy - mcy; nextGuides.y = ocy; }
+        }
+      }
+      setGuides(nextGuides);
       s.updateElements((el) => (selSet.has(el.id) ? moveElement(el, dx, dy) : el));
       setLastPt(pos);
     } else if (mode === 'draw') {
@@ -519,7 +535,7 @@ export const Canvas: React.FC = () => {
       const ids = s.elements.filter((el) => vis.has(el.layerId) && (() => { const b = getBounds(el); return b.x < mx + mw && b.x + b.w > mx && b.y < my + mh && b.y + b.h > my; })()).map((el) => el.id);
       s.set({ selectedIds: ids }); setMarquee(null);
     }
-    setMode('none');
+    setGuides({}); setMode('none');
   };
 
   const editingEl = s.editingTextId ? s.elements.find((el) => el.id === s.editingTextId) : null;

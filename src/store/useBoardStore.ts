@@ -74,7 +74,8 @@ const loadKeys = (): Record<string, ShortcutConfig> => {
   } catch { return DEFAULT_SHORTCUTS; }
 };
 
-export interface Layer { id: string; name: string; visible: boolean; opacity: number; }
+export type BlendMode = 'source-over' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten';
+export interface Layer { id: string; name: string; visible: boolean; opacity: number; blendMode?: BlendMode; blur?: number; shadow?: boolean; }
 export interface BoardElement {
   id: string;
   layerId: string;

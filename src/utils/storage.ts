@@ -106,3 +106,28 @@ export async function deleteGalleryBoard(id: string): Promise<SavedBoard[]> {
   } catch {}
   return list;
 }
+
+export async function saveTimelineToDB(boardId: string, payload: unknown): Promise<void> {
+  try {
+    const db = await openDB();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(payload, `timeline-${boardId}`);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {}
+}
+
+export async function loadTimelineFromDB<T>(boardId: string): Promise<T | null> {
+  try {
+    const db = await openDB();
+    const res = await new Promise<T | undefined>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(`timeline-${boardId}`);
+      req.onsuccess = () => resolve(req.result as T | undefined);
+      req.onerror = () => reject(req.error);
+    });
+    return res ?? null;
+  } catch { return null; }
+}

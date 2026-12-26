@@ -3,7 +3,18 @@ import { renderElements } from './render';
 
 export type TrackId = 'V1' | 'V2' | 'A1' | 'A2';
 export type TransitionType = 'none' | 'dissolve' | 'fade-black' | 'slide-left';
-export type EasingType = 'linear' | 'ease';
+export type EasingType = 'linear' | 'ease' | 'expo-out' | 'spring';
+export type AspectRatio = '16:9' | '9:16' | '1:1';
+
+export interface KeyframeNode {
+  id: string;
+  at: number; // 0..1 normalized position within clip
+  scale: number;
+  x: number;
+  y: number;
+  rot: number;
+  opacity: number;
+}
 
 export interface GradeSettings {
   exposure: number;
@@ -21,7 +32,9 @@ export interface TimelineClip {
   start: number;
   duration: number;
   inPoint: number;
+  speed: number;
   src: string;
+  peaks?: number[];
   titleText?: string;
   titleColor?: string;
   titleBg?: string;
@@ -36,6 +49,8 @@ export interface TimelineClip {
   endOffsetY: number;
   rotation: number;
   endRotation: number;
+  keyframes: KeyframeNode[];
+  dropShadow: boolean;
   easing: EasingType;
   volume: number;
   fadeIn: number;
@@ -49,17 +64,19 @@ export interface MediaAsset {
   label: string;
   kind: 'frame' | 'video' | 'audio' | 'title';
   src: string;
+  peaks?: number[];
   titleText?: string;
   defaultDuration: number;
 }
 
-export const DEFAULT_GRADE: GradeSettings = {
-  exposure: 100,
-  contrast: 100,
-  saturation: 100,
-  temperature: 0,
-  vignette: 12,
-};
+export const DEFAULT_GRADE: GradeSettings = { exposure: 100, contrast: 100, saturation: 100, temperature: 0, vignette: 12 };
+
+export function getAspectDimensions(ratio: AspectRatio, res: '720p' | '1080p'): [number, number] {
+  const base = res === '1080p' ? 1080 : 720;
+  if (ratio === '9:16') return [base, Math.round((base * 16) / 9)];
+  if (ratio === '1:1') return [base, base];
+  return [Math.round((base * 16) / 9), base];
+}
 
 export function formatTimecode(sec: number, fps = 24): string {
   const safe = Math.max(0, sec);
@@ -77,7 +94,57 @@ export function buildFilterCss(g: GradeSettings): string {
 
 export function evalEase(t: number, easing: EasingType): number {
   const c = Math.min(1, Math.max(0, t));
-  return easing === 'ease' ? c * c * (3 - 2 * c) : c;
+  if (easing === 'ease') return c * c * (3 - 2 * c);
+  if (easing === 'expo-out') return c === 1 ? 1 : 1 - Math.pow(2, -10 * c);
+  if (easing === 'spring') {
+    const c4 = (2 * Math.PI) / 3;
+    return c === 0 ? 0 : c === 1 ? 1 : Math.pow(2, -10 * c) * Math.sin((c * 10 - 0.75) * c4) + 1;
+  }
+  return c;
+}
+
+export async function extractWaveformPeaks(url: string, bars = 48): Promise<number[]> {
+  try {
+    const ctx = new AudioContext();
+    const buf = await (await fetch(url)).arrayBuffer();
+    const audio = await ctx.decodeAudioData(buf);
+    const ch = audio.getChannelData(0);
+    const block = Math.max(1, Math.floor(ch.length / bars));
+    const peaks: number[] = [];
+    for (let i = 0; i < bars; i++) {
+      let max = 0;
+      for (let j = 0; j < block; j++) {
+        const v = Math.abs(ch[i * block + j] || 0);
+        if (v > max) max = v;
+      }
+      peaks.push(Math.max(0.12, Math.min(1, max)));
+    }
+    await ctx.close();
+    return peaks;
+  } catch {
+    return Array.from({ length: bars }, (_, i) => 0.25 + 0.55 * Math.abs(Math.sin(i * 0.7)));
+  }
+}
+
+export function sampleClipTransform(c: TimelineClip, localT: number) {
+  const u = Math.min(1, Math.max(0, localT / Math.max(0.01, c.duration)));
+  const nodes: KeyframeNode[] = [
+    { id: 'start', at: 0, scale: c.scale, x: c.offsetX, y: c.offsetY, rot: c.rotation, opacity: c.opacity },
+    ...[...(c.keyframes || [])].sort((a, b) => a.at - b.at),
+    { id: 'end', at: 1, scale: c.endScale, x: c.endOffsetX, y: c.endOffsetY, rot: c.endRotation, opacity: c.endOpacity },
+  ];
+  let idx = 0;
+  while (idx < nodes.length - 2 && u > nodes[idx + 1].at) idx++;
+  const [a, b] = [nodes[idx], nodes[idx + 1]];
+  const seg = Math.max(0.0001, b.at - a.at);
+  const p = evalEase((u - a.at) / seg, c.easing);
+  return {
+    scale: a.scale + (b.scale - a.scale) * p,
+    x: a.x + (b.x - a.x) * p,
+    y: a.y + (b.y - a.y) * p,
+    rot: a.rot + (b.rot - a.rot) * p,
+    opacity: a.opacity + (b.opacity - a.opacity) * p,
+  };
 }
 
 export function generateBoardKeyframes(
@@ -101,9 +168,7 @@ export function generateBoardKeyframes(
     });
   } else {
     const chunk = Math.max(1, Math.ceil(elements.length / 5));
-    for (let i = chunk; i <= elements.length; i += chunk) {
-      steps.push({ label: `Step ${steps.length + 1}`, els: elements.slice(0, i) });
-    }
+    for (let i = chunk; i <= elements.length; i += chunk) steps.push({ label: `Step ${steps.length + 1}`, els: elements.slice(0, i) });
     if (!steps.length) steps.push({ label: 'Board Snapshot', els: elements });
   }
 
@@ -134,14 +199,9 @@ export function drawCompositedFrame(
     const active = clips.find((c) => c.track === track && t >= c.start && t <= c.start + c.duration);
     if (!active) continue;
     const localT = t - active.start;
-    const p = evalEase(localT / Math.max(0.01, active.duration), active.easing);
-    const curScale = active.scale + (active.endScale - active.scale) * p;
-    const curX = active.offsetX + (active.endOffsetX - active.offsetX) * p;
-    const curY = active.offsetY + (active.endOffsetY - active.offsetY) * p;
-    const curRot = ((active.rotation + (active.endRotation - active.rotation) * p) * Math.PI) / 180;
-    let alpha = active.opacity + (active.endOpacity - active.opacity) * p;
+    const trf = sampleClipTransform(active, localT);
+    let alpha = trf.opacity;
     let slideX = 0;
-
     if (active.transitionIn !== 'none' && localT < active.transitionDur) {
       const tr = Math.min(1, localT / Math.max(0.05, active.transitionDur));
       if (active.transitionIn === 'dissolve' || active.transitionIn === 'fade-black') alpha *= tr;
@@ -150,13 +210,18 @@ export function drawCompositedFrame(
 
     ctx.save();
     ctx.globalAlpha = Math.min(1, Math.max(0, alpha));
-    ctx.translate(w / 2 + curX + slideX, h / 2 + curY);
-    ctx.rotate(curRot);
-    ctx.scale(curScale, curScale);
+    if (active.dropShadow) {
+      ctx.shadowColor = 'rgba(0,0,0,0.55)';
+      ctx.shadowBlur = 24;
+      ctx.shadowOffsetY = 10;
+    }
+    ctx.translate(w / 2 + trf.x + slideX, h / 2 + trf.y);
+    ctx.rotate((trf.rot * Math.PI) / 180);
+    ctx.scale(trf.scale, trf.scale);
 
     if (active.kind === 'title') {
       const txt = active.titleText || active.label;
-      const fs = Math.round(((active.titleSize || 42) * w) / 1280);
+      const fs = Math.round(((active.titleSize || 42) * Math.min(w, h)) / 720);
       ctx.font = `700 ${fs}px Inter, system-ui, sans-serif`;
       const tw = ctx.measureText(txt).width + fs * 1.1;
       const th = fs * 1.65;
@@ -188,7 +253,7 @@ export function drawCompositedFrame(
 
   ctx.filter = 'none';
   if (grade.vignette > 0) {
-    const grad = ctx.createRadialGradient(w / 2, h / 2, w * 0.28, w / 2, h / 2, w * 0.72);
+    const grad = ctx.createRadialGradient(w / 2, h / 2, w * 0.25, w / 2, h / 2, w * 0.72);
     grad.addColorStop(0, 'rgba(0,0,0,0)');
     grad.addColorStop(1, `rgba(0,0,0,${Math.min(0.85, grade.vignette / 65)})`);
     ctx.fillStyle = grad;
@@ -202,10 +267,11 @@ export async function renderTimelineWebm(
   mutedTracks: Set<TrackId>,
   grade: GradeSettings,
   totalDur: number,
+  aspect: AspectRatio,
   resolution: '720p' | '1080p',
   onProgress: (pct: number) => void
 ): Promise<Blob> {
-  const [w, h] = resolution === '1080p' ? [1920, 1080] : [1280, 720];
+  const [w, h] = getAspectDimensions(aspect, resolution);
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -241,6 +307,7 @@ export async function renderTimelineWebm(
         const decoded = await audioCtx.decodeAudioData(buf);
         const srcNode = audioCtx.createBufferSource();
         srcNode.buffer = decoded;
+        srcNode.playbackRate.value = ac.speed || 1;
         const gainNode = audioCtx.createGain();
         gainNode.gain.setValueAtTime(ac.fadeIn > 0 ? 0.001 : ac.volume, audioCtx.currentTime + ac.start);
         if (ac.fadeIn > 0) gainNode.gain.linearRampToValueAtTime(ac.volume, audioCtx.currentTime + ac.start + ac.fadeIn);
@@ -249,7 +316,7 @@ export async function renderTimelineWebm(
           gainNode.gain.linearRampToValueAtTime(0.001, audioCtx.currentTime + ac.start + ac.duration);
         }
         srcNode.connect(gainNode).connect(dest);
-        srcNode.start(audioCtx.currentTime + ac.start, ac.inPoint, ac.duration);
+        srcNode.start(audioCtx.currentTime + ac.start, ac.inPoint, ac.duration * (ac.speed || 1));
       }
       dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
     } catch {}
@@ -268,7 +335,7 @@ export async function renderTimelineWebm(
     for (const c of clips) {
       if (c.kind === 'video' && t >= c.start && t <= c.start + c.duration) {
         const v = vidCache.get(c.src);
-        if (v) v.currentTime = Math.min(v.duration || 10, c.inPoint + (t - c.start));
+        if (v) v.currentTime = Math.min(v.duration || 10, c.inPoint + (t - c.start) * (c.speed || 1));
       }
     }
     drawCompositedFrame(ctx, w, h, t, clips, mutedTracks, grade, imgCache, vidCache);

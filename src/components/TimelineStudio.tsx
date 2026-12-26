@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Camera, Download, Film, Lock, Magnet, MousePointer2, Pause, Play, Plus,
+  Camera, Download, Film, Flag, Lock, Magnet, MousePointer2, Pause, Play, Plus,
   Redo2, Scissors, SkipBack, Sliders, Sparkles, Trash2, Type, Undo2, Unlock, Upload, Volume2, VolumeX, Wand2, X
 } from 'lucide-react';
 import { useBoardStore } from '../store/useBoardStore';
+import { loadTimelineFromDB, saveTimelineToDB } from '../utils/storage';
 import {
-  buildFilterCss, DEFAULT_GRADE, evalEase, formatTimecode, generateBoardKeyframes, renderTimelineWebm,
-  type EasingType, type GradeSettings, type MediaAsset, type TimelineClip, type TrackId, type TransitionType
+  buildFilterCss, DEFAULT_GRADE, extractWaveformPeaks, formatTimecode, generateBoardKeyframes, renderTimelineWebm, sampleClipTransform,
+  type AspectRatio, type EasingType, type GradeSettings, type MediaAsset, type TimelineClip, type TrackId, type TransitionType
 } from '../utils/videoEngine';
 
 const TRACKS: { id: TrackId; name: string; color: string }[] = [
@@ -22,7 +23,9 @@ export const TimelineStudio: React.FC = () => {
   const [tool, setTool] = useState<'select' | 'blade'>('select');
   const [snap, setSnap] = useState(true);
   const [safeGuides, setSafeGuides] = useState(true);
+  const [aspect, setAspect] = useState<AspectRatio>('16:9');
   const [zoom, setZoom] = useState(1);
+  const [markers, setMarkers] = useState<number[]>([]);
   const [mutedTracks, setMutedTracks] = useState<Set<TrackId>>(new Set());
   const [lockedTracks, setLockedTracks] = useState<Set<TrackId>>(new Set());
   const [mediaPool, setMediaPool] = useState<MediaAsset[]>([]);
@@ -36,6 +39,7 @@ export const TimelineStudio: React.FC = () => {
   const [grade, setGrade] = useState<GradeSettings>(DEFAULT_GRADE);
   const [resolution, setResolution] = useState<'720p' | '1080p'>('1080p');
   const [renderPct, setRenderPct] = useState<number | null>(null);
+  const [hydrated, setHydrated] = useState(false);
   const [dragState, setDragState] = useState<{ id: string; mode: 'move' | 'trim-l' | 'trim-r'; startX: number; origStart: number; origDur: number } | null>(null);
 
   const fileInput = useRef<HTMLInputElement | null>(null);
@@ -73,21 +77,38 @@ export const TimelineStudio: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!s.videoOpen || mediaPool.length > 0) return;
-    const c = document.getElementById('board-canvas') as HTMLCanvasElement | null;
-    if (!c) return;
-    const src = c.toDataURL('image/png');
-    const asset: MediaAsset = { id: crypto.randomUUID(), label: `${s.boardTitle} (Frame 1)`, kind: 'frame', src, defaultDuration: 3 };
-    setMediaPool([asset]);
-    const first: TimelineClip = {
-      id: crypto.randomUUID(), track: 'V1', label: asset.label, kind: 'frame',
-      start: 0, duration: 3, inPoint: 0, src, opacity: 1, endOpacity: 1, scale: 1, endScale: 1.05,
-      offsetX: 0, endOffsetX: 0, offsetY: 0, endOffsetY: 0, rotation: 0, endRotation: 0,
-      easing: 'ease', volume: 1, fadeIn: 0.2, fadeOut: 0.2, transitionIn: 'dissolve', transitionDur: 0.4,
-    };
-    setClips([first]);
-    setSelectedId(first.id);
-  }, [s.videoOpen, mediaPool.length, s.boardTitle]);
+    if (!s.videoOpen || hydrated) return;
+    void loadTimelineFromDB<{ clips: TimelineClip[]; grade: GradeSettings; aspect: AspectRatio; markers: number[] }>(s.boardId).then((saved) => {
+      if (saved && Array.isArray(saved.clips) && saved.clips.length) {
+        setClips(saved.clips);
+        if (saved.grade) setGrade(saved.grade);
+        if (saved.aspect) setAspect(saved.aspect);
+        if (saved.markers) setMarkers(saved.markers);
+        setSelectedId(saved.clips[0].id);
+      } else {
+        const c = document.getElementById('board-canvas') as HTMLCanvasElement | null;
+        if (c) {
+          const src = c.toDataURL('image/png');
+          const asset: MediaAsset = { id: crypto.randomUUID(), label: `${s.boardTitle} (Frame 1)`, kind: 'frame', src, defaultDuration: 3 };
+          setMediaPool([asset]);
+          const first: TimelineClip = {
+            id: crypto.randomUUID(), track: 'V1', label: asset.label, kind: 'frame',
+            start: 0, duration: 3, inPoint: 0, speed: 1, src, opacity: 1, endOpacity: 1, scale: 1, endScale: 1.05,
+            offsetX: 0, endOffsetX: 0, offsetY: 0, endOffsetY: 0, rotation: 0, endRotation: 0, keyframes: [],
+            dropShadow: false, easing: 'ease', volume: 1, fadeIn: 0.2, fadeOut: 0.2, transitionIn: 'dissolve', transitionDur: 0.4,
+          };
+          setClips([first]);
+          setSelectedId(first.id);
+        }
+      }
+      setHydrated(true);
+    });
+  }, [s.videoOpen, hydrated, s.boardId, s.boardTitle]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    void saveTimelineToDB(s.boardId, { clips, grade, aspect, markers });
+  }, [hydrated, s.boardId, clips, grade, aspect, markers]);
 
   useEffect(() => {
     if (!playing) {
@@ -108,11 +129,12 @@ export const TimelineStudio: React.FC = () => {
   useEffect(() => {
     for (const c of clips) {
       const active = playhead >= c.start && playhead <= c.start + c.duration && !mutedTracks.has(c.track);
-      const localT = c.inPoint + Math.max(0, playhead - c.start);
+      const localT = c.inPoint + Math.max(0, playhead - c.start) * (c.speed || 1);
       if (c.kind === 'video') {
         const v = vidRefs.current[c.id];
         if (!v) continue;
         if (active) {
+          v.playbackRate = c.speed || 1;
           if (Math.abs(v.currentTime - localT) > 0.25) v.currentTime = localT;
           if (playing && v.paused) void v.play().catch(() => {});
         } else if (!v.paused) v.pause();
@@ -121,12 +143,27 @@ export const TimelineStudio: React.FC = () => {
         if (!a) continue;
         if (active) {
           a.volume = Math.min(1, Math.max(0, c.volume));
+          a.playbackRate = c.speed || 1;
           if (Math.abs(a.currentTime - localT) > 0.25) a.currentTime = localT;
           if (playing && a.paused) void a.play().catch(() => {});
         } else if (!a.paused) a.pause();
       }
     }
   }, [playhead, playing, clips, mutedTracks]);
+
+  const deleteSelectedClip = useCallback((ripple: boolean) => {
+    if (!selectedClip || lockedTracks.has(selectedClip.track)) return;
+    commitClips((prev) => {
+      const filtered = prev.filter((c) => c.id !== selectedClip.id);
+      if (!ripple) return filtered;
+      return filtered.map((c) =>
+        c.track === selectedClip.track && c.start > selectedClip.start
+          ? { ...c, start: Number(Math.max(0, c.start - selectedClip.duration).toFixed(2)) }
+          : c
+      );
+    });
+    setSelectedId(null);
+  }, [selectedClip, lockedTracks, commitClips]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -142,21 +179,15 @@ export const TimelineStudio: React.FC = () => {
       else if (k === 'v') setTool('select');
       else if (k === 'b') setTool('blade');
       else if (k === 'n') setSnap((v) => !v);
+      else if (k === 'm') setMarkers((m) => [...m, Number(playhead.toFixed(2))]);
       else if (e.key === 'ArrowLeft') { e.preventDefault(); setPlayhead((t) => Math.max(0, Number((t - 1 / 24).toFixed(2)))); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); setPlayhead((t) => Math.min(totalDur, Number((t + 1 / 24).toFixed(2)))); }
-      else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
-        e.preventDefault();
-        commitClips((prev) => prev.filter((c) => c.id !== selectedId));
-        setSelectedId(null);
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        setPlaying(false);
-        s.set({ videoOpen: false });
-      }
+      else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelectedClip(e.shiftKey); }
+      else if (e.key === 'Escape') { e.preventDefault(); setPlaying(false); s.set({ videoOpen: false }); }
     };
     window.addEventListener('keydown', down);
     return () => window.removeEventListener('keydown', down);
-  }, [selectedId, totalDur, s, undoStudio, redoStudio, commitClips]);
+  }, [playhead, totalDur, s, undoStudio, redoStudio, deleteSelectedClip]);
 
   const updateClip = useCallback((id: string, patch: Partial<TimelineClip>) => {
     setClips((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
@@ -167,12 +198,12 @@ export const TimelineStudio: React.FC = () => {
     const trackEnd = clips.filter((c) => c.track === track).reduce((m, c) => Math.max(m, c.start + c.duration), 0);
     const next: TimelineClip = {
       id: crypto.randomUUID(), track, label: asset.label, kind: asset.kind,
-      start: Number(trackEnd.toFixed(2)), duration: asset.defaultDuration, inPoint: 0,
-      src: asset.src, titleText: asset.titleText, titleColor: '#ffffff', titleBg: 'rgba(15,15,20,0.78)', titleSize: 42,
+      start: Number(trackEnd.toFixed(2)), duration: asset.defaultDuration, inPoint: 0, speed: 1,
+      src: asset.src, peaks: asset.peaks, titleText: asset.titleText, titleColor: '#ffffff', titleBg: 'rgba(15,15,20,0.78)', titleSize: 42,
       opacity: 1, endOpacity: 1, scale: 1, endScale: 1, offsetX: 0, endOffsetX: 0,
       offsetY: asset.kind === 'title' ? 210 : 0, endOffsetY: asset.kind === 'title' ? 210 : 0,
-      rotation: 0, endRotation: 0, easing: 'ease', volume: 1, fadeIn: 0.2, fadeOut: 0.2,
-      transitionIn: 'dissolve', transitionDur: 0.35,
+      rotation: 0, endRotation: 0, keyframes: [], dropShadow: asset.kind === 'title',
+      easing: 'ease', volume: 1, fadeIn: 0.2, fadeOut: 0.2, transitionIn: 'dissolve', transitionDur: 0.35,
     };
     commitClips((prev) => [...prev, next]);
     setSelectedId(next.id);
@@ -202,9 +233,10 @@ export const TimelineStudio: React.FC = () => {
     const built: TimelineClip[] = frames.map((f) => {
       const cl: TimelineClip = {
         id: crypto.randomUUID(), track: 'V1', label: f.label, kind: 'frame',
-        start: Number(cursor.toFixed(2)), duration: f.defaultDuration, inPoint: 0, src: f.src,
+        start: Number(cursor.toFixed(2)), duration: f.defaultDuration, inPoint: 0, speed: 1, src: f.src,
         opacity: 1, endOpacity: 1, scale: 1, endScale: 1.04, offsetX: 0, endOffsetX: 0, offsetY: 0, endOffsetY: 0,
-        rotation: 0, endRotation: 0, easing: 'ease', volume: 1, fadeIn: 0, fadeOut: 0, transitionIn: 'dissolve', transitionDur: 0.35,
+        rotation: 0, endRotation: 0, keyframes: [], dropShadow: false, easing: 'ease', volume: 1,
+        fadeIn: 0, fadeOut: 0, transitionIn: 'dissolve', transitionDur: 0.35,
       };
       cursor += f.defaultDuration;
       return cl;
@@ -214,10 +246,11 @@ export const TimelineStudio: React.FC = () => {
   };
 
   const onImportFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
-    Array.from(e.target.files || []).forEach((f) => {
+    Array.from(e.target.files || []).forEach(async (f) => {
       const url = URL.createObjectURL(f);
       const kind = f.type.startsWith('audio/') ? 'audio' : f.type.startsWith('video/') ? 'video' : 'frame';
-      const asset: MediaAsset = { id: crypto.randomUUID(), label: f.name.slice(0, 26), kind, src: url, defaultDuration: 4 };
+      const peaks = kind === 'audio' ? await extractWaveformPeaks(url) : undefined;
+      const asset: MediaAsset = { id: crypto.randomUUID(), label: f.name.slice(0, 26), kind, src: url, peaks, defaultDuration: 4 };
       setMediaPool((prev) => [asset, ...prev]);
       appendAssetToTimeline(asset);
     });
@@ -231,7 +264,11 @@ export const TimelineStudio: React.FC = () => {
       if (!area) return;
       const pxPerSec = (area.getBoundingClientRect().width * zoom) / totalDur;
       const dt = (e.clientX - dragState.startX) / pxPerSec;
-      const snapVal = (v: number) => (snap ? Math.round(v * 4) / 4 : Number(v.toFixed(2)));
+      const snapVal = (v: number) => {
+        if (!snap) return Number(v.toFixed(2));
+        const nearMarker = markers.find((m) => Math.abs(m - v) < 0.22);
+        return nearMarker !== undefined ? nearMarker : Math.round(v * 4) / 4;
+      };
       if (dragState.mode === 'move') updateClip(dragState.id, { start: Math.max(0, snapVal(dragState.origStart + dt)) });
       else if (dragState.mode === 'trim-r') updateClip(dragState.id, { duration: Math.max(0.25, snapVal(dragState.origDur + dt)) });
       else {
@@ -243,7 +280,7 @@ export const TimelineStudio: React.FC = () => {
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     return () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
-  }, [dragState, totalDur, zoom, snap, updateClip]);
+  }, [dragState, totalDur, zoom, snap, markers, updateClip]);
 
   const onClipPointerDown = (clip: TimelineClip, mode: 'move' | 'trim-l' | 'trim-r', e: React.PointerEvent) => {
     e.stopPropagation();
@@ -252,7 +289,7 @@ export const TimelineStudio: React.FC = () => {
       const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
       const splitOffset = Math.max(0.25, Math.min(clip.duration - 0.25, ((e.clientX - rect.left) / rect.width) * clip.duration));
       const left: TimelineClip = { ...clip, duration: Number(splitOffset.toFixed(2)) };
-      const right: TimelineClip = { ...clip, id: crypto.randomUUID(), start: Number((clip.start + splitOffset).toFixed(2)), duration: Number((clip.duration - splitOffset).toFixed(2)), inPoint: Number((clip.inPoint + splitOffset).toFixed(2)) };
+      const right: TimelineClip = { ...clip, id: crypto.randomUUID(), start: Number((clip.start + splitOffset).toFixed(2)), duration: Number((clip.duration - splitOffset).toFixed(2)), inPoint: Number((clip.inPoint + splitOffset * (clip.speed || 1)).toFixed(2)) };
       commitClips((prev) => prev.flatMap((c) => (c.id === clip.id ? [left, right] : [c])));
       setSelectedId(right.id);
       return;
@@ -264,9 +301,9 @@ export const TimelineStudio: React.FC = () => {
 
   const handleExport = async () => {
     setRenderPct(0);
-    const blob = await renderTimelineWebm(clips, mutedTracks, grade, totalDur, resolution, setRenderPct);
+    const blob = await renderTimelineWebm(clips, mutedTracks, grade, totalDur, aspect, resolution, setRenderPct);
     const a = document.createElement('a');
-    a.download = `timeline-studio-${resolution}-${Date.now()}.webm`;
+    a.download = `timeline-studio-${aspect.replace(':', 'x')}-${resolution}-${Date.now()}.webm`;
     a.href = URL.createObjectURL(blob);
     a.click();
     setRenderPct(null);
@@ -280,23 +317,34 @@ export const TimelineStudio: React.FC = () => {
 
   const renderLayerStyle = (c: TimelineClip): React.CSSProperties => {
     const localT = playhead - c.start;
-    const p = evalEase(localT / Math.max(0.01, c.duration), c.easing);
-    const curScale = c.scale + (c.endScale - c.scale) * p;
-    const curX = c.offsetX + (c.endOffsetX - c.offsetX) * p;
-    const curY = c.offsetY + (c.endOffsetY - c.offsetY) * p;
-    const curRot = c.rotation + (c.endRotation - c.rotation) * p;
-    let alpha = c.opacity + (c.endOpacity - c.opacity) * p;
+    const trf = sampleClipTransform(c, localT);
+    let alpha = trf.opacity;
     let slideX = 0;
     if (c.transitionIn !== 'none' && localT < c.transitionDur) {
       const tr = Math.min(1, localT / Math.max(0.05, c.transitionDur));
       if (c.transitionIn === 'dissolve' || c.transitionIn === 'fade-black') alpha *= tr;
       if (c.transitionIn === 'slide-left') slideX = (1 - tr) * 180;
     }
-    return { opacity: alpha, transform: `translate(${curX + slideX}px, ${curY}px) rotate(${curRot}deg) scale(${curScale})` };
+    return {
+      opacity: alpha,
+      filter: c.dropShadow ? 'drop-shadow(0 12px 20px rgba(0,0,0,0.6))' : undefined,
+      transform: `translate(${trf.x + slideX}px, ${trf.y}px) rotate(${trf.rot}deg) scale(${trf.scale})`,
+    };
   };
 
   const toggleSet = (setter: React.Dispatch<React.SetStateAction<Set<TrackId>>>, id: TrackId) =>
     setter((prev) => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+
+  const addKeyframeAtPlayhead = () => {
+    if (!selectedClip || playhead <= selectedClip.start || playhead >= selectedClip.start + selectedClip.duration) return;
+    const localT = playhead - selectedClip.start;
+    const at = Number((localT / selectedClip.duration).toFixed(3));
+    const cur = sampleClipTransform(selectedClip, localT);
+    const nextNodes = [...selectedClip.keyframes.filter((k) => Math.abs(k.at - at) > 0.03), { id: crypto.randomUUID(), at, ...cur }];
+    updateClip(selectedClip.id, { keyframes: nextNodes });
+  };
+
+  const monitorAspectClass = aspect === '9:16' ? 'h-full max-h-[340px] aspect-[9/16]' : aspect === '1:1' ? 'h-full max-h-[340px] aspect-square' : 'w-full max-w-2xl aspect-video';
 
   return (
     <div className="fixed inset-0 z-50 bg-[#0d0d10] text-zinc-100 flex flex-col text-xs select-none">
@@ -304,7 +352,11 @@ export const TimelineStudio: React.FC = () => {
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5 font-semibold text-sm"><Film size={16} className="text-[#d97757]" /><span>Timeline Studio</span></div>
           <span className="px-2.5 py-0.5 rounded-md bg-black/60 border border-zinc-800 font-mono text-[11px] text-amber-400">{formatTimecode(playhead)}</span>
-          <span className="text-[11px] text-zinc-500 font-mono">24 FPS • {resolution}</span>
+          <div className="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800 font-mono text-[10px]">
+            {(['16:9', '9:16', '1:1'] as AspectRatio[]).map((r) => (
+              <button key={r} onClick={() => setAspect(r)} className={`px-2 py-0.5 rounded ${aspect === r ? 'bg-[#d97757] text-white' : 'text-zinc-400 hover:text-white'}`}>{r}</button>
+            ))}
+          </div>
         </div>
         <div className="flex items-center gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
           {(['edit', 'color', 'deliver'] as const).map((w) => (
@@ -339,10 +391,10 @@ export const TimelineStudio: React.FC = () => {
         </div>
 
         <div className="flex-1 flex flex-col items-center justify-center p-4 bg-[#09090b] relative">
-          <div className="relative w-full max-w-2xl aspect-video bg-black rounded-xl overflow-hidden border border-zinc-800 shadow-2xl flex items-center justify-center" style={{ filter: buildFilterCss(grade) }}>
+          <div className={`relative ${monitorAspectClass} bg-black rounded-xl overflow-hidden border border-zinc-800 shadow-2xl flex items-center justify-center`} style={{ filter: buildFilterCss(grade) }}>
             {[activeV1, activeV2].filter((x): x is TimelineClip => Boolean(x)).map((cl) => (
               cl.kind === 'title' ? (
-                <div key={cl.id} style={renderLayerStyle(cl)} className="absolute px-4 py-2 rounded-xl font-bold text-lg shadow-lg pointer-events-none">
+                <div key={cl.id} style={renderLayerStyle(cl)} className="absolute px-4 py-2 rounded-xl font-bold text-lg pointer-events-none">
                   <span style={{ backgroundColor: cl.titleBg, color: cl.titleColor }} className="px-3.5 py-1.5 rounded-lg">{cl.titleText || cl.label}</span>
                 </div>
               ) : cl.kind === 'video' ? (
@@ -366,27 +418,36 @@ export const TimelineStudio: React.FC = () => {
             <button onClick={() => setTool('select')} title="Selection Tool (V)" className={`p-1.5 rounded-lg ${tool === 'select' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}><MousePointer2 size={14} /></button>
             <button onClick={() => setTool('blade')} title="Razor Blade Split (B)" className={`p-1.5 rounded-lg ${tool === 'blade' ? 'bg-amber-500 text-black' : 'text-zinc-400 hover:text-white'}`}><Scissors size={14} /></button>
             <button onClick={() => setSnap(!snap)} title="Magnetic Snap (N)" className={`p-1.5 rounded-lg ${snap ? 'text-amber-400 bg-zinc-800' : 'text-zinc-500'}`}><Magnet size={14} /></button>
+            <button onClick={() => setMarkers((m) => [...m, Number(playhead.toFixed(2))])} title="Add Beat Marker (M)" className="p-1.5 rounded-lg text-zinc-400 hover:text-amber-400 hover:bg-zinc-800"><Flag size={14} /></button>
             <button onClick={undoStudio} disabled={!past.length} title="Undo (Ctrl+Z)" className="p-1.5 rounded-lg text-zinc-400 disabled:opacity-30 hover:bg-zinc-800"><Undo2 size={14} /></button>
             <button onClick={redoStudio} disabled={!future.length} title="Redo (Ctrl+Y)" className="p-1.5 rounded-lg text-zinc-400 disabled:opacity-30 hover:bg-zinc-800"><Redo2 size={14} /></button>
             <button onClick={() => setSafeGuides(!safeGuides)} className={`px-2 py-1 rounded-lg text-[10px] font-mono ${safeGuides ? 'bg-zinc-800 text-zinc-200' : 'text-zinc-500'}`}>SAFE</button>
             {selectedClip && !lockedTracks.has(selectedClip.track) && (
-              <button onClick={() => { commitClips((p) => p.filter((c) => c.id !== selectedClip.id)); setSelectedId(null); }} title="Delete Clip (Del)" className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/15"><Trash2 size={14} /></button>
+              <>
+                <button onClick={() => deleteSelectedClip(false)} title="Delete Clip (Del)" className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/15"><Trash2 size={14} /></button>
+                <button onClick={() => deleteSelectedClip(true)} title="Ripple Delete & Close Gap (Shift+Del)" className="px-2 py-1 rounded-lg text-[10px] font-mono bg-red-500/15 text-red-400 hover:bg-red-500/25">Ripple Del</button>
+              </>
             )}
           </div>
         </div>
-
         <div className="w-76 bg-[#141418] border-l border-zinc-800 p-3.5 overflow-y-auto space-y-3">
           {workspace === 'edit' && (
             selectedClip ? (
               <>
-                <div className="flex items-center gap-1.5 font-semibold text-zinc-200"><Sliders size={14} className="text-[#d97757]" /><span>Keyframe & Clip Inspector</span></div>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 font-semibold text-zinc-200"><Sliders size={14} className="text-[#d97757]" /><span>Keyframe Inspector</span></div>
+                  {selectedClip.kind !== 'audio' && (
+                    <button onClick={addKeyframeAtPlayhead} className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-mono hover:bg-amber-500/30">+ ◆ Keyframe</button>
+                  )}
+                </div>
                 <input value={selectedClip.label} onChange={(e) => updateClip(selectedClip.id, { label: e.target.value })} className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 outline-none" />
                 {selectedClip.kind === 'title' && (
                   <input value={selectedClip.titleText || ''} onChange={(e) => updateClip(selectedClip.id, { titleText: e.target.value })} placeholder="Overlay title text" className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 outline-none" />
                 )}
-                <div className="grid grid-cols-2 gap-2">
-                  <label><span className="text-[10px] text-zinc-400">Start (s)</span><input type="number" step={0.1} min={0} value={selectedClip.start} onChange={(e) => updateClip(selectedClip.id, { start: Math.max(0, Number(e.target.value)) })} className="w-full mt-1 px-2 py-1 rounded bg-zinc-900 border border-zinc-800 font-mono" /></label>
-                  <label><span className="text-[10px] text-zinc-400">Duration (s)</span><input type="number" step={0.1} min={0.25} value={selectedClip.duration} onChange={(e) => updateClip(selectedClip.id, { duration: Math.max(0.25, Number(e.target.value)) })} className="w-full mt-1 px-2 py-1 rounded bg-zinc-900 border border-zinc-800 font-mono" /></label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <label><span className="text-[10px] text-zinc-400">Start</span><input type="number" step={0.1} min={0} value={selectedClip.start} onChange={(e) => updateClip(selectedClip.id, { start: Math.max(0, Number(e.target.value)) })} className="w-full mt-1 px-1.5 py-1 rounded bg-zinc-900 border border-zinc-800 font-mono" /></label>
+                  <label><span className="text-[10px] text-zinc-400">Dur (s)</span><input type="number" step={0.1} min={0.25} value={selectedClip.duration} onChange={(e) => updateClip(selectedClip.id, { duration: Math.max(0.25, Number(e.target.value)) })} className="w-full mt-1 px-1.5 py-1 rounded bg-zinc-900 border border-zinc-800 font-mono" /></label>
+                  <label><span className="text-[10px] text-zinc-400">Speed</span><input type="number" step={0.25} min={0.25} max={4} value={selectedClip.speed || 1} onChange={(e) => updateClip(selectedClip.id, { speed: Math.max(0.25, Math.min(4, Number(e.target.value))) })} className="w-full mt-1 px-1.5 py-1 rounded bg-zinc-900 border border-zinc-800 font-mono" /></label>
                 </div>
                 {selectedClip.kind !== 'audio' ? (
                   <>
@@ -404,11 +465,17 @@ export const TimelineStudio: React.FC = () => {
                           <option value="none">None</option><option value="dissolve">Dissolve</option><option value="fade-black">Fade Black</option><option value="slide-left">Slide Left</option>
                         </select>
                       </label>
-                      <label><span className="text-[10px] text-zinc-400">Keyframe Curve</span>
+                      <label><span className="text-[10px] text-zinc-400">Bezier / Curve</span>
                         <select value={selectedClip.easing} onChange={(e) => updateClip(selectedClip.id, { easing: e.target.value as EasingType })} className="w-full mt-1 px-2 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 outline-none">
-                          <option value="ease">Smooth Ease</option><option value="linear">Linear</option>
+                          <option value="ease">Smooth Ease</option><option value="expo-out">Expo Out</option><option value="spring">Spring</option><option value="linear">Linear</option>
                         </select>
                       </label>
+                    </div>
+                    <div className="flex items-center justify-between pt-1">
+                      <button onClick={() => updateClip(selectedClip.id, { dropShadow: !selectedClip.dropShadow })} className={`px-2.5 py-1 rounded-lg border text-[11px] ${selectedClip.dropShadow ? 'bg-[#d97757] text-white border-[#d97757]' : 'bg-zinc-900 border-zinc-800 text-zinc-400'}`}>Drop Shadow</button>
+                      {selectedClip.keyframes.length > 0 && (
+                        <button onClick={() => updateClip(selectedClip.id, { keyframes: [] })} className="text-[10px] text-amber-400 hover:underline">Clear {selectedClip.keyframes.length} ◆</button>
+                      )}
                     </div>
                   </>
                 ) : (
@@ -421,7 +488,7 @@ export const TimelineStudio: React.FC = () => {
                   </div>
                 )}
               </>
-            ) : <div className="text-zinc-500 leading-relaxed">Select any clip to animate start/end keyframes, transitions, lower-third titles, or audio fades.</div>
+            ) : <div className="text-zinc-500 leading-relaxed">Select any clip to edit multi-point keyframes, speed ramping, drop shadows, or audio waveforms.</div>
           )}
           {workspace === 'color' && (
             <>
@@ -440,9 +507,9 @@ export const TimelineStudio: React.FC = () => {
                   <button key={res} onClick={() => setResolution(res)} className={`py-1.5 rounded-lg font-mono border ${resolution === res ? 'bg-[#d97757] text-white border-[#d97757]' : 'bg-zinc-900 border-zinc-800 text-zinc-400'}`}>{res}</button>
                 ))}
               </div>
-              <p className="text-zinc-400 leading-relaxed">Renders composited video layers, title overlays, keyframe motion, color grading, and mixed WebAudio tracks ({totalDur}s) to WebM.</p>
+              <p className="text-zinc-400 leading-relaxed">Exports {aspect} ({resolution}) with multi-keyframe animation, drop shadows, color wheels, and mixed WebAudio ({totalDur}s) to WebM.</p>
               <button onClick={handleExport} disabled={renderPct !== null || !clips.length} className="w-full py-2.5 rounded-xl bg-[#d97757] text-white font-semibold flex items-center justify-center gap-1.5 disabled:opacity-40">
-                <Download size={14} /> {renderPct !== null ? `Rendering ${renderPct}%...` : `Export ${resolution} .webm`}
+                <Download size={14} /> {renderPct !== null ? `Rendering ${renderPct}%...` : `Export ${aspect} ${resolution} .webm`}
               </button>
             </>
           )}
@@ -451,7 +518,12 @@ export const TimelineStudio: React.FC = () => {
 
       <div className="h-56 bg-[#121216] border-t border-zinc-800 flex flex-col">
         <div className="h-7 bg-[#1a1a22] border-b border-zinc-800 px-3 flex items-center justify-between text-[11px] text-zinc-400">
-          <span className="font-mono">MULTI-TRACK TIMELINE ({zoom.toFixed(1)}x)</span>
+          <div className="flex items-center gap-3">
+            <span className="font-mono">MULTI-TRACK TIMELINE ({zoom.toFixed(1)}x)</span>
+            {markers.length > 0 && (
+              <button onClick={() => setMarkers([])} className="text-[10px] text-amber-400 hover:underline">Clear {markers.length} Markers</button>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <span>Zoom</span>
             <input type="range" min={1} max={5} step={0.25} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-24 accent-[#d97757]" />
@@ -466,11 +538,14 @@ export const TimelineStudio: React.FC = () => {
                 const rel = Math.max(0, Math.min(1, (e.clientX - r.left - 112) / Math.max(1, r.width - 112)));
                 setPlayhead(Number((rel * totalDur).toFixed(2)));
               }}
-              className="h-6 bg-[#18181f] border-b border-zinc-800 flex items-center cursor-ew-resize"
+              className="h-6 bg-[#18181f] border-b border-zinc-800 flex items-center cursor-ew-resize relative"
             >
               <div className="w-28 shrink-0 px-2 font-mono text-[10px] text-zinc-500 border-r border-zinc-800">TIMECODE</div>
-              <div className="flex-1 flex justify-between px-2 font-mono text-[10px] text-zinc-500">
+              <div className="flex-1 relative flex justify-between px-2 font-mono text-[10px] text-zinc-500">
                 {Array.from({ length: 8 }, (_, i) => <span key={i}>{((totalDur / 7) * i).toFixed(1)}s</span>)}
+                {markers.map((m, idx) => (
+                  <div key={idx} style={{ left: `${(m / totalDur) * 100}%` }} title={`Beat Marker ${m}s`} className="absolute top-0 bottom-0 w-1 bg-amber-400" />
+                ))}
               </div>
             </div>
 
@@ -500,10 +575,20 @@ export const TimelineStudio: React.FC = () => {
                           style={{ left: `${(cl.start / totalDur) * 100}%`, width: `${Math.max(2, (cl.duration / totalDur) * 100)}%` }}
                           className={`group absolute top-1 bottom-1 rounded-md px-2 flex items-center justify-between overflow-hidden border ${selectedId === cl.id ? 'border-amber-400 ring-1 ring-amber-400' : 'border-white/15'} ${trk.color} ${isLocked ? 'cursor-not-allowed' : tool === 'blade' ? 'cursor-crosshair' : 'cursor-grab'}`}
                         >
-                          <div onPointerDown={(e) => onClipPointerDown(cl, 'trim-l', e)} className="w-1.5 h-full cursor-ew-resize bg-white/0 hover:bg-white/40 -ml-2 mr-1 shrink-0" />
-                          <span className="truncate font-medium">{cl.label}</span>
-                          <span className="text-[10px] font-mono opacity-75 ml-1">{cl.duration}s</span>
-                          <div onPointerDown={(e) => onClipPointerDown(cl, 'trim-r', e)} className="w-1.5 h-full cursor-ew-resize bg-white/0 hover:bg-white/40 -mr-2 ml-1 shrink-0" />
+                          {cl.kind === 'audio' && cl.peaks && (
+                            <div className="pointer-events-none absolute inset-x-1 bottom-0.5 h-4 flex items-end gap-[1px] opacity-35">
+                              {cl.peaks.map((pk, idx) => (
+                                <div key={idx} style={{ height: `${Math.round(pk * 100)}%` }} className="flex-1 bg-white rounded-t-[1px]" />
+                              ))}
+                            </div>
+                          )}
+                          {cl.keyframes.map((kf) => (
+                            <span key={kf.id} style={{ left: `${kf.at * 100}%` }} className="pointer-events-none absolute top-0.5 -translate-x-1/2 text-[9px] text-amber-300">◆</span>
+                          ))}
+                          <div onPointerDown={(e) => onClipPointerDown(cl, 'trim-l', e)} className="w-1.5 h-full cursor-ew-resize bg-white/0 hover:bg-white/40 -ml-2 mr-1 shrink-0 z-10" />
+                          <span className="truncate font-medium z-10">{cl.label}</span>
+                          <span className="text-[10px] font-mono opacity-75 ml-1 z-10">{cl.speed && cl.speed !== 1 ? `${cl.speed}x ` : ''}{cl.duration}s</span>
+                          <div onPointerDown={(e) => onClipPointerDown(cl, 'trim-r', e)} className="w-1.5 h-full cursor-ew-resize bg-white/0 hover:bg-white/40 -mr-2 ml-1 shrink-0 z-10" />
                         </div>
                       ))}
                     </div>

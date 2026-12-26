@@ -369,7 +369,8 @@ export function renderElements(
   hoverEdge: { id: string; kind: 'row-top' | 'row-bottom' | 'col-left' | 'col-right'; index: number; hx: number; hy: number } | null,
   hoverChartTitleId: string | null,
   editingChartTitleId: string | null,
-  redraw: () => void
+  redraw: () => void,
+  guides: { x?: number; y?: number } = {}
 ) {
   const { width: W, height: H } = ctx.canvas;
   const theme = PAPER_COLORS[paper];
@@ -409,6 +410,9 @@ export function renderElements(
     if (!layer.visible) continue;
     ctx.save();
     ctx.globalAlpha = layer.opacity ?? 1;
+    ctx.globalCompositeOperation = layer.blendMode || 'source-over';
+    if (layer.blur) ctx.filter = `blur(${layer.blur}px)`;
+    if (layer.shadow) { ctx.shadowColor = 'rgba(0,0,0,0.28)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 6; }
     for (const el of elements) {
       if (el.layerId !== layer.id) continue;
       ctx.save();
@@ -590,6 +594,15 @@ export function renderElements(
     ctx.restore();
   }
 
+  if (guides.x !== undefined || guides.y !== undefined) {
+    ctx.save();
+    ctx.strokeStyle = '#ec4899';
+    ctx.lineWidth = 1 / camera.zoom;
+    ctx.setLineDash([4 / camera.zoom, 4 / camera.zoom]);
+    if (guides.x !== undefined) { ctx.beginPath(); ctx.moveTo(guides.x, -50000); ctx.lineTo(guides.x, 50000); ctx.stroke(); }
+    if (guides.y !== undefined) { ctx.beginPath(); ctx.moveTo(-50000, guides.y); ctx.lineTo(50000, guides.y); ctx.stroke(); }
+    ctx.restore();
+  }
   if (marquee) {
     ctx.strokeStyle = '#d97757';
     ctx.fillStyle = 'rgba(217, 119, 87, 0.1)';

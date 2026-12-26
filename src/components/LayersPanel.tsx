@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Layers, Plus, Eye, EyeOff, ArrowUp, ArrowDown, Trash2, FolderOpen, Save } from 'lucide-react';
-import { UI_THEMES, useBoardStore } from '../store/useBoardStore';
+import { UI_THEMES, useBoardStore, type BlendMode } from '../store/useBoardStore';
 import { renderElements } from '../utils/render';
 
 export const LayersPanel: React.FC = () => {
@@ -114,6 +114,31 @@ export const LayersPanel: React.FC = () => {
                         <Trash2 size={13} />
                       </button>
                     </div>
+                  <div className="flex items-center gap-1.5 pt-1">
+                    <select
+                      value={l.blendMode || 'source-over'}
+                      onChange={(e) => s.updateLayer(l.id, { blendMode: e.target.value as BlendMode })}
+                      onClick={(e) => e.stopPropagation()}
+                      className={`px-1.5 py-0.5 rounded border ${th.border} ${th.sub} text-[10px] outline-none`}
+                    >
+                      <option value="source-over">Normal</option>
+                      <option value="multiply">Multiply</option>
+                      <option value="screen">Screen</option>
+                      <option value="overlay">Overlay</option>
+                      <option value="darken">Darken</option>
+                      <option value="lighten">Lighten</option>
+                    </select>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); s.updateLayer(l.id, { shadow: !l.shadow }); }}
+                      className={`px-1.5 py-0.5 rounded border text-[10px] ${l.shadow ? 'bg-[#d97757] text-white border-[#d97757]' : `${th.border} ${th.muted}`}`}
+                    >
+                      Shadow
+                    </button>
+                    <label onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 text-[10px] ml-auto">
+                      <span className={th.muted}>Blur</span>
+                      <input type="number" min={0} max={24} value={l.blur || 0} onChange={(e) => s.updateLayer(l.id, { blur: Math.max(0, Number(e.target.value)) })} className={`w-9 px-1 py-0.5 rounded border ${th.border} ${th.sub} text-center font-mono`} />
+                    </label>
+                  </div>
                   </div>
                   <div className="flex items-center gap-2 mt-1.5" onClick={(e) => e.stopPropagation()}>
                     <span className={`text-[10px] ${th.muted}`}>Opacity</span>

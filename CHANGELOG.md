@@ -1,3 +1,10 @@
+## - 2026-12-26 — Blade Split, Horizontal Clip Dragging, IndexedDB Media Persistence & Live Effects Node Compositor
+
+### Added
+- **Blade Split & Clip Dragging:** Split clips at the playhead and drag clip bodies horizontally along tracks with automatic non-overlap validation.
+- **IndexedDB Media Persistence:** Imported video, audio, and still blobs persist in IndexedDB and rehydrate automatically across page reloads.
+- **Live Effects Node Compositing:** Gaussian Blur and Chroma Keyer nodes now process the Program Viewer canvas in real time.
+
 ## - 2026-12-26 — Dialogue Ducking, Spectral Noise Reduction, Voice Isolation, Camera Card SHA-256 Backup & VR/3D Modes
 
 ### Added

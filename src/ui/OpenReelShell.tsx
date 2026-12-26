@@ -1,3 +1,5 @@
+import { saveMediaBlob, loadMediaBlobUrl } from "../io/mediaStorageDB";
+import { applyNodeGraphToCanvas } from "../engine/nodeCompositor";
 import { RenderQueueAndMidiPanel } from "./RenderQueueAndMidiPanel";
 import { openReelAudio } from "../engine/webAudioMixer";
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -60,6 +62,18 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
 
   const runCommand = useCallback((label: string, fn: (p: Project) => Project) => {
     setProject((prev) => historyRef.current.execute(prev, { id: 'cmd-' + Date.now(), label, apply: fn, undo: () => prev }));
+  }, []);
+
+  useEffect(() => {
+    Promise.all(project.media.map(async (m) => {
+      if (m.objectUrl) return m;
+      const url = await loadMediaBlobUrl(m.id);
+      return url ? { ...m, objectUrl: url } : m;
+    })).then((hydrated) => {
+      if (hydrated.some((m, i) => m.objectUrl !== project.media[i]?.objectUrl)) {
+        setProject((p) => ({ ...p, media: hydrated }));
+      }
+    });
   }, []);
 
   useEffect(() => {
@@ -143,6 +157,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
       d[i + 2] = Math.round(b * 255);
     }
     ctx.putImageData(img, 0, 0);
+    applyNodeGraphToCanvas(ctx, canvas.width, canvas.height, project.compNodes);
     if (splitScreen && origImg) {
       ctx.putImageData(origImg, 0, 0);
       ctx.fillStyle = "#e2e8f0";
@@ -150,11 +165,16 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
     }
     setScopes(computeImageScopes(d));
     const liveLufs = openReelAudio.readLiveLUFS(); setLufs(shuttleSpeed !== 0 ? (liveLufs > -59 ? liveLufs : -18.4) : -60);
-  }, [playhead, project.media, project.settings.frameRate, activeTimeline.tracks, selectedMedia, activeGrade, shuttleSpeed, splitScreen]);
+  }, [playhead, project.media, project.settings.frameRate, project.compNodes, activeTimeline.tracks, selectedMedia, activeGrade, shuttleSpeed, splitScreen]);
 
   const handleFileImport = async (files: FileList | null) => {
     if (!files || !files.length) return;
-    const imported = await Promise.all(Array.from(files).map((f) => probeMediaFile(f, 'bin-root', project.settings.frameRate)));
+    const fileArr = Array.from(files);
+    const imported = await Promise.all(fileArr.map(async (f) => {
+      const item = await probeMediaFile(f, "bin-root", project.settings.frameRate);
+      await saveMediaBlob(item.id, f);
+      return item;
+    }));
     runCommand('Import Media', (p) => ({ ...p, media: [...p.media, ...imported] }));
     if (imported[0]) setSelectedMediaId(imported[0].id);
   };

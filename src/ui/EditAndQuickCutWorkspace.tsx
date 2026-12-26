@@ -3,7 +3,8 @@ import { SourceTapeAndCollabBar } from "./SourceTapeAndCollabBar";
 import { ABCutTrimmerModal } from "./ABCutTrimmerModal";
 import { KeyframeCurveEditor } from "./KeyframeCurveEditor";
 import React, { useState } from 'react';
-import { Lock, Unlock, Volume2, VolumeX, Flag, Sparkles, Grid } from 'lucide-react';
+import { Lock, Unlock, Volume2, VolumeX, Flag, Sparkles, Grid, Scissors } from 'lucide-react';
+import { clipTimelineEnd, sortAndValidateTrackClips } from '../core/frameMath';
 import { type Project, type Timeline, type Clip } from '../core/types';
 import { clipDuration, formatTimecode } from '../core/frameMath';
 import { applyTrimToTrack, type TrimMode } from '../core/timelineOps';
@@ -94,6 +95,27 @@ export const EditAndQuickCutWorkspace: React.FC<{
       <div className="col-span-9 flex flex-col gap-1.5 min-h-0">
         <div className="flex flex-wrap items-center justify-between gap-2 bg-[#191c23] border border-[#272b36] rounded px-2.5 py-1">
           <div className="flex items-center gap-1.5">
+            <button onClick={() => onUpdateTimeline("Blade Split", (tl) => ({
+              ...tl,
+              tracks: tl.tracks.map((tr) => {
+                if (tr.locked) return tr;
+                const next: Clip[] = [];
+                for (const c of tr.clips) {
+                  const end = clipTimelineEnd(c);
+                  if (playhead > c.timelineStart && playhead < end) {
+                    const leftLen = playhead - c.timelineStart;
+                    const splitSrc = c.sourceIn + Math.round(leftLen * c.speed);
+                    next.push({ ...c, id: c.id + "-A", sourceOut: splitSrc });
+                    next.push({ ...c, id: c.id + "-B", timelineStart: playhead, sourceIn: splitSrc });
+                  } else {
+                    next.push(c);
+                  }
+                }
+                return { ...tr, clips: sortAndValidateTrackClips(next) };
+              }),
+            }))} className="px-2 py-0.5 rounded bg-[#232732] hover:bg-[#2d3240] flex items-center gap-1 text-[11px]" title="Split Clips at Playhead (B)">
+              <Scissors className="w-3 h-3 text-amber-400" /> Split
+            </button>
             <button onClick={addMarkerAtPlayhead} className="px-2 py-0.5 rounded bg-[#232732] hover:bg-[#2d3240] flex items-center gap-1 text-[11px]">
               <Flag className="w-3 h-3 text-sky-400" /> Marker
             </button>
@@ -202,7 +224,26 @@ export const EditAndQuickCutWorkspace: React.FC<{
                   return (
                     <div
                       key={c.id}
-                      onClick={() => setSelectedClipId(c.id)} onDoubleClick={() => { const idx = tr.clips.findIndex(x => x.id === c.id); if (idx < tr.clips.length - 1) setAbCutIndex(idx); }}
+                      onClick={() => setSelectedClipId(c.id)}
+                      onPointerDown={(e) => {
+                        if (tr.locked || (e.target as HTMLElement).tagName === "BUTTON") return;
+                        const startX = e.clientX;
+                        const origStart = c.timelineStart;
+                        const onMove = (ev: PointerEvent) => {
+                          const deltaFrames = Math.round((ev.clientX - startX) / 2);
+                          const nextStart = Math.max(0, origStart + deltaFrames);
+                          onUpdateTimeline("Move Clip", (tl) => ({
+                            ...tl,
+                            tracks: tl.tracks.map((t) => t.id !== tr.id ? t : {
+                              ...t,
+                              clips: sortAndValidateTrackClips(t.clips.map((x) => x.id === c.id ? { ...x, timelineStart: nextStart } : x)),
+                            }),
+                          }));
+                        };
+                        const onUp = () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); };
+                        window.addEventListener("pointermove", onMove);
+                        window.addEventListener("pointerup", onUp);
+                      }} onDoubleClick={() => { const idx = tr.clips.findIndex(x => x.id === c.id); if (idx < tr.clips.length - 1) setAbCutIndex(idx); }}
                       style={{ left: (c.timelineStart * 2) + 'px', width: Math.max(28, dur * 2) + 'px' }}
                       className={'absolute top-0.5 bottom-0.5 rounded border flex items-center justify-between px-1 text-[10px] cursor-pointer ' + pacingClass + (c.id === selectedClip?.id ? ' ring-1 ring-white' : '')}
                     >

@@ -1,3 +1,4 @@
+import { TimelineStudioPro, type ProClip } from "./TimelineStudioPro";
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Camera, Download, Film, Flag, Lock, Magnet, MousePointer2, Pause, Play, Plus,
@@ -11,13 +12,16 @@ import {
 } from '../utils/videoEngine';
 
 const TRACKS: { id: TrackId; name: string; color: string; accent: string }[] = [
-  { id: 'V2', name: 'V2', color: 'bg-gradient-to-b from-violet-600/90 to-violet-700/90', accent: 'bg-violet-400' },
-  { id: 'V1', name: 'V1', color: 'bg-gradient-to-b from-sky-600/90 to-blue-700/90', accent: 'bg-sky-400' },
-  { id: 'A1', name: 'A1', color: 'bg-gradient-to-b from-emerald-600/90 to-emerald-700/90', accent: 'bg-emerald-400' },
-  { id: 'A2', name: 'A2', color: 'bg-gradient-to-b from-teal-600/90 to-teal-700/90', accent: 'bg-teal-400' },
+  { id: 'V2', name: 'V2', color: 'bg-gradient-to-b from-slate-700/90 to-slate-800/90', accent: 'bg-slate-400' },
+  { id: 'V1', name: 'V1', color: 'bg-gradient-to-b from-zinc-700/90 to-zinc-800/90', accent: 'bg-zinc-400' },
+  { id: 'A1', name: 'A1', color: 'bg-gradient-to-b from-stone-700/90 to-stone-800/90', accent: 'bg-stone-400' },
+  { id: 'A2', name: 'A2', color: 'bg-gradient-to-b from-neutral-700/90 to-neutral-800/90', accent: 'bg-neutral-400' },
 ];
 
 export const TimelineStudio: React.FC = () => {
+  const [proSuiteOpen, setProSuiteOpen] = useState(false);
+  const [proClips, setProClips] = useState<ProClip[]>([]);
+  const [proTime, setProTime] = useState(0);
   const s = useBoardStore();
   const [workspace, setWorkspace] = useState<'edit' | 'color' | 'deliver'>('edit');
   const [mobilePane, setMobilePane] = useState<'monitor' | 'pool' | 'inspector'>('monitor');
@@ -364,6 +368,19 @@ export const TimelineStudio: React.FC = () => {
 
   const monitorAspectClass = aspect === '9:16' ? 'h-full max-h-[320px] aspect-[9/16]' : aspect === '1:1' ? 'h-full max-h-[320px] aspect-square' : 'w-full max-w-[680px] max-h-[340px] aspect-video';
 
+  if (proSuiteOpen) {
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col bg-[#121316]">
+        <div className="h-8 px-3 bg-[#14161b] border-b border-[#242731] flex items-center justify-between text-[11px] text-stone-400">
+          <span>Timeline Studio Pro • Capture, Chroma Key & Multi-Track NLE</span>
+          <button onClick={() => setProSuiteOpen(false)} className="px-2 py-0.5 rounded bg-[#22252d] text-stone-200 hover:bg-[#2c303b]">Back to Timeline</button>
+        </div>
+        <div className="flex-1 min-h-0">
+          <TimelineStudioPro clips={proClips} onUpdateClips={setProClips} currentTime={proTime} onSeek={setProTime} />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="fixed inset-0 z-50 bg-[#08080a] text-zinc-100 flex flex-col text-xs select-none antialiased">
       <div className="flex items-center justify-between px-4 py-2 bg-[#111114] border-b border-zinc-800/90">

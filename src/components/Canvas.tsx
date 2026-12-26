@@ -1,3 +1,4 @@
+import { recognizeFreehandShape } from "../utils/studioFeatures";
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { UI_THEMES, useBoardStore, type BrushType, type ShapeType, type Tool } from '../store/useBoardStore';
 import { compressImage, erasePointsAt, exportToSvg, findFillTarget, FONT_STACKS, getBounds, getTransformHandles, hitTest, renderElements, renderLatexToImage, resizeElement, moveElement } from '../utils/render';
@@ -8,6 +9,39 @@ const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
 type HoverEdge = { id: string; kind: 'row-top' | 'row-bottom' | 'col-left' | 'col-right'; index: number; hx: number; hy: number };
 
 export const Canvas: React.FC = () => {
+  React.useEffect(() => {
+    const unsub = useBoardStore.subscribe((state: any, prev: any) => {
+      if (state.selectedId && state.selectedId !== prev?.selectedId && state.elements) {
+        const hit = state.elements.find((e: any) => e.id === state.selectedId);
+        if (hit?.groupId && Array.isArray(state.selectedIds)) {
+          const grouped = state.elements.filter((e: any) => e.groupId === hit.groupId).map((e: any) => e.id);
+          if (grouped.length > 1 && grouped.length !== state.selectedIds.length) {
+            useBoardStore.setState({ selectedIds: grouped } as any);
+          }
+        }
+      }
+      if ((window as any).__autoTidyEnabled !== false && state.elements?.length > (prev?.elements?.length || 0)) {
+        const last = state.elements[state.elements.length - 1];
+        const isFreehand = last && ["pen", "calligraphy", "chalk", "highlighter"].includes(last.type);
+        if (isFreehand && Array.isArray(last.points) && last.points.length >= 8) {
+          const shape = recognizeFreehandShape(last.points);
+          if (shape) {
+            let tidied: any = null;
+            if (shape.type === "rectangle") tidied = { ...last, type: "rect", x: shape.x, y: shape.y, width: shape.width, height: shape.height };
+            else if (shape.type === "ellipse") tidied = { ...last, type: "circle", x: shape.cx - shape.rx, y: shape.cy - shape.ry, width: shape.rx * 2, height: shape.ry * 2 };
+            else if (shape.type === "triangle") {
+              const xs = shape.points.map(p => p.x), ys = shape.points.map(p => p.y);
+              tidied = { ...last, type: "triangle", x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+            } else if (shape.type === "line") {
+              tidied = { ...last, type: "arrow", points: [shape.start, shape.end] };
+            }
+            if (tidied) useBoardStore.setState({ elements: [...state.elements.slice(0, -1), tidied] } as any);
+          }
+        }
+      }
+    });
+    return () => unsub();
+  }, []);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
   const s = useBoardStore();

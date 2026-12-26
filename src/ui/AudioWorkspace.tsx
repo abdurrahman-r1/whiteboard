@@ -1,3 +1,4 @@
+import { SurroundAndParticlesPanel } from "./SurroundAndParticlesPanel";
 import { AudioSampleAndADR } from "./AudioSampleAndADR";
 import React, { useState } from 'react';
 import { type Track, type AudioBus } from '../core/types';
@@ -124,6 +125,7 @@ export const AudioWorkspace: React.FC<{
       </div>
       </div>
       <AudioSampleAndADR />
+      <SurroundAndParticlesPanel />
     </div>
   );
 };

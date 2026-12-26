@@ -1,3 +1,16 @@
+## - 2026-12-26 — 5.1 Surround Panner, Particle Emitter Simulation & Shortcut Preset JSON Export
+
+### Added
+- **5.1 Surround Panner & Particle Emitter:** Interactive 2D X/Y surround panner (`L/R/C/Ls/Rs`) and physics particle emitter burst preview.
+- **Shortcut Preset Export:** Added one-click JSON preset download inside the Keyboard Shortcuts & Clash Detector modal.
+
+## - 2026-12-26 — Optical-Flow Frame Interpolation, HDR Zone Wheels, RGB Channel Mixer, Plug-in Registry & Smart Bins
+
+### Added
+- **Optical-Flow & Frame-Blend Engine:** Added block-matching motion estimation and sub-frame pixel interpolation (`opticalFlowEngine.ts`).
+- **HDR Luminance Zone Wheels & RGB Mixer:** Added 5-zone HDR wheels (`Deep Black`, `Shadow`, `Midtone`, `Highlight`, `Specular`), RGB channel swap, Monochrome toggle, and Wipe/Difference compare modes.
+- **Plug-in API Registry & Multi-Rule AND/OR Smart Bins:** Added extensible effect/exporter plug-in registry and compound metadata Smart Bin filter engine with unit tests.
+
 ## - 2026-12-26 — Adjustment Clips, Copy/Paste Clips, PiP Presets, Audio Cross-Correlation Sync & Sample Redraw
 
 ### Added

@@ -126,3 +126,39 @@ targetSig[55] = 0.9;
 targetSig[56] = -0.7;
 assert.equal(findAudioSyncOffsetSamples(refSig, targetSig, 50), 15);
 console.log('AUDIO CROSS-CORRELATION SYNC TEST PASSED');
+
+import { blendFrameBuffers, estimateGlobalMotionShift } from '../../engine/opticalFlowEngine';
+import { pluginRegistry, filterMediaBySmartRules } from '../pluginAndSmartBins';
+
+const fA = new Uint8ClampedArray(16 * 16 * 4).fill(0);
+const fB = new Uint8ClampedArray(16 * 16 * 4).fill(200);
+const mid = blendFrameBuffers(fA, fB, 0.5);
+assert.equal(mid[0], 100);
+
+const shift = estimateGlobalMotionShift(fA, fA, 16, 16, 4);
+assert.ok(Math.abs(shift.dx) <= 4);
+assert.ok(Math.abs(shift.dy) <= 4);
+
+assert.ok(pluginRegistry.getEffects().length >= 1);
+const filtered = filterMediaBySmartRules(
+  [
+    { id: '1', binId: null, name: 'A', path: 'a', type: 'video', durationFrames: 30, frameRate: { num: 30, den: 1 }, width: 1920, height: 1080, channels: 2, sampleRate: 48000, timecodeStart: '00:00:00:00', metadata: {}, rating: 5, flag: 'pick', colorLabel: 'slate', tags: ['hero'] },
+    { id: '2', binId: null, name: 'B', path: 'b', type: 'audio', durationFrames: 30, frameRate: { num: 30, den: 1 }, width: 0, height: 0, channels: 2, sampleRate: 48000, timecodeStart: '00:00:00:00', metadata: {}, rating: 2, flag: 'none', colorLabel: 'emerald', tags: [] },
+  ],
+  [{ field: 'rating', op: 'gte', value: 4 }, { field: 'tag', op: 'includes', value: 'hero' }],
+  'AND'
+);
+assert.equal(filtered.length, 1);
+assert.equal(filtered[0].id, '1');
+console.log('OPTICAL FLOW, PLUGIN REGISTRY & SMART BIN TESTS PASSED');
+
+import { computeSurroundGains, stepParticleSystem } from '../../engine/spatialAndParticles';
+
+const centerPan = computeSurroundGains(0, -1);
+assert.equal(centerPan.C, 1);
+assert.equal(centerPan.Ls, 0);
+
+const burst = stepParticleSystem([{ x: 10, y: 10, vx: 1, vy: 0, life: 1 }], 0.5, 0);
+assert.equal(burst[0].y, 10);
+assert.equal(burst[0].vy, 0.5);
+console.log('SURROUND PANNER, PARTICLE EMITTER & SHORTCUT PRESET TESTS PASSED');

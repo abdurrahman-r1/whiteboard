@@ -240,7 +240,10 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
           <div className="w-96 bg-[#181a20] border border-[#2c303b] rounded-lg p-4 text-xs space-y-2.5">
             <div className="flex justify-between items-center font-semibold text-stone-200">
               <span>Keyboard Shortcuts & Clash Detector</span>
-              <button onClick={() => setShortcutsOpen(false)} className="px-2 py-0.5 rounded bg-[#252934]">Close</button>
+              <div className="flex gap-1">
+                <button onClick={() => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(shortcuts, null, 2)], { type: "application/json" })); a.download = "openreel-shortcuts.json"; a.click(); }} className="px-2 py-0.5 rounded bg-slate-700">Export JSON</button>
+                <button onClick={() => setShortcutsOpen(false)} className="px-2 py-0.5 rounded bg-[#252934]">Close</button>
+              </div>
             </div>
             {clashes.length > 0 && <div className="p-2 rounded bg-rose-950/70 text-rose-300 text-[11px]">Clash detected: {clashes.join(', ')}</div>}
             {Object.entries(shortcuts).map(([cmd, key]) => (

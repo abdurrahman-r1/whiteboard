@@ -1,3 +1,4 @@
+import { ColourHDRAndMixer } from "./ColourHDRAndMixer";
 import { ColourAdvancedTools } from "./ColourAdvancedTools";
 import React, { useRef, useState } from 'react';
 import { RotateCcw, Eye, EyeOff } from 'lucide-react';
@@ -80,15 +81,22 @@ export const ColourWorkspace: React.FC<{
   onChange: (patch: Partial<ClipGrade>) => void;
 }> = ({ grade, scopes, onChange }) => {
   const [scopeType, setScopeType] = useState<'parade' | 'histogram'>('parade');
+  const [hdrMode, setHdrMode] = useState(false);
   const maxScope = Math.max(1, ...scopes.lumaHist, ...scopes.paradeR, ...scopes.paradeG, ...scopes.paradeB);
 
   return (
     <div className="grid grid-cols-12 gap-2.5 h-full">
-      <div className="col-span-6 grid grid-cols-4 gap-2">
+      <div className="col-span-6 flex flex-col gap-1.5">
+        <div className="flex gap-1 text-[10px]">
+          <button onClick={() => setHdrMode(false)} className={!hdrMode ? "px-2 py-0.5 rounded bg-slate-700 text-stone-100" : "px-2 py-0.5 rounded bg-[#191c23] text-stone-400"}>Primary Wheels</button>
+          <button onClick={() => setHdrMode(true)} className={hdrMode ? "px-2 py-0.5 rounded bg-slate-700 text-stone-100" : "px-2 py-0.5 rounded bg-[#191c23] text-stone-400"}>HDR Zones &amp; RGB Mixer</button>
+        </div>
+        {hdrMode ? <ColourHDRAndMixer grade={grade} onChange={onChange} /> : <div className="grid grid-cols-4 gap-2 flex-1">
         <RadialWheel title="Lift" value={grade.lift} neutral={0} onChange={(lift) => onChange({ lift })} onReset={() => onChange({ lift: DEFAULT_GRADE.lift })} />
         <RadialWheel title="Gamma" value={grade.gamma} neutral={1} onChange={(gamma) => onChange({ gamma })} onReset={() => onChange({ gamma: DEFAULT_GRADE.gamma })} />
         <RadialWheel title="Gain" value={grade.gain} neutral={1} onChange={(gain) => onChange({ gain })} onReset={() => onChange({ gain: DEFAULT_GRADE.gain })} />
         <RadialWheel title="Offset" value={grade.offset} neutral={0} onChange={(offset) => onChange({ offset })} onReset={() => onChange({ offset: DEFAULT_GRADE.offset })} />
+      </div>}
       </div>
 
       <div className="col-span-2 bg-[#191c23] border border-[#272b36] rounded p-2 space-y-1 text-[11px]">

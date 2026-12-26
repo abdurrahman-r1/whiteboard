@@ -29,6 +29,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const [trimMode, setTrimMode] = useState<TrimMode>('ripple');
   const [searchQuery, setSearchQuery] = useState('');
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [splitScreen, setSplitScreen] = useState(false);
   const [shortcuts, setShortcuts] = useState<Record<string, string>>({
     playPause: 'Space',
     shuttleReverse: 'J',
@@ -132,6 +133,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
       ctx.fillText('OPENREEL PROGRAM VIEWER • ' + formatTimecode(playhead, project.settings.frameRate), canvas.width / 2, canvas.height / 2);
     }
 
+    const origImg = splitScreen ? ctx.getImageData(0, 0, Math.floor(canvas.width / 2), canvas.height) : null;
     const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const d = img.data;
     for (let i = 0; i < d.length; i += 4) {
@@ -141,9 +143,14 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
       d[i + 2] = Math.round(b * 255);
     }
     ctx.putImageData(img, 0, 0);
+    if (splitScreen && origImg) {
+      ctx.putImageData(origImg, 0, 0);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(Math.floor(canvas.width / 2) - 1, 0, 2, canvas.height);
+    }
     setScopes(computeImageScopes(d));
     const liveLufs = openReelAudio.readLiveLUFS(); setLufs(shuttleSpeed !== 0 ? (liveLufs > -59 ? liveLufs : -18.4) : -60);
-  }, [playhead, project.media, project.settings.frameRate, activeTimeline.tracks, selectedMedia, activeGrade, shuttleSpeed]);
+  }, [playhead, project.media, project.settings.frameRate, activeTimeline.tracks, selectedMedia, activeGrade, shuttleSpeed, splitScreen]);
 
   const handleFileImport = async (files: FileList | null) => {
     if (!files || !files.length) return;
@@ -301,7 +308,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
             </div>
           </div>
 
-          <div className="h-64 bg-[#14161b] p-2.5 overflow-y-auto text-xs">
+          <div className={workspace === "colour" ? "h-[400px] bg-[#14161b] p-2.5 overflow-y-auto text-xs" : "h-64 bg-[#14161b] p-2.5 overflow-y-auto text-xs"}>
             {(workspace === 'library' || workspace === 'photo') && (
               <LibraryPhotoAIWorkspace
                 mode={workspace}
@@ -356,7 +363,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
               />
             )}
 
-            {workspace === 'colour' && <ColourWorkspace grade={activeGrade} scopes={scopes} onChange={(patch) => runCommand('Grade', (p) => ({ ...p, grades: { ...p.grades, default: { ...activeGrade, ...patch } } }))} />}
+            {workspace === 'colour' && <ColourWorkspace grade={activeGrade} scopes={scopes} splitScreen={splitScreen} onToggleSplitScreen={() => setSplitScreen((s) => !s)} onChange={(patch) => runCommand('Grade', (p) => ({ ...p, grades: { ...p.grades, default: { ...activeGrade, ...patch } } }))} />}
             {workspace === 'effects' && <EffectsWorkspace nodes={project.compNodes} onChangeNodes={(compNodes) => runCommand('Nodes', (p) => ({ ...p, compNodes }))} />}
             {workspace === 'audio' && (
               <AudioWorkspace

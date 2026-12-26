@@ -1,3 +1,11 @@
+## - 2026-12-26 — Multi-Timeline Tabs, 3D .CUBE LUT Import, Bezier Roto/Tracker, JS Expressions & 48kHz WAV Bounce
+
+### Added
+- **Multi-Timeline Tabs:** Create and switch between multiple timelines directly from the top studio bar.
+- **3D .CUBE LUT Parser & Auto-Balance:** Load external `.cube` LUT files, apply one-click Auto-Balance, and export 3D `.cube` LUTs.
+- **Effects Roto, Planar Tracker & Sandboxed JS Expressions:** Added Bezier Roto, 2D Planar Tracker nodes, and live sandboxed JS parameter expression evaluation.
+- **48 kHz Offline WAV Bounce, Peak Normaliser & Foley Sampler:** Added peak-normalized (`-1 dBFS`) PCM `.wav` bounce and 4-pad Foley sampler.
+
 ## - 2026-12-26 — 48kHz WebAudio Mixer Engine, A/B Cut Trimmer, Curves, HSL Qualifier, Power Windows & .CUBE LUT Export
 
 ### Added

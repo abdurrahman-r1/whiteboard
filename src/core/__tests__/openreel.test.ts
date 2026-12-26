@@ -102,3 +102,16 @@ assert.equal(env[999], 0);
 assert.ok(Number.isFinite(computeIntegratedLUFS(new Float32Array(4800).fill(0.1))));
 
 console.log('ALL OPENREEL UNIT TESTS PASSED');
+
+import { parseCubeLUT } from '../../engine/lutParser';
+import { normalizeSamplesPeak, encodeFloat32ToWAV } from '../../engine/wavBounce';
+
+const lut = parseCubeLUT('TITLE "Test"\nLUT_3D_SIZE 2\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n');
+assert.equal(lut.size, 2);
+assert.equal(lut.data.length, 24);
+
+const norm = normalizeSamplesPeak(new Float32Array([0.25, -0.5, 0.1]), -1.0);
+assert.ok(Math.abs(norm[1]) > 0.88 && Math.abs(norm[1]) < 0.90);
+const wavBlob = encodeFloat32ToWAV(norm, 48000);
+assert.equal(wavBlob.type, 'audio/wav');
+console.log('LUT PARSER & WAV BOUNCE TESTS PASSED');

@@ -209,6 +209,16 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
       <header className="h-10 px-4 bg-[#17191f] border-b border-[#252832] flex items-center justify-between text-xs">
         <div className="flex items-center gap-3">
           <span className="font-bold tracking-wider text-stone-100">OPENREEL STUDIO</span>
+          <div className="flex items-center gap-1">
+            {project.timelines.map((tl) => (
+              <button key={tl.id} onClick={() => setProject({ ...project, activeTimelineId: tl.id })} className={tl.id === activeTimeline.id ? "px-2 py-0.5 rounded bg-slate-700 text-stone-100 text-[11px]" : "px-2 py-0.5 rounded bg-[#21242c] text-stone-400 text-[11px]"}>{tl.name}</button>
+            ))}
+            <button onClick={() => {
+              const nid = "tl-" + Date.now();
+              const clone = { ...activeTimeline, id: nid, name: "Timeline " + (project.timelines.length + 1), tracks: activeTimeline.tracks.map(t => ({ ...t, clips: [] })) };
+              runCommand("New Timeline", (p) => ({ ...p, timelines: [...p.timelines, clone], activeTimelineId: nid }));
+            }} className="px-1.5 py-0.5 rounded bg-[#21242c] hover:bg-[#2d3240] text-[11px]">+ Timeline</button>
+          </div>
           <span className="font-mono px-2 py-0.5 rounded bg-[#101216] text-stone-300">
             {formatTimecode(playhead, project.settings.frameRate)} ({shuttleSpeed}x)
           </span>

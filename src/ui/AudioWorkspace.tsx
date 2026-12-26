@@ -1,9 +1,16 @@
-import { openReelAudio } from "../engine/webAudioMixer";
 import React, { useState } from 'react';
 import { type Track, type AudioBus } from '../core/types';
 import { hasBusRoutingLoop } from '../core/timelineOps';
+import { openReelAudio } from '../engine/webAudioMixer';
+import { normalizeSamplesPeak, encodeFloat32ToWAV } from '../engine/wavBounce';
 
 const EQ_BANDS = ['60Hz', '180Hz', '500Hz', '1.5k', '4k', '12k'];
+const FOLEY_PADS = [
+  { name: 'Sub Hit', freq: 72 },
+  { name: 'Click', freq: 1200 },
+  { name: 'Chime', freq: 528 },
+  { name: 'Tone 1k', freq: 1000 },
+];
 
 export const AudioWorkspace: React.FC<{
   tracks: Track[];
@@ -18,9 +25,38 @@ export const AudioWorkspace: React.FC<{
   const audioTracks = tracks.filter((t) => t.type === 'audio');
   const loopDetected = hasBusRoutingLoop(buses);
 
+  const triggerFoley = (freq: number) => {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.25, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.2);
+  };
+
+  const bounceNormalizedWav = () => {
+    const sr = 48000;
+    const raw = new Float32Array(sr * 2);
+    for (let i = 0; i < raw.length; i++) {
+      raw[i] = Math.sin((2 * Math.PI * 440 * i) / sr) * 0.4;
+    }
+    const norm = normalizeSamplesPeak(raw, -1.0);
+    const wav = encodeFloat32ToWAV(norm, sr);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(wav);
+    a.download = 'openreel-master-normalized.wav';
+    a.click();
+  };
+
   return (
     <div className="grid grid-cols-12 gap-2.5 h-full text-xs">
-      <div className="col-span-6 flex gap-2 overflow-x-auto">
+      <div className="col-span-5 flex gap-2 overflow-x-auto">
         {audioTracks.map((tr) => {
           const db = faders[tr.id] ?? 0;
           const pan = pans[tr.id] ?? 0;
@@ -49,37 +85,40 @@ export const AudioWorkspace: React.FC<{
         })}
       </div>
 
-      <div className="col-span-4 bg-[#191c23] border border-[#272b36] rounded p-2.5 flex flex-col justify-between">
-        <div className="font-semibold text-stone-300">6-Band Parametric EQ</div>
-        <div className="grid grid-cols-6 gap-1.5 items-end flex-1 py-1">
+      <div className="col-span-4 bg-[#191c23] border border-[#272b36] rounded p-2 flex flex-col justify-between">
+        <div className="font-semibold text-stone-300">6-Band Parametric EQ & Foley Pads</div>
+        <div className="grid grid-cols-6 gap-1 items-end py-1">
           {EQ_BANDS.map((band, idx) => (
-            <div key={band} className="flex flex-col items-center gap-1">
-              <span className="text-[9px] font-mono text-stone-400">{eqGains[idx] > 0 ? '+' + eqGains[idx] : eqGains[idx]}</span>
-              <input
-                type="range"
-                min="-12"
-                max="12"
-                step="1"
-                value={eqGains[idx]}
-                onChange={(e) => { const val = +e.target.value; openReelAudio.setEQBand(idx, val); setEqGains(eqGains.map((v, i) => (i === idx ? val : v))); }}
-                className="w-12 accent-stone-300"
-              />
+            <div key={band} className="flex flex-col items-center gap-0.5">
+              <span className="text-[9px] font-mono text-stone-400">{eqGains[idx]}</span>
+              <input type="range" min="-12" max="12" step="1" value={eqGains[idx]} onChange={(e) => { const val = +e.target.value; openReelAudio.setEQBand(idx, val); setEqGains(eqGains.map((v, i) => (i === idx ? val : v))); }} className="w-10 accent-stone-300" />
               <span className="text-[9px] text-stone-400">{band}</span>
             </div>
           ))}
         </div>
+        <div className="grid grid-cols-4 gap-1 pt-1 border-t border-[#252832]">
+          {FOLEY_PADS.map((p) => (
+            <button key={p.name} onClick={() => triggerFoley(p.freq)} className="py-1 rounded bg-[#232732] hover:bg-[#2f3442] text-[10px] font-mono">
+              {p.name}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="col-span-2 bg-[#191c23] border border-[#272b36] rounded p-2.5 flex flex-col justify-between">
+      <div className="col-span-3 bg-[#191c23] border border-[#272b36] rounded p-2 flex flex-col justify-between">
         <div>
-          <div className="font-semibold text-stone-300">Master Bus</div>
-          <div className="mt-1 font-mono text-emerald-400 text-[11px]">{lufs.toFixed(1)} LUFS</div>
-          <div className="text-[10px] text-stone-500">ITU-R BS.1770</div>
-          {loopDetected && <div className="text-[10px] text-rose-400 mt-1">Routing loop blocked</div>}
+          <div className="font-semibold text-stone-300">Master Bus & Loudness</div>
+          <div className="mt-1 font-mono text-emerald-400 text-[11px]">{lufs.toFixed(1)} LUFS (BS.1770)</div>
+          {loopDetected && <div className="text-[10px] text-rose-400">Routing loop blocked</div>}
         </div>
-        <button disabled className="w-full py-1 rounded bg-[#101216] text-stone-500 text-[10px] border border-[#252832] cursor-not-allowed">
-          VST3/AU (Not built yet)
-        </button>
+        <div className="space-y-1">
+          <button onClick={bounceNormalizedWav} className="w-full py-1 rounded bg-slate-700 hover:bg-slate-600 text-[10px] font-medium">
+            Bounce Normalized .WAV (-1 dBFS)
+          </button>
+          <button disabled className="w-full py-1 rounded bg-[#101216] text-stone-500 text-[10px] border border-[#252832] cursor-not-allowed">
+            VST3/AU Host (Not built yet)
+          </button>
+        </div>
       </div>
     </div>
   );

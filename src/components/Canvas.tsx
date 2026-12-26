@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { UI_THEMES, useBoardStore, type BrushType, type ShapeType, type Tool } from '../store/useBoardStore';
-import { compressImage, exportToSvg, findFillTarget, FONT_STACKS, getBounds, getTransformHandles, hitTest, renderElements, renderLatexToImage, resizeElement, moveElement } from '../utils/render';
+import { compressImage, erasePointsAt, exportToSvg, findFillTarget, FONT_STACKS, getBounds, getTransformHandles, hitTest, renderElements, renderLatexToImage, resizeElement, moveElement } from '../utils/render';
 
 const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star'];
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
@@ -21,6 +21,7 @@ export const Canvas: React.FC = () => {
   const [touchMid, setTouchMid] = useState<{ x: number; y: number; dist: number } | null>(null);
   const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [laser, setLaser] = useState<{ x: number; y: number; t: number }[]>([]);
+  const [eraserPos, setEraserPos] = useState<{ x: number; y: number } | null>(null);
   const [hoverEdge, setHoverEdge] = useState<HoverEdge | null>(null);
   const [hoverChartTitleId, setHoverChartTitleId] = useState<string | null>(null);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; wx: number; wy: number; targetId?: string; tableId?: string; r?: number; c?: number } | null>(null);
@@ -386,7 +387,17 @@ export const Canvas: React.FC = () => {
       return;
     }
 
-    if (s.tool === 'eraser') { setMode('erase'); const hit = hitTest(s.elements, s.layers, pos.x, pos.y); if (hit) s.removeElements([hit.id]); return; }
+    if (s.tool === 'eraser' || s.tool === 'pointEraser') {
+      setMode('erase');
+      if (s.tool === 'pointEraser') {
+        const r = Math.max(10, s.strokeWidth * 2.5) / s.camera.zoom;
+        s.set({ elements: erasePointsAt(s.elements, s.layers, pos.x, pos.y, r), redoStack: [] });
+      } else {
+        const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
+        if (hit) s.removeElements([hit.id]);
+      }
+      return;
+    }
     if (s.tool === 'fill') {
       const target = findFillTarget(s.elements, s.layers, pos.x, pos.y);
       if (target) s.updateElements((el) => (el.id === target.id ? { ...el, fillColor: s.color, filled: true } : el));
@@ -438,6 +449,7 @@ export const Canvas: React.FC = () => {
     if (mode === 'pan') { s.set({ camera: { ...s.camera, x: e.clientX - lastPt.x, y: e.clientY - lastPt.y } }); return; }
     const pos = toWorld(e.clientX, e.clientY);
 
+    if (s.tool === 'pointEraser' || s.tool === 'eraser') setEraserPos({ x: e.clientX, y: e.clientY }); else if (eraserPos) setEraserPos(null);
     if (mode === 'none') {
       const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
       setHoverChartTitleId(hit && hit.type === 'chart' && pos.y <= getBounds(hit).y + 36 ? hit.id : null);
@@ -456,7 +468,15 @@ export const Canvas: React.FC = () => {
     }
 
     if (mode === 'draw' && s.tool === 'laser') { setLaser((pts) => [...pts, { x: pos.x, y: pos.y, t: performance.now() }]); return; }
-    if (mode === 'erase') { const hit = hitTest(s.elements, s.layers, pos.x, pos.y); if (hit) s.removeElements([hit.id]); }
+    if (mode === 'erase') {
+      if (s.tool === 'pointEraser') {
+        const r = Math.max(10, s.strokeWidth * 2.5) / s.camera.zoom;
+        s.set({ elements: erasePointsAt(s.elements, s.layers, pos.x, pos.y, r) });
+      } else {
+        const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
+        if (hit) s.removeElements([hit.id]);
+      }
+    }
     else if (mode === 'marquee' && marquee) setMarquee({ ...marquee, w: pos.x - marquee.x, h: pos.y - marquee.y });
     else if (mode === 'rotate' && s.selectedIds.length === 1) {
       s.updateElements((el) => {
@@ -566,6 +586,9 @@ export const Canvas: React.FC = () => {
           />
         );
       })()}
+      {eraserPos && (s.tool === 'pointEraser' || s.tool === 'eraser') && (
+        <div style={{ left: eraserPos.x, top: eraserPos.y, width: Math.max(14, s.strokeWidth * 5), height: Math.max(14, s.strokeWidth * 5) }} className="pointer-events-none fixed -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#d97757] bg-[#d97757]/15 z-30" />
+      )}
       {ctxMenu && (() => {
         const targetEl = ctxMenu.targetId ? s.elements.find((el) => el.id === ctxMenu.targetId) : undefined;
         const canEditText = targetEl && ['text', 'sticky', 'rect', 'circle', 'diamond', 'triangle', 'star'].includes(targetEl.type);

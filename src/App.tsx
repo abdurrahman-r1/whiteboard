@@ -13,7 +13,7 @@ import { AICopilot } from './components/AICopilot';
 import { CanvasGallery } from './components/CanvasGallery';
 import { TimelineStudio } from './components/TimelineStudio';
 import { TipBtn } from './components/TipBtn';
-import { UI_THEMES, useBoardStore, type BrushType, type ChartType, type FontFamily, type ShapeType, type Tool } from './store/useBoardStore';
+import { UI_THEMES, useBoardStore, type BrushType, type ChartType, type EraserType, type FontFamily, type ShapeType, type Tool } from './store/useBoardStore';
 import { compressImage, exportToSvg, getBounds } from './utils/render';
 
 const SWATCH_GROUPS = [
@@ -39,7 +39,7 @@ const SHAPES: { id: ShapeType; icon: React.ReactNode; label: string }[] = [
 export function App() {
   const s = useBoardStore();
   const th = UI_THEMES[s.paper];
-  const [menu, setMenu] = useState<'none' | 'brushes' | 'shapes' | 'colors'>('none');
+  const [menu, setMenu] = useState<'none' | 'brushes' | 'erasers' | 'shapes' | 'colors'>('none');
   const [tblRows, setTblRows] = useState(3);
   const [tblCols, setTblCols] = useState(3);
   const [chartKind, setChartKind] = useState<ChartType>('bar');
@@ -283,7 +283,21 @@ export function App() {
         </div>
 
         <TipBtn label="Laser Pointer" shortcut={keyCap('laser')} onClick={() => pick('laser')} className={btn(s.tool === 'laser')}><Flame size={16} /></TipBtn>
-        <TipBtn label="Stroke Eraser" shortcut={keyCap('eraser')} onClick={() => pick('eraser')} className={btn(s.tool === 'eraser')}><Eraser size={16} /></TipBtn>
+        <div data-popover className="relative">
+          <TipBtn label={s.activeEraser === 'pointEraser' ? 'Precision Eraser' : 'Object Eraser'} shortcut={keyCap(s.activeEraser)} onClick={() => { if (s.tool !== 'eraser' && s.tool !== 'pointEraser') s.set({ tool: s.activeEraser }); setMenu(menu === 'erasers' ? 'none' : 'erasers'); }} className={`${btn(s.tool === 'eraser' || s.tool === 'pointEraser')} flex items-center gap-0.5`}>
+            <Eraser size={16} /><ChevronUp size={10} className="opacity-70" />
+          </TipBtn>
+          {menu === 'erasers' && (
+            <div className={`absolute bottom-full mb-2.5 left-0 flex gap-1 p-1.5 ${th.panel} backdrop-blur-xl border ${th.border} rounded-2xl shadow-lg z-30`}>
+              {([['pointEraser', 'Precision Brush Eraser'], ['eraser', 'Object / Line Eraser']] as [EraserType, string][]).map(([id, lbl]) => (
+                <button key={id} onClick={() => { s.set({ activeEraser: id, tool: id }); setMenu('none'); }} className={`${btn(s.tool === id)} flex items-center gap-1.5 px-2.5 text-xs whitespace-nowrap`}>
+                  <Eraser size={14} /><span>{lbl}</span>
+                  {keyCap(id) && <kbd className={`px-1 py-0.5 rounded border ${th.border} ${th.sub} font-mono text-[10px] uppercase`}>{keyCap(id)}</kbd>}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         <div data-popover className="relative">
           <TipBtn label="Shapes" onClick={() => { if (!isShape) s.set({ tool: s.activeShape }); setMenu(menu === 'shapes' ? 'none' : 'shapes'); }} className={`${btn(isShape)} flex items-center gap-0.5`}>

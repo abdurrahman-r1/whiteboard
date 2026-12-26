@@ -648,3 +648,40 @@ export function exportToSvg(elements: BoardElement[], layers: Layer[], paper: Pa
   }).join('');
   return `${tag}svg xmlns="http://w3.org" viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" style="background:${PAPER_COLORS[paper].bg}">${body}${tag}/svg>`;
 }
+
+export function erasePointsAt(elements: BoardElement[], layers: Layer[], wx: number, wy: number, radius: number): BoardElement[] {
+  const vis = new Set(layers.filter((l) => l.visible).map((l) => l.id));
+  const next: BoardElement[] = [];
+  for (const el of elements) {
+    if (!vis.has(el.layerId) || !el.points?.length) {
+      next.push(el);
+      continue;
+    }
+    const segs: number[][][] = [];
+    let cur: number[][] = [];
+    for (const pt of el.points) {
+      if (Math.hypot(pt[0] - wx, pt[1] - wy) <= radius) {
+        if (cur.length >= 2) segs.push(cur);
+        cur = [];
+      } else {
+        cur.push(pt);
+      }
+    }
+    if (cur.length >= 2) segs.push(cur);
+    if (segs.length === 1 && segs[0].length === el.points.length) {
+      next.push(el);
+    } else {
+      segs.forEach((pts, idx) => {
+        next.push({
+          ...el,
+          id: idx === 0 ? el.id : crypto.randomUUID(),
+          x: pts[0][0],
+          y: pts[0][1],
+          points: pts,
+          isStraightLine: false,
+        });
+      });
+    }
+  }
+  return next;
+}

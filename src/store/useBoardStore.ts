@@ -3,7 +3,8 @@ import { create } from 'zustand';
 
 export type ShapeType = 'rect' | 'circle' | 'diamond' | 'triangle' | 'arrow' | 'star';
 export type BrushType = 'pen' | 'calligraphy' | 'chalk' | 'highlighter';
-export type Tool = 'cursor' | BrushType | 'eraser' | ShapeType | 'fill' | 'sticky' | 'text' | 'laser' | 'eyedropper';
+export type EraserType = 'pointEraser' | 'eraser';
+export type Tool = 'cursor' | BrushType | EraserType | ShapeType | 'fill' | 'sticky' | 'text' | 'laser' | 'eyedropper';
 export type GridType = 'dots' | 'grid' | 'isometric' | 'none';
 export type ChartType = 'bar' | 'pie' | 'line' | 'donut' | 'scatter';
 export type PaperTheme = 'alabaster' | 'white' | 'blueprint' | 'dark';
@@ -18,7 +19,8 @@ export const DEFAULT_SHORTCUTS: Record<string, ShortcutConfig> = {
   chalk: { key: 'k', enabled: true, label: 'Chalk / Charcoal' },
   highlighter: { key: 'h', enabled: true, label: 'Highlighter' },
   laser: { key: 'l', enabled: true, label: 'Laser Pointer' },
-  eraser: { key: 'e', enabled: true, label: 'Stroke Eraser' },
+  pointEraser: { key: '9', enabled: true, label: 'Precision Eraser' },
+  eraser: { key: 'e', enabled: true, label: 'Object Eraser' },
   fill: { key: 'f', enabled: true, label: 'Bucket Fill' },
   sticky: { key: 's', enabled: true, label: 'Sticky Note' },
   text: { key: 't', enabled: true, label: 'Body Text' },
@@ -110,6 +112,7 @@ export interface BoardElement {
 interface BoardState {
   tool: Tool;
   activeBrush: BrushType;
+  activeEraser: EraserType;
   activeShape: ShapeType;
   color: string;
   strokeWidth: number;
@@ -179,6 +182,7 @@ const saved = load();
 export const useBoardStore = create<BoardState>((set, get) => ({
   tool: 'cursor',
   activeBrush: 'pen',
+  activeEraser: 'pointEraser',
   activeShape: 'rect',
   color: '#000000',
   strokeWidth: 4,

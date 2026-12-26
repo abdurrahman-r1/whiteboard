@@ -1,0 +1,5 @@
+{
+  "name": "Whiteboard Studio",
+  "image": "https://microsoft.com/devcontainers/typescript-node:1-20-bookworm",
+  "postCreateCommand": "npm ci"
+}

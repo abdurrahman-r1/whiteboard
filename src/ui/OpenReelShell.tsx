@@ -3,18 +3,21 @@ import { Play, Pause, SkipBack, Undo2, Redo2, FolderOpen } from 'lucide-react';
 import { type Project, type WorkspaceId, type Clip, type ClipGrade } from '../core/types';
 import {
   createInitialProject, CommandHistory, saveProjectSnapshot,
-  loadProjectSnapshot, DEFAULT_GRADE
+  loadProjectSnapshot, DEFAULT_GRADE, detectShortcutClashes
 } from '../core/projectStore';
 import { formatTimecode, clipDuration, fpsFloat } from '../core/frameMath';
 import { applyEditToTrack, type EditType, type TrimMode } from '../core/timelineOps';
 import { gradePixelFloat32, computeImageScopes } from '../engine/colorAudioEngine';
-import { probeMediaFile, exportTimelineEDL, exportTimelineSRT } from '../io/mediaIO';
+import { probeMediaFile, exportTimelineEDL, exportTimelineSRT, exportTimelineFCPXML, exportTimelineOTIO } from '../io/mediaIO';
+import { renderTimelineToWebM } from '../engine/videoExporter';
 import { defaultLocalAIService } from '../ai/aiPipeline';
 import { ColourWorkspace } from './ColourWorkspace';
 import { EffectsWorkspace } from './EffectsWorkspace';
 import { AudioWorkspace } from './AudioWorkspace';
+import { EditAndQuickCutWorkspace } from './EditAndQuickCutWorkspace';
+import { LibraryPhotoAIWorkspace } from './LibraryPhotoAIWorkspace';
 
-export const OpenReelShell: React.FC = () => {
+export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({ onSwitchToWhiteboard }) => {
   const historyRef = useRef(new CommandHistory());
   const [project, setProject] = useState<Project>(() => loadProjectSnapshot() || createInitialProject());
   const [workspace, setWorkspace] = useState<WorkspaceId>('edit');
@@ -23,6 +26,20 @@ export const OpenReelShell: React.FC = () => {
   const [selectedMediaId, setSelectedMediaId] = useState<string | null>(null);
   const [trimMode, setTrimMode] = useState<TrimMode>('ripple');
   const [searchQuery, setSearchQuery] = useState('');
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [shortcuts, setShortcuts] = useState<Record<string, string>>({
+    playPause: 'Space',
+    shuttleReverse: 'J',
+    shuttleStop: 'K',
+    shuttleForward: 'L',
+    markIn: 'I',
+    markOut: 'O',
+    undo: 'Ctrl+Z',
+  });
+  const [exportPct, setExportPct] = useState<number | null>(null);
+  const [burnSubs, setBurnSubs] = useState(true);
+  const [labelFaceAI, setLabelFaceAI] = useState(false);
+  const exportAbortRef = useRef<AbortController | null>(null);
   const [scopes, setScopes] = useState({
     paradeR: new Array(64).fill(0),
     paradeG: new Array(64).fill(0),
@@ -39,12 +56,7 @@ export const OpenReelShell: React.FC = () => {
   const activeGrade: ClipGrade = project.grades.default || DEFAULT_GRADE;
 
   const runCommand = useCallback((label: string, fn: (p: Project) => Project) => {
-    setProject((prev) => historyRef.current.execute(prev, {
-      id: 'cmd-' + Date.now(),
-      label,
-      apply: fn,
-      undo: () => prev,
-    }));
+    setProject((prev) => historyRef.current.execute(prev, { id: 'cmd-' + Date.now(), label, apply: fn, undo: () => prev }));
   }, []);
 
   useEffect(() => {
@@ -58,9 +70,7 @@ export const OpenReelShell: React.FC = () => {
     const interval = setInterval(() => {
       setPlayhead((f) => {
         const next = Math.max(0, Math.round(f + shuttleSpeed));
-        if (activeTimeline.outFrame !== null && next > activeTimeline.outFrame && shuttleSpeed > 0) {
-          return activeTimeline.inFrame ?? 0;
-        }
+        if (activeTimeline.outFrame !== null && next > activeTimeline.outFrame && shuttleSpeed > 0) return activeTimeline.inFrame ?? 0;
         return next;
       });
     }, Math.max(12, Math.round(1000 / fps)));
@@ -69,7 +79,7 @@ export const OpenReelShell: React.FC = () => {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         setProject((p) => (e.shiftKey ? historyRef.current.redo(p) : historyRef.current.undo(p)));
@@ -81,12 +91,8 @@ export const OpenReelShell: React.FC = () => {
       else if (e.key.toLowerCase() === 'j') setShuttleSpeed((s) => (s >= 0 ? -1 : Math.max(-4, s * 2)));
       else if (e.key === 'ArrowRight') setPlayhead((f) => f + 1);
       else if (e.key === 'ArrowLeft') setPlayhead((f) => Math.max(0, f - 1));
-      else if (e.key.toLowerCase() === 'i') runCommand('Mark In', (p) => ({
-        ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, inFrame: playhead } : t)
-      }));
-      else if (e.key.toLowerCase() === 'o') runCommand('Mark Out', (p) => ({
-        ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, outFrame: playhead } : t)
-      }));
+      else if (e.key.toLowerCase() === 'i') runCommand('Mark In', (p) => ({ ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, inFrame: playhead } : t) }));
+      else if (e.key.toLowerCase() === 'o') runCommand('Mark Out', (p) => ({ ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, outFrame: playhead } : t) }));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -175,11 +181,25 @@ export const OpenReelShell: React.FC = () => {
     }));
   };
 
-  const updateGrade = (patch: Partial<ClipGrade>) => {
-    runCommand('Update Grade', (p) => ({ ...p, grades: { ...p.grades, default: { ...activeGrade, ...patch } } }));
+  const startVideoRender = async (w: number, h: number, label: string) => {
+    const ctrl = new AbortController();
+    exportAbortRef.current = ctrl;
+    setExportPct(0);
+    try {
+      const blob = await renderTimelineToWebM(project, activeTimeline, activeGrade, { width: w, height: h, burnSubtitles: burnSubs, labelFaceChanges: labelFaceAI }, setExportPct, ctrl.signal);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'openreel-' + label + '.webm';
+      a.click();
+    } catch {
+      // Cancelled
+    } finally {
+      setExportPct(null);
+    }
   };
 
   const filteredMedia = defaultLocalAIService.searchMediaByQuery(project.media, searchQuery);
+  const clashes = detectShortcutClashes(shortcuts);
 
   return (
     <div className="min-w-[1280px] h-screen flex flex-col bg-[#111317] text-stone-200 font-sans select-none overflow-hidden">
@@ -188,23 +208,44 @@ export const OpenReelShell: React.FC = () => {
       <header className="h-10 px-4 bg-[#17191f] border-b border-[#252832] flex items-center justify-between text-xs">
         <div className="flex items-center gap-3">
           <span className="font-bold tracking-wider text-stone-100">OPENREEL STUDIO</span>
-          <span className="text-stone-400">{project.name}</span>
           <span className="font-mono px-2 py-0.5 rounded bg-[#101216] text-stone-300">
             {formatTimecode(playhead, project.settings.frameRate)} ({shuttleSpeed}x)
           </span>
         </div>
         <div className="flex items-center gap-2">
+          {onSwitchToWhiteboard && (
+            <button onClick={onSwitchToWhiteboard} className="px-2.5 py-1 rounded bg-[#232732] hover:bg-[#2f3442] text-stone-200">Whiteboard Canvas</button>
+          )}
           <button onClick={() => setProject((p) => historyRef.current.undo(p))} disabled={!historyRef.current.canUndo()} className="p-1.5 rounded bg-[#20232b] disabled:opacity-35"><Undo2 className="w-3.5 h-3.5" /></button>
           <button onClick={() => setProject((p) => historyRef.current.redo(p))} disabled={!historyRef.current.canRedo()} className="p-1.5 rounded bg-[#20232b] disabled:opacity-35"><Redo2 className="w-3.5 h-3.5" /></button>
           <button onClick={() => saveProjectSnapshot(project)} className="px-2.5 py-1 rounded bg-[#20232b] hover:bg-[#2a2e38]">Save JSON</button>
+          <button onClick={() => setShortcutsOpen((v) => !v)} className="px-2.5 py-1 rounded bg-[#20232b] hover:bg-[#2a2e38]">Shortcuts</button>
           <button onClick={() => setWorkspace('export')} className="px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 font-medium">Quick Export</button>
         </div>
       </header>
 
+      {shortcutsOpen && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center">
+          <div className="w-96 bg-[#181a20] border border-[#2c303b] rounded-lg p-4 text-xs space-y-2.5">
+            <div className="flex justify-between items-center font-semibold text-stone-200">
+              <span>Keyboard Shortcuts & Clash Detector</span>
+              <button onClick={() => setShortcutsOpen(false)} className="px-2 py-0.5 rounded bg-[#252934]">Close</button>
+            </div>
+            {clashes.length > 0 && <div className="p-2 rounded bg-rose-950/70 text-rose-300 text-[11px]">Clash detected: {clashes.join(', ')}</div>}
+            {Object.entries(shortcuts).map(([cmd, key]) => (
+              <label key={cmd} className="flex justify-between items-center text-stone-400">
+                <span>{cmd}</span>
+                <input value={key} onChange={(e) => setShortcuts({ ...shortcuts, [cmd]: e.target.value })} className="w-24 bg-[#101216] text-stone-200 font-mono text-center rounded py-0.5" />
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="flex-1 flex min-h-0 overflow-hidden">
-        <aside className="w-64 bg-[#15171d] border-r border-[#242731] p-3 flex flex-col gap-2 text-xs">
+        <aside className="w-60 bg-[#15171d] border-r border-[#242731] p-3 flex flex-col gap-2 text-xs">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-stone-300 flex items-center gap-1.5"><FolderOpen className="w-3.5 h-3.5" /> Library</span>
+            <span className="font-semibold text-stone-300 flex items-center gap-1.5"><FolderOpen className="w-3.5 h-3.5" /> Media Bin</span>
             <label className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 cursor-pointer">
               Import <input type="file" multiple className="hidden" onChange={(e) => handleFileImport(e.target.files)} />
             </label>
@@ -225,72 +266,110 @@ export const OpenReelShell: React.FC = () => {
             <canvas ref={canvasRef} width={640} height={360} className="max-h-full max-w-full aspect-video bg-black rounded border border-[#252832]" />
           </div>
 
-          <div className="h-10 px-3 bg-[#171920] border-y border-[#242731] flex items-center justify-between text-xs">
+          <div className="h-9 px-3 bg-[#171920] border-y border-[#242731] flex items-center justify-between text-xs">
             <div className="flex items-center gap-1.5">
-              <button onClick={() => { setShuttleSpeed(0); setPlayhead(0); }} className="p-1.5 rounded bg-[#21242c]"><SkipBack className="w-3.5 h-3.5" /></button>
-              <button onClick={() => setShuttleSpeed((s) => (s === 0 ? 1 : 0))} className="px-2.5 py-1 rounded bg-slate-700 flex items-center gap-1">
+              <button onClick={() => { setShuttleSpeed(0); setPlayhead(0); }} className="p-1 rounded bg-[#21242c]"><SkipBack className="w-3.5 h-3.5" /></button>
+              <button onClick={() => setShuttleSpeed((s) => (s === 0 ? 1 : 0))} className="px-2.5 py-0.5 rounded bg-slate-700 flex items-center gap-1">
                 {shuttleSpeed !== 0 ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                 <span>{shuttleSpeed !== 0 ? 'Pause' : 'Play'}</span>
               </button>
             </div>
             <div className="flex items-center gap-1">
               {(['insert', 'overwrite', 'replace', 'fit-to-fill', 'place-on-top', 'append', 'ripple-overwrite'] as EditType[]).map((ed) => (
-                <button key={ed} onClick={() => performEdit(ed)} className="px-2 py-1 rounded bg-[#21242c] hover:bg-[#2c303b] capitalize text-[11px]">{ed.replace(/-/g, ' ')}</button>
+                <button key={ed} onClick={() => performEdit(ed)} className="px-2 py-0.5 rounded bg-[#21242c] hover:bg-[#2c303b] capitalize text-[11px]">{ed.replace(/-/g, ' ')}</button>
               ))}
             </div>
             <div className="flex items-center gap-1">
               {(['ripple', 'roll', 'slip', 'slide'] as TrimMode[]).map((tm) => (
-                <button key={tm} onClick={() => setTrimMode(tm)} className={trimMode === tm ? 'px-2 py-1 rounded bg-slate-700 capitalize text-[11px]' : 'px-2 py-1 rounded bg-[#1d2027] text-stone-400 capitalize text-[11px]'}>{tm}</button>
+                <button key={tm} onClick={() => setTrimMode(tm)} className={trimMode === tm ? 'px-2 py-0.5 rounded bg-slate-700 capitalize text-[11px]' : 'px-2 py-0.5 rounded bg-[#1d2027] text-stone-400 capitalize text-[11px]'}>{tm}</button>
               ))}
             </div>
           </div>
 
-          <div className="h-60 bg-[#14161b] p-3 overflow-y-auto text-xs">
-            {workspace === 'colour' && <ColourWorkspace grade={activeGrade} scopes={scopes} onChange={updateGrade} />}
-            {workspace === 'effects' && (
-              <EffectsWorkspace
-                nodes={project.compNodes}
-                onChangeNodes={(compNodes) => runCommand('Update Nodes', (p) => ({ ...p, compNodes }))}
+          <div className="h-64 bg-[#14161b] p-2.5 overflow-y-auto text-xs">
+            {(workspace === 'library' || workspace === 'photo') && (
+              <LibraryPhotoAIWorkspace
+                mode={workspace}
+                project={project}
+                selectedMedia={selectedMedia}
+                onSelectMedia={setSelectedMediaId}
+                onUpdateProject={runCommand}
+                onAssembleFromTranscript={(segs) => {
+                  if (!selectedMedia || !segs.length) return;
+                  let cursor = 0;
+                  const newClips: Clip[] = segs.map((s, idx) => {
+                    const c: Clip = {
+                      id: 'ai-cut-' + idx + '-' + Date.now(),
+                      mediaId: selectedMedia.id,
+                      timelineStart: cursor,
+                      sourceIn: s.startFrame,
+                      sourceOut: s.endFrame,
+                      speed: 1,
+                      speedCurve: [],
+                      retimeMode: 'nearest',
+                      transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 },
+                      opacity: 1,
+                      blendMode: 'normal',
+                      volumeDb: 0,
+                      pan: 0,
+                      pitchSemitones: 0,
+                      effects: [],
+                      keyframes: [],
+                      gradeId: 'default',
+                      linkedClipId: null,
+                    };
+                    cursor += Math.max(1, s.endFrame - s.startFrame);
+                    return c;
+                  });
+                  runCommand('Assemble AI Cut', (p) => ({
+                    ...p,
+                    timelines: p.timelines.map((tl) => tl.id === activeTimeline.id ? { ...tl, tracks: tl.tracks.map((tr) => tr.id === 'v1' ? { ...tr, clips: newClips } : tr) } : tl),
+                  }));
+                  setWorkspace('edit');
+                }}
               />
             )}
+            {(workspace === 'edit' || workspace === 'quick-cut') && (
+              <EditAndQuickCutWorkspace
+                project={project}
+                timeline={activeTimeline}
+                playhead={playhead}
+                trimMode={trimMode}
+                isQuickCut={workspace === 'quick-cut'}
+                onSeek={setPlayhead}
+                onUpdateTimeline={(lbl, fn) => runCommand(lbl, (p) => ({ ...p, timelines: p.timelines.map((tl) => tl.id === activeTimeline.id ? fn(tl) : tl) }))}
+              />
+            )}
+
+            {workspace === 'colour' && <ColourWorkspace grade={activeGrade} scopes={scopes} onChange={(patch) => runCommand('Grade', (p) => ({ ...p, grades: { ...p.grades, default: { ...activeGrade, ...patch } } }))} />}
+            {workspace === 'effects' && <EffectsWorkspace nodes={project.compNodes} onChangeNodes={(compNodes) => runCommand('Nodes', (p) => ({ ...p, compNodes }))} />}
             {workspace === 'audio' && (
               <AudioWorkspace
                 tracks={activeTimeline.tracks}
                 buses={activeTimeline.buses}
                 lufs={lufs}
-                onToggleTrackFlag={(tid, flag) =>
-                  runCommand('Toggle Track', (p) => ({
-                    ...p,
-                    timelines: p.timelines.map((tl) =>
-                      tl.id === activeTimeline.id
-                        ? { ...tl, tracks: tl.tracks.map((tr) => (tr.id === tid ? { ...tr, [flag]: !tr[flag] } : tr)) }
-                        : tl
-                    ),
-                  }))
-                }
+                onToggleTrackFlag={(tid, flag) => runCommand('Track Flag', (p) => ({ ...p, timelines: p.timelines.map((tl) => tl.id === activeTimeline.id ? { ...tl, tracks: tl.tracks.map((tr) => tr.id === tid ? { ...tr, [flag]: !tr[flag] } : tr) } : tl) }))}
               />
             )}
             {workspace === 'export' && (
-              <div className="flex items-center gap-3">
-                <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineEDL(activeTimeline, project.settings.frameRate)], { type: 'text/plain' })); a.download = 'openreel.edl'; a.click(); }} className="px-3 py-1.5 rounded bg-slate-700 hover:bg-slate-600">Export EDL</button>
-                <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineSRT(activeTimeline, project.settings.frameRate)], { type: 'text/plain' })); a.download = 'openreel.srt'; a.click(); }} className="px-3 py-1.5 rounded bg-[#21242c] hover:bg-[#2b2f3a]">Export SRT</button>
-                <button disabled className="px-3 py-1.5 rounded bg-[#101216] text-stone-500 cursor-not-allowed">External SDI/HDMI Deck Output (Not built yet)</button>
-              </div>
-            )}
-            {workspace !== 'colour' && workspace !== 'effects' && workspace !== 'audio' && workspace !== 'export' && (
-              <div className="space-y-1.5">
-                {activeTimeline.tracks.map((tr) => (
-                  <div key={tr.id} className="h-9 bg-[#1a1d24] border border-[#252832] rounded flex items-center relative overflow-hidden">
-                    <div className="w-16 px-2 font-mono text-[11px] text-stone-400 border-r border-[#252832]">{tr.name}</div>
-                    <div className="flex-1 h-full relative">
-                      {tr.clips.map((c) => (
-                        <div key={c.id} style={{ left: (c.timelineStart * 2) + 'px', width: Math.max(24, clipDuration(c) * 2) + 'px' }} className="absolute top-0 bottom-0 bg-slate-700/80 border border-slate-400/50 rounded px-1.5 flex items-center text-[10px] truncate">
-                          {c.id}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button onClick={() => startVideoRender(1920, 1080, '1080p')} disabled={exportPct !== null} className="px-3 py-1.5 rounded bg-slate-700 hover:bg-slate-600 font-medium">Render 1080p WebM</button>
+                  <button onClick={() => startVideoRender(1080, 1920, 'vertical-9x16')} disabled={exportPct !== null} className="px-3 py-1.5 rounded bg-[#21242c] hover:bg-[#2b2f3a]">Vertical 9:16</button>
+                  <button onClick={() => startVideoRender(1080, 1080, 'square-1x1')} disabled={exportPct !== null} className="px-3 py-1.5 rounded bg-[#21242c] hover:bg-[#2b2f3a]">Square 1:1</button>
+                  {exportPct !== null && <button onClick={() => exportAbortRef.current?.abort()} className="px-3 py-1.5 rounded bg-rose-800 text-white">Cancel Render ({exportPct}%)</button>}
+                </div>
+                <div className="flex items-center gap-4 text-[11px] text-stone-300">
+                  <label className="flex items-center gap-1.5"><input type="checkbox" checked={burnSubs} onChange={(e) => setBurnSubs(e.target.checked)} /> Burn-in Subtitles</label>
+                  <label className="flex items-center gap-1.5"><input type="checkbox" checked={labelFaceAI} onChange={(e) => setLabelFaceAI(e.target.checked)} /> Label AI Face Modifications</label>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-[#252832]">
+                  <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineFCPXML(activeTimeline, project.settings.frameRate)], { type: 'application/xml' })); a.download = 'openreel.fcpxml'; a.click(); }} className="px-2.5 py-1 rounded bg-[#21242c] hover:bg-[#2b2f3a]">Export FCPXML</button>
+                  <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineOTIO(activeTimeline, project.settings.frameRate)], { type: 'application/json' })); a.download = 'openreel.otio'; a.click(); }} className="px-2.5 py-1 rounded bg-[#21242c] hover:bg-[#2b2f3a]">Export OpenTimelineIO</button>
+                  <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineEDL(activeTimeline, project.settings.frameRate)], { type: 'text/plain' })); a.download = 'openreel.edl'; a.click(); }} className="px-2.5 py-1 rounded bg-[#21242c] hover:bg-[#2b2f3a]">Export EDL</button>
+                  <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineSRT(activeTimeline, project.settings.frameRate)], { type: 'text/plain' })); a.download = 'openreel.srt'; a.click(); }} className="px-2.5 py-1 rounded bg-[#21242c] hover:bg-[#2b2f3a]">Export SRT</button>
+                  <button disabled className="px-2.5 py-1 rounded bg-[#101216] text-stone-500 cursor-not-allowed">External SDI/HDMI Deck Output (Not built yet)</button>
+                </div>
               </div>
             )}
           </div>
@@ -308,11 +387,7 @@ export const OpenReelShell: React.FC = () => {
           ['audio', 'Audio'],
           ['export', 'Export'],
         ] as [WorkspaceId, string][]).map(([id, label]) => (
-          <button
-            key={id}
-            onClick={() => setWorkspace(id)}
-            className={workspace === id ? 'px-3 py-1 rounded bg-slate-700 text-stone-100 font-medium' : 'px-3 py-1 rounded text-stone-400 hover:text-stone-200 hover:bg-[#22252e]'}
-          >
+          <button key={id} onClick={() => setWorkspace(id)} className={workspace === id ? 'px-3 py-1 rounded bg-slate-700 text-stone-100 font-medium' : 'px-3 py-1 rounded text-stone-400 hover:text-stone-200 hover:bg-[#22252e]'}>
             {label}
           </button>
         ))}

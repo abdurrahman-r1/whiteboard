@@ -131,3 +131,64 @@ export function exportTimelineSRT(timeline: Timeline, rate: RationalFrameRate): 
     })
     .join('\n\n');
 }
+
+export function exportTimelineFCPXML(timeline: Timeline, rate: RationalFrameRate): string {
+  const v1 = timeline.tracks.find((t) => t.type === 'video');
+  const clipsXml = (v1?.clips || [])
+    .map(
+      (c) =>
+        '          <asset-clip name="' +
+        c.id +
+        '" offset="' +
+        c.timelineStart +
+        '/' +
+        rate.num +
+        's" duration="' +
+        (c.sourceOut - c.sourceIn) +
+        '/' +
+        rate.num +
+        's" start="' +
+        c.sourceIn +
+        '/' +
+        rate.num +
+        's" />'
+    )
+    .join('\n');
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<fcpxml version="1.11">',
+    '  <resources><format id="r1" frameDuration="' + rate.den + '/' + rate.num + 's" width="1920" height="1080" /></resources>',
+    '  <library><event name="OpenReel Export"><project name="' + timeline.name + '">',
+    '    <sequence format="r1"><spine>',
+    clipsXml,
+    '    </spine></sequence>',
+    '  </project></event></library>',
+    '</fcpxml>',
+  ].join('\n');
+}
+
+export function exportTimelineOTIO(timeline: Timeline, rate: RationalFrameRate): string {
+  const fps = rate.num / Math.max(1, rate.den);
+  const otio = {
+    OTIO_SCHEMA: 'Timeline.1',
+    name: timeline.name,
+    tracks: {
+      OTIO_SCHEMA: 'Stack.1',
+      children: timeline.tracks.map((tr) => ({
+        OTIO_SCHEMA: 'Track.1',
+        name: tr.name,
+        kind: tr.type === 'audio' ? 'Audio' : 'Video',
+        children: tr.clips.map((c) => ({
+          OTIO_SCHEMA: 'Clip.2',
+          name: c.id,
+          source_range: {
+            OTIO_SCHEMA: 'TimeRange.1',
+            start_time: { OTIO_SCHEMA: 'RationalTime.1', value: c.sourceIn, rate: fps },
+            duration: { OTIO_SCHEMA: 'RationalTime.1', value: c.sourceOut - c.sourceIn, rate: fps },
+          },
+        })),
+      })),
+    },
+  };
+  return JSON.stringify(otio, null, 2);
+}

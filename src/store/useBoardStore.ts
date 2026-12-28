@@ -26,10 +26,10 @@ export const DEFAULT_SHORTCUTS: Record<string, ShortcutConfig> = {
   text: { key: 't', enabled: true, label: 'Body Text' },
   eyedropper: { key: 'i', enabled: true, label: 'Eyedropper' },
   snap: { key: 'x', enabled: true, label: 'Toggle Snap to Grid' },
-  paper: { key: 'alt+b', enabled: true, label: 'Change Background Colour' },
-  grid: { key: 'alt+g', enabled: true, label: 'Cycle Grid Mode' },
-  table: { key: 'alt+t', enabled: true, label: 'Insert Table' },
-  chart: { key: 'alt+c', enabled: true, label: 'Insert Chart' },
+  paper: { key: 'g>b', enabled: true, label: 'Change Background Colour' },
+  grid: { key: 'g>g', enabled: true, label: 'Cycle Grid Mode' },
+  table: { key: 'i>t', enabled: true, label: 'Insert Table' },
+  chart: { key: 'i>c', enabled: true, label: 'Insert Chart' },
   layers: { key: 'alt+l', enabled: true, label: 'Toggle Layers Drawer' },
   ai: { key: 'alt+a', enabled: true, label: 'Toggle AI Copilot' },
   gallery: { key: 'alt+s', enabled: true, label: 'Saved Canvases Gallery' },
@@ -51,7 +51,7 @@ export const UI_THEMES: Record<PaperTheme, { panel: string; card: string; sub: s
   dark: { panel: 'bg-[#161618]/95 shadow-[0_10px_34px_rgba(0,0,0,0.55)]', card: 'bg-[#202024]', sub: 'bg-[#101012]', text: 'text-[#f4f4f6]', muted: 'text-[#9898a2]', border: 'border-[#2c2c32]' },
 };
 
-const KEYS_STORAGE = 'whiteboard-keys-v6';
+const KEYS_STORAGE = 'whiteboard-keys-v7';
 const loadKeys = (): Record<string, ShortcutConfig> => {
   try {
     const raw = JSON.parse(localStorage.getItem(KEYS_STORAGE) || 'null');

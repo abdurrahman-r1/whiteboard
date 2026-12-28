@@ -38,6 +38,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const [splitScreen, setSplitScreen] = useState(false);
   const [safeGuides, setSafeGuides] = useState(true);
   const [showTransformBox, setShowTransformBox] = useState(true);
+  const [autoKey, setAutoKey] = useState(false);
   const [viewerGuides, setViewerGuides] = useState<{ x?: number; y?: number }>({});
   const [dualViewer, setDualViewer] = useState(false);
   const [renderTick, setRenderTick] = useState(0);
@@ -684,6 +685,13 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                     >
                       ◆ Key
                     </button>
+                    <button
+                      onClick={() => setAutoKey((v) => !v)}
+                      className={autoKey ? theme.btnActive : theme.btn}
+                      title="Auto-Key Stopwatch: automatically records keyframes whenever you drag or scale on the preview"
+                    >
+                      {autoKey ? '● Auto-Key' : '○ Auto-Key'}
+                    </button>
                     <button onClick={() => setShowTransformBox((v) => !v)} className={showTransformBox ? theme.btnActive : theme.btn} title="Toggle Interactive Scale & Rotate Handles">Box</button>
                     <button onClick={() => setSafeGuides((v) => !v)} className={safeGuides ? theme.btnActive : theme.btn}>Safe</button>
                     <button onClick={() => { setAnnotateMode((v) => !v); if (annotateMode) setAnnotations([]); }} className={annotateMode ? theme.btnActive : theme.btn}>
@@ -736,7 +744,17 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                             ...tl,
                             tracks: tl.tracks.map((tr) => tr.id !== activeTr.id ? tr : {
                               ...tr,
-                              clips: tr.clips.map((c) => c.id !== activeClip.id ? c : { ...c, transform: { ...c.transform, x: nx, y: ny } }),
+                              clips: tr.clips.map((c) => {
+                                if (c.id !== activeClip.id) return c;
+                                const nextKfs = autoKey
+                                  ? [
+                                      ...c.keyframes.filter((k) => !(k.frame === playhead && (k.property === 'x' || k.property === 'y'))),
+                                      { id: 'ak-x-' + playhead, property: 'x' as const, frame: playhead, value: nx, easing: 'ease' as const },
+                                      { id: 'ak-y-' + playhead, property: 'y' as const, frame: playhead, value: ny, easing: 'ease' as const },
+                                    ]
+                                  : c.keyframes;
+                                return { ...c, transform: { ...c.transform, x: nx, y: ny }, keyframes: nextKfs };
+                              }),
                             }),
                           }),
                         }));
@@ -773,7 +791,18 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                           ...tl,
                           tracks: tl.tracks.map((tr) => tr.id !== activeTr.id ? tr : {
                             ...tr,
-                            clips: tr.clips.map((c) => c.id !== activeClip.id ? c : { ...c, transform: { ...c.transform, ...patch } }),
+                            clips: tr.clips.map((c) => {
+                                if (c.id !== activeClip.id) return c;
+                                const nextTf = { ...c.transform, ...patch };
+                                const nextKfs = autoKey
+                                  ? [
+                                      ...c.keyframes.filter((k) => !(k.frame === playhead && ['scaleX', 'scaleY'].includes(k.property))),
+                                      { id: 'ak-sx-' + playhead, property: 'scaleX' as const, frame: playhead, value: nextTf.scaleX, easing: 'ease' as const },
+                                      { id: 'ak-sy-' + playhead, property: 'scaleY' as const, frame: playhead, value: nextTf.scaleY, easing: 'ease' as const },
+                                    ]
+                                  : c.keyframes;
+                                return { ...c, transform: nextTf, keyframes: nextKfs };
+                              }),
                           }),
                         }),
                       }));

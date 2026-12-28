@@ -600,7 +600,22 @@ export const EditAndQuickCutWorkspace: React.FC<{
                             })()}
                           </div>
                         ) : (
-                          <div className={`h-[2px] w-full rounded-full ${tr.type === 'video' ? 'bg-sky-400/55' : 'bg-indigo-400/55'}`} />
+                          <div className="relative w-full h-2 flex items-center">
+                            <div className={`h-[2px] w-full rounded-full ${tr.type === 'video' ? 'bg-sky-400/55' : 'bg-indigo-400/55'}`} />
+                            {Array.from(new Set(c.keyframes.map((k) => k.frame))).map((kfFrame) => {
+                              const offsetPx = (kfFrame - c.timelineStart) * timelineScale;
+                              if (offsetPx < 0 || offsetPx > dur * timelineScale) return null;
+                              return (
+                                <button
+                                  key={kfFrame}
+                                  onClick={(e) => { e.stopPropagation(); onSeek(kfFrame); setSelectedClipId(c.id); }}
+                                  title={`Jump to Keyframe @ f${kfFrame}`}
+                                  style={{ left: offsetPx }}
+                                  className="absolute -translate-x-1/2 w-2 h-2 rotate-45 bg-amber-300 border border-zinc-950 hover:scale-125 transition-transform z-20"
+                                />
+                              );
+                            })}
+                          </div>
                         )}
                       </div>
                       <button
@@ -628,6 +643,41 @@ export const EditAndQuickCutWorkspace: React.FC<{
                         className="w-1.5 h-full bg-white/25 hover:bg-amber-400 cursor-ew-resize z-10 shrink-0"
                       />
                     </div>
+                  );
+                })}
+                {tr.transitions.map((trans) => {
+                  const types = ['dissolve', 'wipe', 'iris', 'smooth-cut'] as const;
+                  const nextType = types[(types.indexOf(trans.type as typeof types[number]) + 1) % types.length];
+                  return (
+                    <button
+                      key={trans.id}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onUpdateTimeline('Cycle Transition', (tl) => ({
+                          ...tl,
+                          tracks: tl.tracks.map((t) =>
+                            t.id !== tr.id
+                              ? t
+                              : { ...t, transitions: t.transitions.map((x) => (x.id === trans.id ? { ...x, type: nextType } : x)) }
+                          ),
+                        }));
+                      }}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onUpdateTimeline('Remove Transition', (tl) => ({
+                          ...tl,
+                          tracks: tl.tracks.map((t) =>
+                            t.id !== tr.id ? t : { ...t, transitions: t.transitions.filter((x) => x.id !== trans.id) }
+                          ),
+                        }));
+                      }}
+                      title={`Transition: ${trans.type} (${trans.durationFrames}f) — Click to cycle, Right-click to remove`}
+                      style={{ left: Math.max(2, (trans.cutFrame - trans.durationFrames / 2) * timelineScale), width: Math.max(28, trans.durationFrames * timelineScale) }}
+                      className={`absolute top-1/2 -translate-y-1/2 h-4 px-1 ${theme.radiusSm} bg-amber-400/90 text-zinc-950 font-mono text-[8px] font-bold uppercase tracking-tighter flex items-center justify-center shadow z-20 hover:bg-amber-300 truncate`}
+                    >
+                      {trans.type.slice(0, 4)} {trans.durationFrames}f
+                    </button>
                   );
                 })}
               </div>

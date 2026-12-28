@@ -91,6 +91,10 @@ export const CommandPalette: React.FC<{
         const vis = new Set(wb.layers.filter((l) => l.visible).map((l) => l.id));
         wb.set({ tool: 'cursor', selectedIds: wb.elements.filter((el) => vis.has(el.layerId)).map((el) => el.id) });
       } },
+      { id: 'st-theme-toggle', label: 'Appearance: Toggle Precision / Modern Theme', group: 'Appearance', run: () => {
+        const cur = localStorage.getItem('openreel-studio-theme-v1');
+        setThemeId(cur === 'capcut' ? 'resolve' : 'capcut');
+      } },
       { id: 'wb-export-json', label: 'Whiteboard: Save Project Backup (.json)', group: 'Whiteboard', run: () => {
         onSwitchMode('whiteboard');
         const a = document.createElement('a');

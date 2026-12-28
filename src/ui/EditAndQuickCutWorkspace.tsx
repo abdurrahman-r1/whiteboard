@@ -1,3 +1,4 @@
+import { defaultLocalAIService, type TranscriptSegment } from '../ai/aiPipeline';
 import { StabilizeAndLookPanel } from "./StabilizeAndLookPanel";
 import { SourceTapeAndCollabBar } from "./SourceTapeAndCollabBar";
 import { ABCutTrimmerModal } from "./ABCutTrimmerModal";
@@ -529,6 +530,47 @@ export const EditAndQuickCutWorkspace: React.FC<{
                 }}
               />
             </label>
+            <button
+              onClick={async () => {
+                const targetMedia = (selectedClip ? project.media.find((m) => m.id === selectedClip.mediaId) : null) || project.media[0];
+                if (!targetMedia) return;
+                const segs = await defaultLocalAIService.transcribeMedia(targetMedia, () => {}, new AbortController().signal);
+                if (!segs.length) return;
+                const capClips: Clip[] = segs.map((s: TranscriptSegment, idx: number) => ({
+                  id: 'autocap-' + idx + '-' + Date.now(),
+                  mediaId: 'subtitle',
+                  timelineStart: s.startFrame,
+                  sourceIn: 0,
+                  sourceOut: Math.max(12, s.endFrame - s.startFrame),
+                  speed: 1,
+                  speedCurve: [],
+                  retimeMode: 'nearest',
+                  transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 },
+                  opacity: 1,
+                  blendMode: 'normal',
+                  volumeDb: 0,
+                  pan: 0,
+                  pitchSemitones: 0,
+                  effects: [],
+                  keyframes: [],
+                  gradeId: null,
+                  linkedClipId: null,
+                  titleText: s.text,
+                }));
+                onUpdateTimeline('Auto-Generate Captions', (tl) => ({
+                  ...tl,
+                  tracks: tl.tracks.map((tr) =>
+                    tr.type !== 'subtitle'
+                      ? tr
+                      : { ...tr, clips: sortAndValidateTrackClips([...tr.clips, ...capClips]) }
+                  ),
+                }));
+              }}
+              className={`px-2 py-0.5 ${theme.btn} text-[11px]`}
+              title="Auto-Generate Timed Captions onto S1 Track"
+            >
+              Auto-Captions
+            </button>
             <select
               onChange={(e) => {
                 const tType = e.target.value as any;

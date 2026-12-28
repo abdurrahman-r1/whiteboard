@@ -133,6 +133,7 @@ interface BoardState {
   shortcutsOpen: boolean;
   layersOpen: boolean;
   aiOpen: boolean;
+  minimapOpen: boolean;
   galleryOpen: boolean;
   videoOpen: boolean;
   boardId: string;
@@ -221,6 +222,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   shortcutsOpen: false,
   layersOpen: false,
   aiOpen: false,
+  minimapOpen: true,
   galleryOpen: false,
   videoOpen: false,
   boardId: 'default-board',

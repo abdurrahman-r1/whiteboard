@@ -283,6 +283,7 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
       if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? st.redo() : st.undo(); }
       else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); st.redo(); }
       else if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); st.duplicateSelected(); }
+      else if (!e.ctrlKey && !e.metaKey && !e.altKey && k === 'm') { e.preventDefault(); st.set({ minimapOpen: !st.minimapOpen }); }
       else if ((e.ctrlKey || e.metaKey) && k === 'a') {
         e.preventDefault();
         const vis = new Set(st.layers.filter((l) => l.visible).map((l) => l.id));

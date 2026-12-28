@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { Map as MapIcon, X } from 'lucide-react';
 import { UI_THEMES, useBoardStore } from '../store/useBoardStore';
 import { getBounds } from '../utils/render';
 
@@ -8,8 +9,8 @@ export const CanvasMinimap: React.FC = () => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [dragging, setDragging] = useState(false);
 
-  const W = 176;
-  const H = 112;
+  const W = 168;
+  const H = 104;
 
   const scene = useMemo(() => {
     const vw = window.innerWidth / s.camera.zoom;
@@ -50,6 +51,21 @@ export const CanvasMinimap: React.FC = () => {
     return { boxes, minX, minY, scale, offX, offY, vx, vy, vw, vh, toMini };
   }, [s.elements, s.camera]);
 
+  if (!s.minimapOpen) {
+    return (
+      <button
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => s.set({ minimapOpen: true })}
+        title="Show Minimap (M)"
+        className={`fixed top-14 right-3 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border ${th.border} ${th.panel} ${th.text} backdrop-blur-xl shadow-md hover:border-[#d97757] text-[11px] font-medium transition-colors`}
+      >
+        <MapIcon size={13} className="text-[#d97757]" />
+        <span>Map</span>
+        <kbd className={`text-[10px] font-mono ${th.muted}`}>M</kbd>
+      </button>
+    );
+  }
+
   const panToClient = (clientX: number, clientY: number) => {
     const rect = svgRef.current?.getBoundingClientRect();
     if (!rect) return;
@@ -73,9 +89,20 @@ export const CanvasMinimap: React.FC = () => {
   return (
     <div
       onPointerDown={(e) => e.stopPropagation()}
-      className={`fixed bottom-3 right-3 z-20 rounded-xl border ${th.border} ${th.panel} backdrop-blur-xl p-1.5 shadow-lg select-none`}
-      title="Minimap — Click or drag to navigate canvas"
+      className={`fixed top-14 right-3 z-20 rounded-xl border ${th.border} ${th.panel} backdrop-blur-xl p-1.5 shadow-lg select-none`}
     >
+      <div className="flex items-center justify-between px-1 pb-1 text-[10px]">
+        <span className={`font-medium flex items-center gap-1 ${th.muted}`}>
+          <MapIcon size={11} className="text-[#d97757]" /> Minimap <kbd className="font-mono opacity-75">(M)</kbd>
+        </span>
+        <button
+          onClick={() => s.set({ minimapOpen: false })}
+          title="Hide Minimap (M)"
+          className={`p-0.5 rounded hover:bg-black/10 ${th.muted}`}
+        >
+          <X size={11} />
+        </button>
+      </div>
       <svg
         ref={svgRef}
         width={W}

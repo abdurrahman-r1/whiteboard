@@ -411,82 +411,167 @@ export const getHybridBrain = () => (sharedBrain ??= new HybridBayesianNetwork()
 export type StrokeShapeClass = 'rect' | 'circle' | 'diamond' | 'triangle' | 'arrow' | 'none';
 const STROKE_CLASSES: StrokeShapeClass[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'none'];
 
+function resampleArcLength(pts: number[][], count = 16): [number, number][] {
+  if (pts.length === 0) return Array.from({ length: count }, () => [0, 0]);
+  if (pts.length === 1) return Array.from({ length: count }, () => [pts[0][0], pts[0][1]]);
+
+  const cumLen = [0];
+  for (let i = 1; i < pts.length; i++) {
+    cumLen.push(cumLen[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  }
+  const total = cumLen[cumLen.length - 1];
+  if (total < 1e-4) return Array.from({ length: count }, () => [pts[0][0], pts[0][1]]);
+
+  const out: [number, number][] = [];
+  let seg = 0;
+  for (let k = 0; k < count; k++) {
+    const target = (k / (count - 1)) * total;
+    while (seg < cumLen.length - 2 && cumLen[seg + 1] < target) seg++;
+    const segLen = Math.max(1e-6, cumLen[seg + 1] - cumLen[seg]);
+    const t = Math.max(0, Math.min(1, (target - cumLen[seg]) / segLen));
+    out.push([
+      pts[seg][0] + (pts[seg + 1][0] - pts[seg][0]) * t,
+      pts[seg][1] + (pts[seg + 1][1] - pts[seg][1]) * t,
+    ]);
+  }
+  return out;
+}
+
 export class OnlineStrokeBackpropNet {
-  private w1 = new Float32Array(24 * 32);
-  private b1 = new Float32Array(24);
-  private w2 = new Float32Array(6 * 24);
+  private w1 = new Float32Array(28 * 38);
+  private b1 = new Float32Array(28);
+  private w2 = new Float32Array(6 * 28);
   private b2 = new Float32Array(6);
 
   constructor() {
     let seed = 9001;
     const rand = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
-      return (seed / 4294967296 - 0.5) * 0.3;
+      return (seed / 4294967296 - 0.5) * 0.28;
     };
     for (let i = 0; i < this.w1.length; i++) this.w1[i] = rand();
     for (let i = 0; i < this.w2.length; i++) this.w2[i] = rand();
 
-    // Pretrain on synthetic normalized stroke geometries (16 resampled (x,y) pairs -> 32 features)
     const genPoly = (verts: [number, number][], close = true) => {
       const pts: number[][] = [];
       const segs = close ? verts.length : verts.length - 1;
       for (let s = 0; s < segs; s++) {
         const [x0, y0] = verts[s];
         const [x1, y1] = verts[(s + 1) % verts.length];
-        for (let k = 0; k < 6; k++) {
-          const t = k / 6;
+        for (let k = 0; k <= 8; k++) {
+          const t = k / 8;
           pts.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]);
         }
       }
       return pts;
     };
-    const circlePts = Array.from({ length: 24 }, (_, i) => {
-      const a = (i / 24) * Math.PI * 2;
+    const circlePts = Array.from({ length: 33 }, (_, i) => {
+      const a = (i / 32) * Math.PI * 2;
       return [0.5 + 0.45 * Math.cos(a), 0.5 + 0.45 * Math.sin(a)];
     });
+    const squigglePts = Array.from({ length: 32 }, (_, i) => {
+      const t = i / 31;
+      return [0.1 + 0.8 * t, 0.5 + 0.35 * Math.sin(t * Math.PI * 5)];
+    });
+    const openCurvePts = Array.from({ length: 20 }, (_, i) => {
+      const a = -Math.PI * 0.7 + (i / 19) * Math.PI * 1.3;
+      return [0.5 + 0.4 * Math.cos(a), 0.5 + 0.4 * Math.sin(a)];
+    });
+
     const samples: { pts: number[][]; cls: StrokeShapeClass }[] = [
       { pts: genPoly([[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]]), cls: 'rect' },
+      { pts: genPoly([[0.1, 0.9], [0.1, 0.1], [0.9, 0.1], [0.9, 0.9]]), cls: 'rect' },
       { pts: circlePts, cls: 'circle' },
+      { pts: [...circlePts].reverse(), cls: 'circle' },
       { pts: genPoly([[0.5, 0.05], [0.95, 0.5], [0.5, 0.95], [0.05, 0.5]]), cls: 'diamond' },
       { pts: genPoly([[0.5, 0.08], [0.92, 0.9], [0.08, 0.9]]), cls: 'triangle' },
+      { pts: genPoly([[0.08, 0.9], [0.5, 0.08], [0.92, 0.9]]), cls: 'triangle' },
       { pts: genPoly([[0.1, 0.5], [0.9, 0.5]], false), cls: 'arrow' },
       { pts: genPoly([[0.1, 0.9], [0.9, 0.1]], false), cls: 'arrow' },
+      { pts: squigglePts, cls: 'none' },
+      { pts: openCurvePts, cls: 'none' },
     ];
-    for (let ep = 0; ep < 90; ep++) {
-      for (const sm of samples) this.train(sm.pts, sm.cls, 0.06);
+    for (let ep = 0; ep < 110; ep++) {
+      for (const sm of samples) this.train(sm.pts, sm.cls, 0.05);
     }
   }
 
-  public extractFeatures(pts: number[][]): Float32Array {
-    const feat = new Float32Array(32);
-    if (pts.length < 2) return feat;
+  private computeStats(pts: number[][]) {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const [x, y] of pts) {
+    let pathLen = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const [x, y] = pts[i];
       if (x < minX) minX = x; if (x > maxX) maxX = x;
       if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (i > 0) pathLen += Math.hypot(x - pts[i - 1][0], y - pts[i - 1][1]);
     }
     const w = Math.max(1e-3, maxX - minX);
     const h = Math.max(1e-3, maxY - minY);
-    for (let i = 0; i < 16; i++) {
-      const idx = Math.min(pts.length - 1, Math.floor((i / 15) * (pts.length - 1)));
-      feat[i * 2] = (pts[idx][0] - minX) / w - 0.5;
-      feat[i * 2 + 1] = (pts[idx][1] - minY) / h - 0.5;
+    const diag = Math.hypot(w, h);
+    const endDist = Math.hypot(pts[pts.length - 1][0] - pts[0][0], pts[pts.length - 1][1] - pts[0][1]);
+    const closureRatio = endDist / Math.max(1e-3, diag);
+    const straightness = endDist / Math.max(1e-3, pathLen);
+
+    const sampled = resampleArcLength(pts, 16);
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    let radMean = 0;
+    const radii: number[] = [];
+    let boxAlign = 0;
+    for (const [sx, sy] of sampled) {
+      const r = Math.hypot((sx - cx) / (w / 2), (sy - cy) / (h / 2));
+      radii.push(r);
+      radMean += r;
+      const dx = Math.min(Math.abs(sx - minX), Math.abs(sx - maxX)) / w;
+      const dy = Math.min(Math.abs(sy - minY), Math.abs(sy - maxY)) / h;
+      boxAlign += Math.min(dx, dy);
     }
+    radMean /= sampled.length;
+    const radialStd = Math.sqrt(radii.reduce((acc, r) => acc + (r - radMean) ** 2, 0) / radii.length);
+    const boxErr = boxAlign / sampled.length;
+
+    let totalTurn = 0;
+    for (let i = 1; i < sampled.length - 1; i++) {
+      const a1 = Math.atan2(sampled[i][1] - sampled[i - 1][1], sampled[i][0] - sampled[i - 1][0]);
+      const a2 = Math.atan2(sampled[i + 1][1] - sampled[i][1], sampled[i + 1][0] - sampled[i][0]);
+      let d = a2 - a1;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      totalTurn += Math.abs(d);
+    }
+
+    return { minX, minY, w, h, diag, closureRatio, straightness, radialStd, boxErr, totalTurn, sampled };
+  }
+
+  public extractFeatures(pts: number[][]): Float32Array {
+    const feat = new Float32Array(38);
+    if (pts.length < 2) return feat;
+    const st = this.computeStats(pts);
+    for (let i = 0; i < 16; i++) {
+      feat[i * 2] = (st.sampled[i][0] - st.minX) / st.w - 0.5;
+      feat[i * 2 + 1] = (st.sampled[i][1] - st.minY) / st.h - 0.5;
+    }
+    feat[32] = Math.min(1, st.closureRatio);
+    feat[33] = Math.min(1, st.straightness);
+    feat[34] = Math.min(1, st.radialStd * 3);
+    feat[35] = Math.min(1, st.boxErr * 4);
+    feat[36] = Math.min(1, st.totalTurn / (Math.PI * 3));
+    feat[37] = st.w / (st.w + st.h);
     return feat;
   }
 
   private forward(x: Float32Array) {
-    const h = new Float32Array(24);
-    for (let i = 0; i < 24; i++) {
+    const h = new Float32Array(28);
+    for (let i = 0; i < 28; i++) {
       let s = this.b1[i];
-      for (let j = 0; j < 32; j++) s += this.w1[i * 32 + j] * x[j];
+      for (let j = 0; j < 38; j++) s += this.w1[i * 38 + j] * x[j];
       h[i] = Math.max(0, s);
     }
     const logits = new Float32Array(6);
     let maxL = -Infinity;
     for (let i = 0; i < 6; i++) {
       let s = this.b2[i];
-      for (let j = 0; j < 24; j++) s += this.w2[i * 24 + j] * h[j];
+      for (let j = 0; j < 28; j++) s += this.w2[i * 28 + j] * h[j];
       logits[i] = s;
       if (s > maxL) maxL = s;
     }
@@ -497,33 +582,48 @@ export class OnlineStrokeBackpropNet {
     return { h, probs };
   }
 
-  public train(pts: number[][], label: StrokeShapeClass, lr = 0.04) {
+  public train(pts: number[][], label: StrokeShapeClass, lr = 0.035) {
     const target = STROKE_CLASSES.indexOf(label);
     if (target < 0) return;
     const x = this.extractFeatures(pts);
     const { h, probs } = this.forward(x);
     const dZ2 = probs.map((p, i) => p - (i === target ? 1 : 0));
-    const dH = new Float32Array(24);
+    const dH = new Float32Array(28);
     for (let i = 0; i < 6; i++) {
-      for (let j = 0; j < 24; j++) {
-        dH[j] += dZ2[i] * this.w2[i * 24 + j];
-        this.w2[i * 24 + j] -= lr * dZ2[i] * h[j];
+      for (let j = 0; j < 28; j++) {
+        dH[j] += dZ2[i] * this.w2[i * 28 + j];
+        this.w2[i * 28 + j] -= lr * dZ2[i] * h[j];
       }
       this.b2[i] -= lr * dZ2[i];
     }
-    for (let j = 0; j < 24; j++) {
+    for (let j = 0; j < 28; j++) {
       if (h[j] <= 0) continue;
-      for (let k = 0; k < 32; k++) this.w1[j * 32 + k] -= lr * dH[j] * x[k];
+      for (let k = 0; k < 38; k++) this.w1[j * 38 + k] -= lr * dH[j] * x[k];
       this.b1[j] -= lr * dH[j];
     }
   }
 
   public predict(pts: number[][]): { shape: StrokeShapeClass; confidence: number } {
+    if (pts.length < 6) return { shape: 'none', confidence: 1 };
+    const st = this.computeStats(pts);
+    // Reject tiny strokes or messy multi-loop handwriting immediately
+    if (st.diag < 28 || st.totalTurn > Math.PI * 2.55) return { shape: 'none', confidence: 0.99 };
+    // Straight open line -> arrow
+    if (st.straightness > 0.94 && st.closureRatio > 0.65) return { shape: 'arrow', confidence: 0.95 };
+    // Non-straight open strokes (letters, curves) must NOT snap into closed shapes
+    if (st.closureRatio > 0.28) return { shape: 'none', confidence: 0.95 };
+
     const x = this.extractFeatures(pts);
     const { probs } = this.forward(x);
     let best = 0;
     for (let i = 1; i < 6; i++) if (probs[i] > probs[best]) best = i;
-    return { shape: STROKE_CLASSES[best], confidence: probs[best] };
+    const predicted = STROKE_CLASSES[best];
+    // Geometric tie-breaker between circle, rect, diamond, and triangle
+    if (predicted !== 'none' && probs[best] >= 0.78) {
+      if (st.radialStd < 0.11 && st.boxErr > 0.08) return { shape: 'circle', confidence: probs[best] };
+      if (st.boxErr < 0.075 && st.radialStd >= 0.11) return { shape: 'rect', confidence: probs[best] };
+    }
+    return { shape: predicted, confidence: probs[best] };
   }
 }
 

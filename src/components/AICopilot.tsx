@@ -52,7 +52,7 @@ export const AICopilot: React.FC = () => {
 
   if (!s.aiOpen) {
     return (
-      <div className="fixed bottom-36 right-3 z-20">
+      <div className="fixed bottom-4 right-4 z-20">
         <button
           onClick={() => s.set({ aiOpen: true })}
           className={`flex items-center gap-1.5 px-3 py-2 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-xl shadow-[0_6px_22px_rgba(0,0,0,0.12)] hover:border-[#d97757] active:scale-95 transition-all text-xs font-medium`}

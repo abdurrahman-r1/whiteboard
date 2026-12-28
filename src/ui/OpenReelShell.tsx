@@ -161,7 +161,8 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
     ctx.fillStyle = '#08090c';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    const videoTracks = [...activeTimeline.tracks.filter((t) => t.type === 'video' && !t.muted)].reverse();
+    const hasVideoSolo = activeTimeline.tracks.some((t) => t.type === 'video' && t.solo);
+    const videoTracks = [...activeTimeline.tracks.filter((t) => t.type === 'video' && !t.muted && (!hasVideoSolo || t.solo))].reverse();
     let drewAnyLayer = false;
 
     for (const tr of videoTracks) {
@@ -178,6 +179,8 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
 
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, opacity));
+      const bm = activeClip.blendMode as string;
+      ctx.globalCompositeOperation = bm === 'screen' ? 'screen' : bm === 'multiply' ? 'multiply' : bm === 'overlay' ? 'overlay' : bm === 'lighten' ? 'lighten' : bm === 'darken' ? 'darken' : 'source-over';
       ctx.translate(canvas.width / 2 + posX * (canvas.width / 1920), canvas.height / 2 + posY * (canvas.height / 1080));
       if (activeClip.transform.rotation) ctx.rotate((activeClip.transform.rotation * Math.PI) / 180);
       ctx.scale(scX, scY);
@@ -692,6 +695,81 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                       title="Auto-Key Stopwatch: automatically records keyframes whenever you drag or scale on the preview"
                     >
                       {autoKey ? '● Auto-Key' : '○ Auto-Key'}
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (!canvasRef.current) return;
+                        const dataUrl = canvasRef.current.toDataURL('image/png');
+                        const freezeId = 'freeze-' + Date.now();
+                        runCommand('Insert Freeze Frame', (p) => ({
+                          ...p,
+                          media: [
+                            ...p.media,
+                            {
+                              id: freezeId,
+                              binId: p.bins[0]?.id || 'bin-root',
+                              name: `Freeze @ f${playhead}.png`,
+                              path: `freeze-${playhead}.png`,
+                              type: 'image',
+                              objectUrl: dataUrl,
+                              width: 1920,
+                              height: 1080,
+                              durationFrames: 90,
+                              frameRate: p.settings.frameRate,
+                              timecodeStart: '00:00:00:00',
+                              channels: 0,
+                              sampleRate: 48000,
+                              metadata: { source: 'Program Monitor Freeze' },
+                              rating: 0,
+                              flag: 'none',
+                              colorLabel: 'sky',
+                              tags: ['freeze-frame'],
+                            },
+                          ],
+                          timelines: p.timelines.map((tl) =>
+                            tl.id !== activeTimeline.id
+                              ? tl
+                              : {
+                                  ...tl,
+                                  tracks: tl.tracks.map((tr) =>
+                                    tr.id !== 'v2'
+                                      ? tr
+                                      : {
+                                          ...tr,
+                                          clips: [
+                                            ...tr.clips,
+                                            {
+                                              id: 'clip-' + freezeId,
+                                              mediaId: freezeId,
+                                              timelineStart: playhead,
+                                              sourceIn: 0,
+                                              sourceOut: 90,
+                                              speed: 1,
+                                              speedCurve: [],
+                                              retimeMode: 'nearest',
+                                              transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 },
+                                              opacity: 1,
+                                              blendMode: 'normal',
+                                              volumeDb: 0,
+                                              pan: 0,
+                                              pitchSemitones: 0,
+                                              effects: [],
+                                              keyframes: [],
+                                              gradeId: null,
+                                              linkedClipId: null,
+                                              titleText: `Freeze f${playhead}`,
+                                            },
+                                          ],
+                                        }
+                                  ),
+                                }
+                          ),
+                        }));
+                      }}
+                      className={theme.btn}
+                      title="Capture current Program frame and drop 3s Freeze Frame onto V2"
+                    >
+                      Freeze
                     </button>
                     <button onClick={() => setShowTransformBox((v) => !v)} className={showTransformBox ? theme.btnActive : theme.btn} title="Toggle Interactive Scale & Rotate Handles">Box</button>
                     <button onClick={() => setSafeGuides((v) => !v)} className={safeGuides ? theme.btnActive : theme.btn}>Safe</button>

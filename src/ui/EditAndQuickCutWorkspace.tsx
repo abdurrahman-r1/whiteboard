@@ -814,6 +814,16 @@ export const EditAndQuickCutWorkspace: React.FC<{
                   <option value="optical-flow">Optical Flow</option>
                 </select>
               </label>
+              <label className="text-stone-400 col-span-2">Composite Blend Mode
+                <select value={selectedClip.blendMode || 'normal'} onChange={(e) => updateSelectedClip({ blendMode: e.target.value as any })} className={`w-full ${theme.input} px-1.5 py-0.5 mt-0.5`}>
+                  <option value="normal">Normal</option>
+                  <option value="screen">Screen (Add Light)</option>
+                  <option value="multiply">Multiply (Darken)</option>
+                  <option value="overlay">Overlay (Contrast)</option>
+                  <option value="lighten">Lighten</option>
+                  <option value="darken">Darken</option>
+                </select>
+              </label>
             </div>
             <div className="space-y-1">
               <div className="text-[10px] font-mono uppercase text-zinc-500">Keyframes @ f{playhead} ({selectedClip.keyframes.length})</div>

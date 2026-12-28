@@ -51,6 +51,9 @@ export const CommandPalette: React.FC<{
           return { ...el, x: 120 + (idx % cols) * 240, y: 120 + Math.floor(idx / cols) * 190 };
         });
       } },
+      { id: 'wb-laser', label: 'Whiteboard: Laser Pointer Tool (L)', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ tool: 'laser', selectedIds: [] }); } },
+      { id: 'wb-grp', label: 'Whiteboard: Group Selected Elements (Ctrl+G)', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.groupSelected(); } },
+      { id: 'wb-ungrp', label: 'Whiteboard: Ungroup Selected Elements (Ctrl+Shift+G)', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.ungroupSelected(); } },
       { id: 'wb-clear', label: 'Whiteboard: Clear Canvas', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.clearBoard(); } },
     ];
   }, [mode, onSwitchMode, setThemeId]);

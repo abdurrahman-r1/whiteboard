@@ -6,7 +6,8 @@ import React, { useState } from 'react';
 import { Lock, Unlock, Volume2, VolumeX, Flag, Sparkles, Grid, Scissors } from 'lucide-react';
 import { clipTimelineEnd, sortAndValidateTrackClips } from '../core/frameMath';
 import { type Project, type Timeline, type Clip } from '../core/types';
-import { clipDuration, formatTimecode } from '../core/frameMath';
+import { clipDuration, formatTimecode, fpsFloat } from '../core/frameMath';
+import { detectBeatFramesFromMedia } from '../engine/audioSync';
 import { applyTrimToTrack, type TrimMode } from '../core/timelineOps';
 
 export const EditAndQuickCutWorkspace: React.FC<{
@@ -118,8 +119,30 @@ export const EditAndQuickCutWorkspace: React.FC<{
             }))} className="px-2 py-0.5 rounded bg-[#232732] hover:bg-[#2d3240] flex items-center gap-1 text-[11px]" title="Split Clips at Playhead (B)">
               <Scissors className="w-3 h-3 text-amber-400" /> Split
             </button>
-            <button onClick={addMarkerAtPlayhead} className="px-2 py-0.5 rounded bg-[#232732] hover:bg-[#2d3240] flex items-center gap-1 text-[11px]">
+            <button onClick={addMarkerAtPlayhead} className="px-2 py-0.5 bg-[#1c2029] hover:bg-[#252a36] border border-[#282d3a] flex items-center gap-1 text-[11px]">
               <Flag className="w-3 h-3 text-sky-400" /> Marker
+            </button>
+            <button onClick={async () => {
+              const targetMedia = (selectedClip ? project.media.find((m) => m.id === selectedClip.mediaId) : null) || project.media[0];
+              const fps = fpsFloat(project.settings.frameRate);
+              const beats = await detectBeatFramesFromMedia(targetMedia?.objectUrl, fps, targetMedia?.durationFrames || 240);
+              onUpdateTimeline("Detect Audio Beats", (tl) => ({
+                ...tl,
+                markers: [
+                  ...tl.markers.filter((m) => !m.id.startsWith("beat-")),
+                  ...beats.map((frame, i) => ({
+                    id: "beat-" + frame + "-" + i,
+                    frame,
+                    durationFrames: 1,
+                    color: "#f59e0b",
+                    title: "Beat " + (i + 1),
+                    note: "Transient peak",
+                    keywords: ["beat"],
+                  })),
+                ],
+              }));
+            }} className="px-2 py-0.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-[11px]" title="Detect Audio Transients & Drop Beat Markers">
+              Auto-Beats
             </button>
             <button onClick={() => setMulticamOpen((v) => !v)} className={multicamOpen ? 'px-2 py-0.5 rounded bg-slate-700 text-stone-100 flex items-center gap-1 text-[11px]' : 'px-2 py-0.5 rounded bg-[#232732] text-stone-300 flex items-center gap-1 text-[11px]'}>
               <Grid className="w-3 h-3" /> Multicam (Cam {activeAngle})
@@ -345,14 +368,32 @@ export const EditAndQuickCutWorkspace: React.FC<{
                 </select>
               </label>
             </div>
-            <button
-              onClick={() => updateSelectedClip({
-                keyframes: [...selectedClip.keyframes, { id: 'kf-' + Date.now(), property: 'opacity', frame: playhead, value: selectedClip.opacity, easing: 'ease' }]
-              })}
-              className="w-full py-1 rounded bg-[#232732] hover:bg-[#2d3240] text-[11px] text-stone-200"
-            >
-              + Add Keyframe ({selectedClip.keyframes.length})
-            </button>
+            <div className="space-y-1">
+              <div className="text-[10px] font-mono uppercase text-zinc-500">Keyframes @ f{playhead} ({selectedClip.keyframes.length})</div>
+              <div className="grid grid-cols-4 gap-1">
+                {([
+                  ['x', 'Pos X', selectedClip.transform.x],
+                  ['y', 'Pos Y', selectedClip.transform.y],
+                  ['scaleX', 'Scale', selectedClip.transform.scaleX],
+                  ['opacity', 'Alpha', selectedClip.opacity],
+                ] as const).map(([prop, lbl, val]) => (
+                  <button
+                    key={prop}
+                    onClick={() => updateSelectedClip({
+                      keyframes: [
+                        ...selectedClip.keyframes.filter((k) => !(k.property === prop && k.frame === playhead)),
+                        { id: 'kf-' + prop + '-' + Date.now(), property: prop, frame: playhead, value: val, easing: 'ease' },
+                        ...(prop === 'scaleX' ? [{ id: 'kf-sy-' + Date.now(), property: 'scaleY' as const, frame: playhead, value: val, easing: 'ease' as const }] : []),
+                      ],
+                    })}
+                    className="py-1 bg-[#1c2029] hover:bg-[#262b38] border border-[#282d3a] text-[10px] text-amber-300 font-mono"
+                    title={`Keyframe ${lbl} at frame ${playhead}`}
+                  >
+                    +{lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-1 pt-1">
               <button onClick={() => updateSelectedClip({ transform: { ...selectedClip.transform, x: 180, y: 100, scaleX: 0.35, scaleY: 0.35 } })} className="py-1 rounded bg-[#232732] hover:bg-[#2d3240] text-[10px]">PiP Corner</button>
               <button onClick={() => updateSelectedClip({ transform: { ...selectedClip.transform, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 } })} className="py-1 rounded bg-[#232732] hover:bg-[#2d3240] text-[10px]">Reset Transform</button>

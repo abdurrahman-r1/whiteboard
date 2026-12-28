@@ -9,7 +9,7 @@ import {
   createInitialProject, CommandHistory, saveProjectSnapshot,
   loadProjectSnapshot, DEFAULT_GRADE, detectShortcutClashes
 } from '../core/projectStore';
-import { formatTimecode, clipDuration, fpsFloat } from '../core/frameMath';
+import { formatTimecode, clipDuration, fpsFloat, evaluateKeyframes, clipTimelineEnd } from '../core/frameMath';
 import { applyEditToTrack, type EditType, type TrimMode } from '../core/timelineOps';
 import { createGradeLookup, gradePixelWithLookup, isGradeNeutral, computeImageScopes } from '../engine/colorAudioEngine';
 import { probeMediaFile, exportTimelineEDL, exportTimelineSRT, exportTimelineFCPXML, exportTimelineOTIO } from '../io/mediaIO';
@@ -34,6 +34,9 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [splitScreen, setSplitScreen] = useState(false);
   const [safeGuides, setSafeGuides] = useState(true);
+  const [srcIn, setSrcIn] = useState<number>(0);
+  const [srcOut, setSrcOut] = useState<number | null>(null);
+  const imgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const [annotateMode, setAnnotateMode] = useState(false);
   const [annotations, setAnnotations] = useState<{ x: number; y: number }[]>([]);
   const [shortcuts, setShortcuts] = useState<Record<string, string>>({
@@ -144,17 +147,67 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
     ctx.fillStyle = '#08090c';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    const vTrack = activeTimeline.tracks.find((t) => t.type === 'video' && !t.muted);
-    const activeClip = vTrack?.clips.find((c) => playhead >= c.timelineStart && playhead < c.timelineStart + clipDuration(c));
-    const media = activeClip ? project.media.find((m) => m.id === activeClip.mediaId) : selectedMedia;
+    const videoTracks = activeTimeline.tracks.filter((t) => t.type === 'video' && !t.muted);
+    let drewAnyLayer = false;
 
-    if (media && media.type === 'video' && media.objectUrl && vid) {
-      if (vid.src !== media.objectUrl) { vid.src = media.objectUrl; vid.muted = false; openReelAudio.attachMediaElement(vid); }
-      const frameOffset = activeClip ? activeClip.sourceIn + Math.round((playhead - activeClip.timelineStart) * activeClip.speed) : playhead;
-      const targetSec = frameOffset / fpsFloat(media.frameRate);
-      if (Math.abs(vid.currentTime - targetSec) > 0.04) vid.currentTime = targetSec;
-      if (vid.readyState >= 2) ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-    } else {
+    for (const tr of videoTracks) {
+      const activeClip = tr.clips.find((c) => playhead >= c.timelineStart && playhead < c.timelineStart + clipDuration(c));
+      if (!activeClip || activeClip.isAdjustment) continue;
+      const media = project.media.find((m) => m.id === activeClip.mediaId);
+      if (!media || !media.objectUrl) continue;
+
+      const opacity = evaluateKeyframes(activeClip.keyframes, 'opacity', playhead, activeClip.opacity);
+      const posX = evaluateKeyframes(activeClip.keyframes, 'x', playhead, activeClip.transform.x);
+      const posY = evaluateKeyframes(activeClip.keyframes, 'y', playhead, activeClip.transform.y);
+      const scX = evaluateKeyframes(activeClip.keyframes, 'scaleX', playhead, activeClip.transform.scaleX);
+      const scY = evaluateKeyframes(activeClip.keyframes, 'scaleY', playhead, activeClip.transform.scaleY);
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, opacity));
+      ctx.translate(canvas.width / 2 + posX * (canvas.width / 1920), canvas.height / 2 + posY * (canvas.height / 1080));
+      if (activeClip.transform.rotation) ctx.rotate((activeClip.transform.rotation * Math.PI) / 180);
+      ctx.scale(scX, scY);
+
+      const activeTr = tr.transitions.find((t) => Math.abs(playhead - t.cutFrame) <= t.durationFrames / 2);
+      if (activeTr) {
+        const prog = (playhead - (activeTr.cutFrame - activeTr.durationFrames / 2)) / Math.max(1, activeTr.durationFrames);
+        if (activeTr.type === 'dissolve' || activeTr.type === 'smooth-cut') ctx.globalAlpha *= Math.max(0.15, Math.min(1, prog));
+        else if (activeTr.type === 'wipe') {
+          ctx.beginPath();
+          ctx.rect(-canvas.width / 2, -canvas.height / 2, canvas.width * prog, canvas.height);
+          ctx.clip();
+        } else if (activeTr.type === 'iris') {
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.hypot(canvas.width, canvas.height) * 0.5 * prog, 0, Math.PI * 2);
+          ctx.clip();
+        }
+      }
+
+      if (media.type === 'video' && vid) {
+        if (vid.src !== media.objectUrl) { vid.src = media.objectUrl; vid.muted = false; openReelAudio.attachMediaElement(vid); }
+        const frameOffset = activeClip.sourceIn + Math.round((playhead - activeClip.timelineStart) * activeClip.speed);
+        const targetSec = frameOffset / fpsFloat(media.frameRate);
+        if (Math.abs(vid.currentTime - targetSec) > 0.04) vid.currentTime = targetSec;
+        if (vid.readyState >= 2) {
+          ctx.drawImage(vid, -canvas.width / 2, -canvas.height / 2, canvas.width, canvas.height);
+          drewAnyLayer = true;
+        }
+      } else if (media.type === 'image') {
+        let imgEl = imgCacheRef.current.get(media.objectUrl);
+        if (!imgEl) {
+          imgEl = new Image();
+          imgEl.src = media.objectUrl;
+          imgCacheRef.current.set(media.objectUrl, imgEl);
+        }
+        if (imgEl.complete && imgEl.naturalWidth) {
+          ctx.drawImage(imgEl, -canvas.width / 2, -canvas.height / 2, canvas.width, canvas.height);
+          drewAnyLayer = true;
+        }
+      }
+      ctx.restore();
+    }
+
+    if (!drewAnyLayer) {
       ctx.fillStyle = '#0b0d12';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.strokeStyle = '#1b1f29';
@@ -167,6 +220,23 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
       ctx.font = '600 12px monospace';
       ctx.textAlign = 'center';
       ctx.fillText('PROGRAM MONITOR · ' + formatTimecode(playhead, project.settings.frameRate), canvas.width / 2, canvas.height / 2 - 8);
+    }
+
+    const subTracks = activeTimeline.tracks.filter((t) => t.type === 'subtitle' && !t.muted);
+    for (const st of subTracks) {
+      const subClip = st.clips.find((c) => playhead >= c.timelineStart && playhead < c.timelineStart + clipDuration(c));
+      if (subClip?.titleText) {
+        ctx.save();
+        ctx.font = '600 15px Inter, system-ui, sans-serif';
+        const tw = ctx.measureText(subClip.titleText).width + 24;
+        ctx.fillStyle = 'rgba(9, 10, 13, 0.82)';
+        ctx.fillRect((canvas.width - tw) / 2, canvas.height - 46, tw, 28);
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(subClip.titleText, canvas.width / 2, canvas.height - 32);
+        ctx.restore();
+      }
     }
 
     const now = performance.now();
@@ -217,8 +287,8 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
       id: 'clip-' + Date.now(),
       mediaId: selectedMedia.id,
       timelineStart: playhead,
-      sourceIn: 0,
-      sourceOut: selectedMedia.durationFrames,
+      sourceIn: Math.min(srcIn, Math.max(0, selectedMedia.durationFrames - 1)),
+      sourceOut: srcOut !== null && srcOut > srcIn ? Math.min(srcOut, selectedMedia.durationFrames) : selectedMedia.durationFrames,
       speed: 1,
       speedCurve: [],
       retimeMode: 'nearest',
@@ -361,6 +431,13 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                     <span className="text-[11px] font-mono text-zinc-600">SELECT SOURCE CLIP FROM MEDIA POOL</span>
                   )}
                 </div>
+                <div className="h-6 px-2.5 bg-[#111318] border-t border-[#22252e] flex items-center justify-between text-[10px] font-mono tabular-nums text-zinc-400">
+                  <div className="flex items-center gap-2">
+                    <span>IN <input type="number" min={0} value={srcIn} onChange={(e) => setSrcIn(Math.max(0, +e.target.value))} className="w-12 bg-[#0a0b0e] border border-[#22252e] text-sky-300 text-center" /></span>
+                    <span>OUT <input type="number" min={1} value={srcOut ?? (selectedMedia?.durationFrames || 120)} onChange={(e) => setSrcOut(Math.max(1, +e.target.value))} className="w-12 bg-[#0a0b0e] border border-[#22252e] text-sky-300 text-center" /></span>
+                  </div>
+                  <button onClick={() => { setSrcIn(0); setSrcOut(null); }} className="text-zinc-500 hover:text-zinc-200">Reset I/O</button>
+                </div>
               </div>
 
               <div className="flex flex-col min-h-0 relative">
@@ -394,6 +471,19 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                     </svg>
                   )}
                 </div>
+                <div
+                  onPointerDown={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                    setPlayhead(Math.round(ratio * (Math.max(300, ...activeTimeline.tracks.flatMap((t) => t.clips.map((c) => clipTimelineEnd(c)))))));
+                  }}
+                  className="h-6 px-2.5 bg-[#111318] border-t border-[#22252e] flex items-center gap-2 cursor-ew-resize"
+                >
+                  <div className="flex-1 h-1.5 bg-[#0a0b0e] border border-[#22252e] relative">
+                    <div style={{ width: Math.min(100, (playhead / (Math.max(300, ...activeTimeline.tracks.flatMap((t) => t.clips.map((c) => clipTimelineEnd(c)))))) * 100) + "%" }} className="h-full bg-amber-400" />
+                  </div>
+                  <span className="text-[10px] font-mono tabular-nums text-zinc-400">I:{activeTimeline.inFrame ?? 0} O:{activeTimeline.outFrame ?? "--"}</span>
+                </div>
               </div>
             </div>
 
@@ -408,11 +498,17 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
 
           <div className="h-8 px-2.5 bg-[#15181f] border-y border-[#23262f] flex items-center justify-between text-[11px] shrink-0">
             <div className="flex items-center gap-1">
-              <button onClick={() => { setShuttleSpeed(0); setPlayhead(0); }} className="p-1 bg-[#1e222b] hover:bg-[#282d38] border border-[#2a2f3c]" title="Return to Start"><SkipBack className="w-3.5 h-3.5" /></button>
-              <button onClick={() => setShuttleSpeed((s) => (s === 0 ? 1 : 0))} className="px-2.5 py-0.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold flex items-center gap-1">
+              <button onClick={() => { setShuttleSpeed(0); setPlayhead(0); }} className="p-1 bg-[#1e222b] hover:bg-[#282d38] border border-[#2a2f3c]" title="Home"><SkipBack className="w-3.5 h-3.5" /></button>
+              <button onClick={() => setShuttleSpeed((sp) => (sp >= 0 ? -1 : Math.max(-4, sp * 2)))} className="px-1.5 py-0.5 bg-[#1e222b] hover:bg-[#282d38] border border-[#2a2f3c] font-mono text-[10px]">J</button>
+              <button onClick={() => setPlayhead((f) => Math.max(0, f - 1))} className="px-1.5 py-0.5 bg-[#1e222b] hover:bg-[#282d38] border border-[#2a2f3c] font-mono text-[10px]">-1f</button>
+              <button onClick={() => setShuttleSpeed((sp) => (sp === 0 ? 1 : 0))} className="px-2.5 py-0.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold flex items-center gap-1">
                 {shuttleSpeed !== 0 ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
                 <span>{shuttleSpeed !== 0 ? 'Pause' : 'Play'}</span>
               </button>
+              <button onClick={() => setPlayhead((f) => f + 1)} className="px-1.5 py-0.5 bg-[#1e222b] hover:bg-[#282d38] border border-[#2a2f3c] font-mono text-[10px]">+1f</button>
+              <button onClick={() => setShuttleSpeed((sp) => (sp <= 0 ? 1 : Math.min(4, sp * 2)))} className="px-1.5 py-0.5 bg-[#1e222b] hover:bg-[#282d38] border border-[#2a2f3c] font-mono text-[10px]">L</button>
+              <button onClick={() => runCommand('Mark In', (p) => ({ ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, inFrame: playhead } : t) }))} className="px-1.5 py-0.5 bg-[#1e222b] hover:bg-[#282d38] border border-[#2a2f3c] text-sky-300 font-mono text-[10px]">I</button>
+              <button onClick={() => runCommand('Mark Out', (p) => ({ ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, outFrame: playhead } : t) }))} className="px-1.5 py-0.5 bg-[#1e222b] hover:bg-[#282d38] border border-[#2a2f3c] text-sky-300 font-mono text-[10px]">O</button>
             </div>
             <div className="flex items-center gap-0.5 bg-[#0e1014] p-0.5 border border-[#22252e]">
               {(['insert', 'overwrite', 'replace', 'fit-to-fill', 'place-on-top', 'append', 'ripple-overwrite'] as EditType[]).map((ed) => (

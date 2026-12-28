@@ -8,6 +8,8 @@ import { LayersPanel } from './LayersPanel';
 import { ShortcutsModal } from './ShortcutsModal';
 import { WhiteboardToolbar } from './WhiteboardToolbar';
 import { CanvasMinimap } from './CanvasMinimap';
+import { saveMediaBlob } from '../io/mediaStorageDB';
+import { createInitialProject, loadProjectSnapshot, saveProjectSnapshot } from '../core/projectStore';
 
 const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star', 'frame'];
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
@@ -105,6 +107,111 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
     const zoom = Math.min(Math.max(Math.min((window.innerWidth - 140) / bw, (window.innerHeight - 160) / bh), 0.2), 2);
     st.set({ camera: { zoom, x: (window.innerWidth - bw * zoom) / 2 - x0 * zoom, y: (window.innerHeight - bh * zoom) / 2 - y0 * zoom } });
   }, []);
+
+  const sendFrameToOpenReel = useCallback(async (frameEl: ReturnType<typeof useBoardStore.getState>['elements'][number]) => {
+    const b = getBounds(frameEl);
+    const [w, h] = [Math.max(320, Math.round(b.w * 2)), Math.max(180, Math.round(b.h * 2))];
+    const off = document.createElement('canvas');
+    off.width = w;
+    off.height = h;
+    const ctx = off.getContext('2d');
+    if (!ctx) return;
+
+    // Render elements inside frame onto transparent canvas for crisp NLE overlay
+    const st = useBoardStore.getState();
+    const insideEls = st.elements.filter((el) => {
+      if (el.id === frameEl.id || el.type === 'frame') return false;
+      const eb = getBounds(el);
+      const [ecx, ecy] = [eb.x + eb.w / 2, eb.y + eb.h / 2];
+      return ecx >= b.x && ecx <= b.x + b.w && ecy >= b.y && ecy <= b.y + b.h;
+    });
+    renderElements(
+      ctx, insideEls, st.layers,
+      { x: -b.x * 2, y: -b.y * 2, zoom: 2 },
+      'none', st.paper, [], null, [], null, null, null, null, null, () => {}
+    );
+    // Clear solid paper background so overlay composites transparently over video
+    const img = ctx.getImageData(0, 0, w, h);
+    const [bgR, bgG, bgB] = [img.data[0], img.data[1], img.data[2]];
+    for (let i = 0; i < img.data.length; i += 4) {
+      if (Math.abs(img.data[i] - bgR) < 6 && Math.abs(img.data[i + 1] - bgG) < 6 && Math.abs(img.data[i + 2] - bgB) < 6) {
+        img.data[i + 3] = 0;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+
+    const blob = await new Promise<Blob | null>((res) => off.toBlob(res, 'image/png'));
+    if (!blob) return;
+    const mediaId = 'wb-frame-' + Date.now();
+    await saveMediaBlob(mediaId, blob);
+    const objectUrl = URL.createObjectURL(blob);
+
+    const proj = loadProjectSnapshot() || createInitialProject();
+    const tlId = proj.activeTimelineId || proj.timelines[0].id;
+    const newMedia = {
+      id: mediaId,
+      name: (frameEl.text || 'Whiteboard Frame') + '.png',
+      type: 'image' as const,
+      binId: 'bin-root',
+      path: 'whiteboard://frame',
+      channels: 0,
+      sampleRate: 48000,
+      timecodeStart: '00:00:00:00',
+      codec: 'PNG-RGBA',
+      colorSpace: 'Rec.709',
+      metadata: { source: 'whiteboard' },
+      colorLabel: 'amber',
+      durationFrames: 120,
+      frameRate: proj.settings.frameRate,
+      width: w,
+      height: h,
+      hasAudio: false,
+      objectUrl,
+      proxyUrl: undefined,
+      waveform: [],
+      markers: [],
+      rating: 5 as const,
+      flag: 'pick' as const,
+      tags: ['whiteboard', 'overlay'],
+    };
+    const newClip = {
+      id: 'wb-clip-' + Date.now(),
+      mediaId,
+      timelineStart: 0,
+      sourceIn: 0,
+      sourceOut: 120,
+      speed: 1,
+      speedCurve: [],
+      retimeMode: 'nearest' as const,
+      transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 },
+      opacity: 1,
+      blendMode: 'normal' as const,
+      volumeDb: 0,
+      pan: 0,
+      pitchSemitones: 0,
+      effects: [],
+      keyframes: [],
+      gradeId: null,
+      linkedClipId: null,
+      titleText: frameEl.text || 'Whiteboard Overlay',
+    };
+    const updatedProj = {
+      ...proj,
+      media: [...proj.media, newMedia],
+      timelines: proj.timelines.map((tl) =>
+        tl.id !== tlId
+          ? tl
+          : {
+              ...tl,
+              tracks: tl.tracks.map((tr) =>
+                tr.id === 'v2' ? { ...tr, clips: [...tr.clips, newClip] } : tr
+              ),
+            }
+      ),
+    };
+    saveProjectSnapshot(updatedProj);
+    onSwitchToStudio?.();
+  }, [onSwitchToStudio]);
 
   const mutateTable = (tableId: string, action: 'row-above' | 'row-below' | 'col-left' | 'col-right' | 'del-row' | 'del-col', r: number, c: number) => {
     s.updateElements((el) => {
@@ -752,6 +859,20 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
                 {emo}{selEl.reactions?.[emo] ? ` ${selEl.reactions[emo]}` : ''}
               </button>
             ))}
+          </div>
+        );
+      })()}
+      {s.selectedIds.length === 1 && (() => {
+        const selEl = s.elements.find((el) => el.id === s.selectedIds[0]);
+        if (!selEl || selEl.type !== 'frame' || !onSwitchToStudio) return null;
+        const b = getBounds(selEl);
+        const left = Math.min(window.innerWidth - 220, Math.max(12, b.x * s.camera.zoom + s.camera.x));
+        const top = Math.max(58, b.y * s.camera.zoom + s.camera.y - 42);
+        return (
+          <div style={{ left, top }} onPointerDown={(e) => e.stopPropagation()} className={`fixed z-30 flex items-center gap-1.5 px-2.5 py-1 ${th.panel} ${th.text} border ${th.border} rounded-full shadow-lg text-xs`}>
+            <button onClick={() => void sendFrameToOpenReel(selEl)} className="font-medium text-[#d97757] hover:underline">
+              Send Frame to OpenReel →
+            </button>
           </div>
         );
       })()}

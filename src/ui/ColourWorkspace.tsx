@@ -174,6 +174,11 @@ export const ColourWorkspace: React.FC<{
   const [qualWidth, setQualWidth] = useState(40);
   const [qualSoft, setQualSoft] = useState(15);
   const [lutStatus, setLutStatus] = useState<string | null>(null);
+  const [colorNodes, setColorNodes] = useState<{ id: string; name: string; mode: "serial" | "parallel"; bypass: boolean; snapshot: Partial<ClipGrade> }[]>([
+    { id: "cn-1", name: "01 Balance", mode: "serial", bypass: false, snapshot: {} },
+    { id: "cn-2", name: "02 Look / LUT", mode: "serial", bypass: false, snapshot: { contrast: 1.06, saturation: 1.08 } },
+  ]);
+  const [activeNodeId, setActiveNodeId] = useState("cn-1");
 
   const pts = grade[curveKey];
   const poly = pts.map((p) => (p.x * 360) + ',' + ((1 - p.y) * 140)).join(' ');
@@ -191,8 +196,66 @@ export const ColourWorkspace: React.FC<{
     </label>
   );
 
+  const selectColorNode = (id: string) => {
+    setColorNodes((prev) => prev.map((n) => (n.id === activeNodeId ? { ...n, snapshot: { temperature: grade.temperature, tint: grade.tint, contrast: grade.contrast, saturation: grade.saturation, colorBoost: grade.colorBoost } } : n)));
+    const target = colorNodes.find((n) => n.id === id);
+    setActiveNodeId(id);
+    if (target) onChange(target.snapshot);
+  };
+
   return (
     <div className="flex flex-col justify-between h-full gap-2 text-xs">
+      <div className="flex items-center justify-between gap-2 px-2 py-1 bg-[#0e1015] border border-[#22252e] text-[10px] font-mono">
+        <div className="flex items-center gap-1 overflow-x-auto">
+          <span className="text-zinc-500 uppercase mr-1">Nodes:</span>
+          {colorNodes.map((n, idx) => (
+            <React.Fragment key={n.id}>
+              {idx > 0 && <span className="text-zinc-600">{n.mode === "parallel" ? "∥" : "→"}</span>}
+              <button
+                onClick={() => selectColorNode(n.id)}
+                className={n.id === activeNodeId
+                  ? "px-2 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/50 font-semibold"
+                  : n.bypass
+                  ? "px-2 py-0.5 bg-[#14161c] text-zinc-600 line-through border border-[#22252e]"
+                  : "px-2 py-0.5 bg-[#14161c] text-zinc-300 border border-[#22252e] hover:border-zinc-500"}
+              >
+                {n.name}
+              </button>
+            </React.Fragment>
+          ))}
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            onClick={() => {
+              const nextNum = String(colorNodes.length + 1).padStart(2, "0");
+              const id = "cn-" + Date.now();
+              setColorNodes((prev) => [...prev, { id, name: `${nextNum} Serial`, mode: "serial", bypass: false, snapshot: {} }]);
+              setActiveNodeId(id);
+            }}
+            className="px-1.5 py-0.5 bg-[#1c2029] hover:bg-[#262b38] border border-[#282d3a] text-zinc-200"
+          >
+            + Serial
+          </button>
+          <button
+            onClick={() => {
+              const nextNum = String(colorNodes.length + 1).padStart(2, "0");
+              const id = "cn-" + Date.now();
+              setColorNodes((prev) => [...prev, { id, name: `${nextNum} Parallel`, mode: "parallel", bypass: false, snapshot: {} }]);
+              setActiveNodeId(id);
+            }}
+            className="px-1.5 py-0.5 bg-[#1c2029] hover:bg-[#262b38] border border-[#282d3a] text-sky-300"
+          >
+            + Parallel
+          </button>
+          <button
+            onClick={() => setColorNodes((prev) => prev.map((n) => (n.id === activeNodeId ? { ...n, bypass: !n.bypass } : n)))}
+            className="px-1.5 py-0.5 bg-[#1c2029] hover:bg-[#262b38] border border-[#282d3a] text-amber-300"
+            title="Bypass Active Color Node"
+          >
+            Bypass
+          </button>
+        </div>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#22252e]">
         <div className="flex items-center gap-2 flex-wrap">
           <button onClick={() => onChange({ contrast: 1.08, pivot: 0.435, saturation: 1.12, colorBoost: 0.1 })} title="Auto Color Balance" className="w-6 h-6 rounded-full border border-stone-500 font-bold text-[11px] flex items-center justify-center hover:bg-stone-700">A</button>

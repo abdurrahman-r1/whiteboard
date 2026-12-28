@@ -1246,6 +1246,49 @@ export const EditAndQuickCutWorkspace: React.FC<{
                 >
                   Pop-In
                 </button>
+                <button
+                  onClick={() => {
+                    if (!selectedClip) return;
+                    const srcTransform = structuredClone(selectedClip.transform);
+                    const srcOpacity = selectedClip.opacity;
+                    const srcBlend = selectedClip.blendMode;
+                    onUpdateTimeline('Paste Attributes to Track', (tl) => ({
+                      ...tl,
+                      tracks: tl.tracks.map((t) => {
+                        if (t.locked || !t.clips.some((c) => c.id === selectedClip.id)) return t;
+                        return {
+                          ...t,
+                          clips: t.clips.map((c) =>
+                            c.id === selectedClip.id
+                              ? c
+                              : { ...c, transform: structuredClone(srcTransform), opacity: srcOpacity, blendMode: srcBlend }
+                          ),
+                        };
+                      }),
+                    }));
+                  }}
+                  className={`${theme.btn} text-[10px] font-mono`}
+                  title="Apply Transform, Opacity & Blend Mode to all other clips on this track"
+                >
+                  Sync Track
+                </button>
+                <button
+                  onClick={() => {
+                    updateSelectedClip({
+                      keyframes: [],
+                      transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 },
+                      opacity: 1,
+                      blendMode: 'normal',
+                      speed: 1,
+                      volumeDb: 0,
+                      pan: 0,
+                    });
+                  }}
+                  className={`${theme.btn} text-[10px] font-mono hover:text-rose-300`}
+                  title="Clear all keyframes, speed ramps, crop & audio gain on selected clip"
+                >
+                  Clear FX
+                </button>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-1 pt-1">

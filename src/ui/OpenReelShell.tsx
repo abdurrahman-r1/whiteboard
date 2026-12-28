@@ -35,6 +35,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [splitScreen, setSplitScreen] = useState(false);
   const [safeGuides, setSafeGuides] = useState(true);
+  const [renderTick, setRenderTick] = useState(0);
   const [srcIn, setSrcIn] = useState<number>(0);
   const [srcOut, setSrcOut] = useState<number | null>(null);
   const imgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
@@ -148,7 +149,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
     ctx.fillStyle = '#08090c';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    const videoTracks = activeTimeline.tracks.filter((t) => t.type === 'video' && !t.muted);
+    const videoTracks = [...activeTimeline.tracks.filter((t) => t.type === 'video' && !t.muted)].reverse();
     let drewAnyLayer = false;
 
     for (const tr of videoTracks) {
@@ -268,7 +269,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
     }
     const liveLufs = openReelAudio.readLiveLUFS();
     setLufs(shuttleSpeed !== 0 ? (liveLufs > -59 ? liveLufs : -18.4) : -60);
-  }, [playhead, project.media, project.settings.frameRate, project.compNodes, activeTimeline.tracks, selectedMedia, activeGrade, gradeLookup, gradeIsNeutral, shuttleSpeed, splitScreen]);
+  }, [playhead, renderTick, project.media, project.settings.frameRate, project.compNodes, activeTimeline.tracks, selectedMedia, activeGrade, gradeLookup, gradeIsNeutral, shuttleSpeed, splitScreen]);
 
   const handleFileImport = async (files: FileList | null) => {
     if (!files || !files.length) return;
@@ -278,8 +279,88 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
       await saveMediaBlob(item.id, f);
       return item;
     }));
-    runCommand('Import Media', (p) => ({ ...p, media: [...p.media, ...imported] }));
-    if (imported[0]) setSelectedMediaId(imported[0].id);
+    runCommand('Import Media', (p) => {
+      const nextMedia = [...p.media, ...imported];
+      const tl = p.timelines.find((t) => t.id === p.activeTimelineId) || p.timelines[0];
+      const v1 = tl?.tracks.find((tr) => tr.id === 'v1');
+      if (!tl || !v1 || v1.clips.length > 0) return { ...p, media: nextMedia };
+
+      let cursor = 0;
+      const autoVClips: Clip[] = [];
+      const autoAClips: Clip[] = [];
+      for (const item of imported) {
+        if (item.type === 'video' || item.type === 'image') {
+          autoVClips.push({
+            id: 'clip-v-' + item.id,
+            mediaId: item.id,
+            timelineStart: cursor,
+            sourceIn: 0,
+            sourceOut: item.durationFrames,
+            speed: 1,
+            speedCurve: [],
+            retimeMode: 'nearest',
+            transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 },
+            opacity: 1,
+            blendMode: 'normal',
+            volumeDb: 0,
+            pan: 0,
+            pitchSemitones: 0,
+            effects: [],
+            keyframes: [],
+            gradeId: 'default',
+            linkedClipId: (item.channels > 0) ? 'clip-a-' + item.id : null,
+            titleText: item.name,
+          });
+        }
+        if ((item.channels > 0) || item.type === 'audio') {
+          autoAClips.push({
+            id: 'clip-a-' + item.id,
+            mediaId: item.id,
+            timelineStart: cursor,
+            sourceIn: 0,
+            sourceOut: item.durationFrames,
+            speed: 1,
+            speedCurve: [],
+            retimeMode: 'nearest',
+            transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 },
+            opacity: 1,
+            blendMode: 'normal',
+            volumeDb: 0,
+            pan: 0,
+            pitchSemitones: 0,
+            effects: [],
+            keyframes: [],
+            gradeId: null,
+            linkedClipId: item.type === 'video' ? 'clip-v-' + item.id : null,
+            titleText: item.name,
+          });
+        }
+        cursor += item.durationFrames;
+      }
+
+      return {
+        ...p,
+        media: nextMedia,
+        timelines: p.timelines.map((t) =>
+          t.id !== tl.id
+            ? t
+            : {
+                ...t,
+                tracks: t.tracks.map((tr) =>
+                  tr.id === 'v1'
+                    ? { ...tr, clips: autoVClips }
+                    : tr.id === 'a1' && autoAClips.length
+                    ? { ...tr, clips: autoAClips }
+                    : tr
+                ),
+              }
+        ),
+      };
+    });
+    if (imported[0]) {
+      setSelectedMediaId(imported[0].id);
+      setPlayhead(0);
+    }
   };
 
   const performEdit = (editType: EditType) => {
@@ -413,7 +494,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
 
   return (
     <div className="min-w-[1280px] h-screen flex flex-col bg-[#0c0d10] text-zinc-200 font-sans select-none overflow-hidden">
-      <video ref={videoRef} className="hidden" muted playsInline />
+      <video ref={videoRef} onLoadedData={() => setRenderTick((t) => t + 1)} onSeeked={() => setRenderTick((t) => t + 1)} className="hidden" playsInline />
 
       <header className="h-9 px-3 bg-[#14161b] border-b border-[#23262f] flex items-center justify-between text-[11px] shrink-0">
         <div className="flex items-center gap-2.5">

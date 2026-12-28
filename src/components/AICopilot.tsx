@@ -1,70 +1,47 @@
 import React, { useState } from 'react';
-import { Bot, Check, Copy, CornerDownLeft, Send, Sparkles, Trash2, X } from 'lucide-react';
+import { Activity, Bot, Check, Copy, CornerDownLeft, Send, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
 import { UI_THEMES, useBoardStore } from '../store/useBoardStore';
-import { HELP_GROUPS, HELP_TEXT, runNeuralCommand } from '../utils/neuralAgent';
+import type { NeuralDiagnostic } from '../utils/bayesianNeuralEngine';
+import { HELP_GROUPS, HELP_TEXT, provideNeuralFeedback, runNeuralCommandWithDiagnostics } from '../utils/neuralAgent';
 
 const QUICK_PROMPTS = [
-  'What is on my board?',
+  'Analyze my chart & forecast',
+  'Plot y = sin(x) * exp(-0.15*x)',
   'First intake, then review, finally approve',
-  'Brainstorm product launch',
-  'Bar chart Quarterly Sales',
+  'Cluster sticky notes by color',
 ];
 
 export const AICopilot: React.FC = () => {
   const s = useBoardStore();
   const [prompt, setPrompt] = useState('');
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
-  const [log, setLog] = useState<{ role: 'user' | 'ai'; text: string }[]>([
-    { role: 'ai', text: "Hi! I'm your canvas copilot. Describe a flowchart in plain sentences, ask me to brainstorm sticky notes, plot charts/tables, or ask what's on your board." },
+  const [showBrain, setShowBrain] = useState(true);
+  const [diag, setDiag] = useState<NeuralDiagnostic | null>(null);
+  const [ratedIdx, setRatedIdx] = useState<Record<number, 'up' | 'down'>>({});
+  const [log, setLog] = useState<Array<{ role: 'user' | 'ai'; text: string; diagnostic?: NeuralDiagnostic }>>([
+    { role: 'ai', text: "Hi! I'm powered by a local Backprop + Bayesian neural engine (<2 ms, zero storage). Ask me to forecast charts, plot equations, build flowcharts, or organize your board." },
   ]);
   const th = UI_THEMES[s.paper];
-
-  const chat = async (q: string, key: string) => {
-    const history = [...log.slice(1).slice(-16), { role: 'user' as const, text: q }];
-    setLog((p) => [...p, { role: 'user', text: q }]);
-    setPrompt('');
-    let text: string;
-    try {
-      const res = await fetch('https://anthropic.com', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-        body: JSON.stringify({
-          model: 'claude-sonnet-4-6', max_tokens: 4000,
-          system: `You are a helpful, conversational AI assistant inside an infinite whiteboard app. Respond naturally and concisely. To modify the board, include lines starting with DO: followed by a command (e.g. DO: table 3x3, DO: bar chart Sales, DO: sticky Review PR, DO: mermaid graph LR A[Start] --> B[End]).\nCurrent board items: ${useBoardStore.getState().elements.map((e) => e.text).filter(Boolean).join(' | ').slice(0, 3000) || 'empty canvas'}`,
-          messages: history.slice(history.findIndex((m) => m.role === 'user')).map((m) => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text })),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || res.statusText);
-      text = data.content.map((c: { text?: string }) => c.text || '').join('');
-      for (const [, cmd] of text.matchAll(/^DO:\s*(.+)$/gm)) runNeuralCommand(cmd.trim());
-    } catch (err) {
-      text = `API request failed: ${(err as Error).message}`;
-    }
-    setLog((p) => [...p, { role: 'ai', text }]);
-  };
 
   const run = (text: string) => {
     const q = text.trim();
     if (!q) return;
     if (/^(clear\s*chat|reset\s*chat|wipe\s*chat)$/i.test(q)) {
-      setLog([{ role: 'ai', text: "Fresh slate! What would you like to brainstorm, diagram, or explore next?" }]);
+      setLog([{ role: 'ai', text: "Fresh slate! What would you like to analyze, plot, or diagram next?" }]);
       setPrompt('');
       return;
     }
-    const keyCmd = q.match(/^key\s+(\S+)$/i);
-    if (keyCmd) {
-      const off = keyCmd[1] === 'off';
-      if (off) localStorage.removeItem('wb-key'); else localStorage.setItem('wb-key', keyCmd[1]);
-      setLog((p) => [...p, { role: 'ai', text: off ? 'API key cleared.' : 'API key saved locally. Full LLM conversation enabled!' }]);
-      setPrompt('');
-      return;
-    }
-    const key = localStorage.getItem('wb-key');
-    if (key && !/^help$/i.test(q)) { void chat(q, key); return; }
-    const reply = runNeuralCommand(q);
-    setLog((prev) => [...prev.slice(-18), { role: 'user', text: q }, { role: 'ai', text: reply }]);
+    const { reply, diagnostic } = runNeuralCommandWithDiagnostics(q);
+    setDiag(diagnostic);
+    setLog((prev) => [...prev.slice(-18), { role: 'user', text: q }, { role: 'ai', text: reply, diagnostic }]);
     setPrompt('');
+  };
+
+  const handleFeedback = (idx: number, positive: boolean) => {
+    if (ratedIdx[idx]) return;
+    const updated = provideNeuralFeedback(positive);
+    if (updated) setDiag(updated);
+    setRatedIdx((prev) => ({ ...prev, [idx]: positive ? 'up' : 'down' }));
   };
 
   const copyMsg = (text: string, idx: number) => {
@@ -75,7 +52,7 @@ export const AICopilot: React.FC = () => {
 
   if (!s.aiOpen) {
     return (
-      <div className="fixed bottom-5 right-4 z-20 group/tip">
+      <div className="fixed bottom-36 right-3 z-20">
         <button
           onClick={() => s.set({ aiOpen: true })}
           className={`flex items-center gap-1.5 px-3 py-2 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-xl shadow-[0_6px_22px_rgba(0,0,0,0.12)] hover:border-[#d97757] active:scale-95 transition-all text-xs font-medium`}
@@ -86,15 +63,17 @@ export const AICopilot: React.FC = () => {
       </div>
     );
   }
-
   return (
     <aside className={`fixed top-0 right-0 bottom-0 z-30 w-72 sm:w-80 ${th.panel} ${th.text} backdrop-blur-2xl border-l ${th.border} shadow-[-10px_0_32px_rgba(0,0,0,0.12)] flex flex-col text-xs select-text`}>
       <div className={`flex items-center justify-between px-3.5 py-2.5 border-b ${th.border}`}>
         <div className="flex items-center gap-2 font-semibold">
           <Bot size={15} className="text-[#d97757]" />
-          <span>AI Canvas Copilot</span>
+          <span>Bayesian Neural Copilot</span>
         </div>
         <div className="flex items-center gap-1">
+          <button onClick={() => setShowBrain((v) => !v)} title="Toggle Neural & Bayesian Inspector" className={`p-1 rounded-md ${showBrain ? 'text-[#d97757]' : th.muted}`}>
+            <Activity size={13} />
+          </button>
           <button onClick={() => setLog([{ role: 'ai', text: "Chat cleared! How can I help with your canvas?" }])} title="Clear Chat" className={`p-1 rounded-md ${th.muted} hover:text-[#d97757]`}>
             <Trash2 size={13} />
           </button>
@@ -103,6 +82,32 @@ export const AICopilot: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {showBrain && (
+        <div className={`px-3 py-2 border-b ${th.border} ${th.sub} space-y-1 text-[10px]`}>
+          <div className="flex items-center justify-between font-semibold">
+            <span className="text-[#d97757]">Adam MLP + Dirichlet-Bayes</span>
+            <span className={th.muted}>{diag ? `${diag.stepsTrained} steps · loss ${diag.lastLoss}` : 'Ready (<2ms)'}</span>
+          </div>
+          {diag ? (
+            <>
+              <div className="flex items-center justify-between">
+                <span>Posterior: <strong>{diag.intent}</strong> ({diag.confidencePct}%)</span>
+                <span className={th.muted}>H = {diag.entropy}b</span>
+              </div>
+              <div className="flex gap-1 flex-wrap pt-0.5">
+                {diag.top3.map((t) => (
+                  <span key={t.intent} className={`px-1.5 py-0.5 rounded ${th.card} border ${th.border}`}>
+                    {t.intent}: {Math.round(t.prob * 100)}%
+                  </span>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className={th.muted}>Send a prompt or rate a reply to watch live posterior & Adam loss updates.</div>
+          )}
+        </div>
+      )}
 
       <div className={`px-3 py-2 border-b ${th.border} flex flex-wrap gap-1`}>
         {QUICK_PROMPTS.map((qp) => (
@@ -117,10 +122,20 @@ export const AICopilot: React.FC = () => {
           <div key={i} className={`group relative rounded-xl px-3 py-2 leading-relaxed ${m.role === 'user' ? 'bg-[#d97757] text-white ml-6' : `${th.card} border ${th.border} mr-2`}`}>
             <div className="flex items-center justify-between gap-2 mb-1">
               <span className={`text-[10px] font-semibold uppercase tracking-wider ${m.role === 'user' ? 'text-white/80' : th.muted}`}>
-                {m.role === 'user' ? 'You' : 'Copilot'}
+                {m.role === 'user' ? 'You' : 'Neural Engine'}
               </span>
               {m.text !== HELP_TEXT && (
                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  {m.role === 'ai' && i > 0 && (
+                    <>
+                      <button onClick={() => handleFeedback(i, true)} title="Reinforce Backprop (+)" className={`p-0.5 rounded ${ratedIdx[i] === 'up' ? 'text-emerald-500' : 'hover:bg-black/10'}`}>
+                        <ThumbsUp size={11} />
+                      </button>
+                      <button onClick={() => handleFeedback(i, false)} title="Corrective Backprop (-)" className={`p-0.5 rounded ${ratedIdx[i] === 'down' ? 'text-rose-500' : 'hover:bg-black/10'}`}>
+                        <ThumbsDown size={11} />
+                      </button>
+                    </>
+                  )}
                   <button onClick={() => copyMsg(m.text, i)} title="Copy" className={`p-0.5 rounded ${m.role === 'user' ? 'hover:bg-white/20' : 'hover:bg-black/10'}`}>
                     {copiedIdx === i ? <Check size={11} /> : <Copy size={11} />}
                   </button>
@@ -159,7 +174,7 @@ export const AICopilot: React.FC = () => {
         <input
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          placeholder="Ask AI or describe a flowchart..."
+          placeholder="Forecast chart, plot math, or diagram..."
           className={`flex-1 px-2.5 py-2 rounded-xl border ${th.border} ${th.card} outline-none text-xs`}
         />
         <button type="submit" className="p-2 rounded-xl bg-[#d97757] text-white hover:opacity-95 shrink-0">

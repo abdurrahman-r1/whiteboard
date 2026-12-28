@@ -144,10 +144,12 @@ interface BoardState {
   layers: Layer[];
   activeLayerId: string;
   elements: BoardElement[];
+  undoStack: BoardElement[][];
   redoStack: BoardElement[][];
   selectedIds: string[];
   camera: { x: number; y: number; zoom: number };
   set: (p: Partial<BoardState>) => void;
+  commitHistory: () => void;
   applyTextPreset: (preset: 'big' | 'medium' | 'body') => void;
   setShortcutKey: (tool: string, key: string) => boolean;
   toggleShortcut: (tool: string) => void;
@@ -181,6 +183,20 @@ const load = () => {
 const persist = (layers: Layer[], elements: BoardElement[], paper: PaperTheme, camera?: { x: number; y: number; zoom: number }) => {
   saveBoardToDB({ layers, elements, paper, camera });
 };
+const expandGroupSelection = (elements: BoardElement[], ids: string[]): string[] => {
+  if (!ids.length) return ids;
+  const gids = new Set(elements.filter((el) => ids.includes(el.id) && el.groupId).map((el) => el.groupId!));
+  if (!gids.size) return ids;
+  const expanded = new Set(ids);
+  for (const el of elements) {
+    if (el.groupId && gids.has(el.groupId)) expanded.add(el.id);
+  }
+  return Array.from(expanded);
+};
+const pushSnapshot = (stack: BoardElement[][], elements: BoardElement[]): BoardElement[][] => [
+  ...stack.slice(-59),
+  structuredClone(elements),
+];
 const saved = load();
 
 export const useBoardStore = create<BoardState>((set, get) => ({
@@ -216,9 +232,14 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   layers: saved.layers,
   activeLayerId: saved.layers[0]?.id || 'l1',
   elements: saved.elements,
+  undoStack: [],
   redoStack: [],
   selectedIds: [],
   camera: { x: 0, y: 0, zoom: 1 },
+  commitHistory: () => set((s) => ({
+    undoStack: pushSnapshot(s.undoStack, s.elements),
+    redoStack: [],
+  })),
   set: (p) => set((s) => {
     let elements = s.elements;
     let changed = false;
@@ -246,17 +267,13 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       });
       if (changed) persist(s.layers, elements, s.paper);
     }
-    let nextSelectedIds = p.selectedIds;
-    if (nextSelectedIds && nextSelectedIds.length > 0) {
-      const gids = new Set(elements.filter((el) => nextSelectedIds!.includes(el.id) && el.groupId).map((el) => el.groupId!));
-      if (gids.size > 0) {
-        const expanded = new Set(nextSelectedIds);
-        elements.forEach((el) => { if (el.groupId && gids.has(el.groupId)) expanded.add(el.id); });
-        nextSelectedIds = Array.from(expanded);
-      }
-    }
+    const nextSelectedIds = p.selectedIds ? expandGroupSelection(elements, p.selectedIds) : undefined;
     if (p.camera) persist(s.layers, elements, s.paper, p.camera);
-    return { ...p, ...(nextSelectedIds ? { selectedIds: nextSelectedIds } : {}), ...(changed ? { elements } : {}) };
+    return {
+      ...p,
+      ...(nextSelectedIds ? { selectedIds: nextSelectedIds } : {}),
+      ...(changed ? { elements, undoStack: pushSnapshot(s.undoStack, s.elements), redoStack: [] } : {}),
+    };
   }),
   applyTextPreset: (preset) => set(() => {
     if (preset === 'big') return { tool: 'text', font: 'display', fontSize: 72, bold: true, italic: false, letterSpacing: -1, lineHeight: 1.1 };
@@ -320,7 +337,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     set((s) => {
       const elements = [...s.elements, { ...el, layerId: s.activeLayerId }];
       persist(s.layers, elements, s.paper);
-      return { elements, redoStack: [], selectedIds: [] };
+      return { elements, undoStack: pushSnapshot(s.undoStack, s.elements), redoStack: [], selectedIds: [] };
     });
     return el.id;
   },
@@ -338,37 +355,49 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   }),
   removeElements: (ids) => set((s) => {
     if (!ids.length) return s;
-    const setIds = new Set(ids);
+    const expandedIds = expandGroupSelection(s.elements, ids);
+    const setIds = new Set(expandedIds);
     const elements = s.elements.filter((e) => !setIds.has(e.id));
     persist(s.layers, elements, s.paper);
-    return { elements, selectedIds: [] };
+    return { elements, undoStack: pushSnapshot(s.undoStack, s.elements), redoStack: [], selectedIds: [] };
   }),
   duplicateSelected: () => set((s) => {
     if (!s.selectedIds.length) return s;
-    const copies = s.elements.filter((e) => s.selectedIds.includes(e.id)).map((e) => ({
-      ...e, id: crypto.randomUUID(), fromId: undefined, toId: undefined,
-      x: e.x + 24, y: e.y + 24, points: e.points?.map(([px, py, p]) => [px + 24, py + 24, p]),
-    }));
+    const groupMap = new Map<string, string>();
+    const copies = s.elements.filter((e) => s.selectedIds.includes(e.id)).map((e) => {
+      let nextGroupId = e.groupId;
+      if (e.groupId) {
+        if (!groupMap.has(e.groupId)) groupMap.set(e.groupId, crypto.randomUUID());
+        nextGroupId = groupMap.get(e.groupId);
+      }
+      return {
+        ...e, id: crypto.randomUUID(), groupId: nextGroupId, fromId: undefined, toId: undefined,
+        x: e.x + 24, y: e.y + 24, points: e.points?.map(([px, py, p]) => [px + 24, py + 24, p]),
+      };
+    });
     const elements = [...s.elements, ...copies];
     persist(s.layers, elements, s.paper);
-    return { elements, selectedIds: copies.map((c) => c.id) };
+    return { elements, undoStack: pushSnapshot(s.undoStack, s.elements), redoStack: [], selectedIds: copies.map((c) => c.id) };
   }),
   groupSelected: () => set((s) => {
-    if (s.selectedIds.length < 2) return s;
+    const expanded = expandGroupSelection(s.elements, s.selectedIds);
+    if (expanded.length < 2) return s;
     const gid = crypto.randomUUID();
-    const elements = s.elements.map((e) => (s.selectedIds.includes(e.id) ? { ...e, groupId: gid } : e));
+    const sel = new Set(expanded);
+    const elements = s.elements.map((e) => (sel.has(e.id) ? { ...e, groupId: gid } : e));
     persist(s.layers, elements, s.paper);
-    return { elements };
+    return { elements, selectedIds: expanded, undoStack: pushSnapshot(s.undoStack, s.elements), redoStack: [] };
   }),
   ungroupSelected: () => set((s) => {
     const gids = new Set(s.elements.filter((e) => s.selectedIds.includes(e.id) && e.groupId).map((e) => e.groupId!));
     if (!gids.size) return s;
     const elements = s.elements.map((e) => (e.groupId && gids.has(e.groupId) ? { ...e, groupId: undefined } : e));
     persist(s.layers, elements, s.paper);
-    return { elements };
+    return { elements, undoStack: pushSnapshot(s.undoStack, s.elements), redoStack: [] };
   }),
   flipSelected: (axis) => set((s) => {
-    const picked = s.elements.filter((e) => s.selectedIds.includes(e.id));
+    const expanded = expandGroupSelection(s.elements, s.selectedIds);
+    const picked = s.elements.filter((e) => expanded.includes(e.id));
     if (!picked.length) return s;
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const el of picked) {
@@ -385,46 +414,57 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     }
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
-    const sel = new Set(s.selectedIds);
+    const sel = new Set(expanded);
     const elements = s.elements.map((e) => {
       if (!sel.has(e.id)) return e;
       if (e.points && e.points.length) {
-        const points = e.points.map(([px, py, pr]) => axis === "x" ? [2 * cx - px, py, pr ?? 0.5] : [px, 2 * cy - py, pr ?? 0.5]);
-        return { ...e, points, flipX: axis === "x" ? !e.flipX : e.flipX, flipY: axis === "y" ? !e.flipY : e.flipY };
+        const points = e.points.map(([px, py, pr]) =>
+          axis === 'x' ? [2 * cx - px, py, pr ?? 0.5] : [px, 2 * cy - py, pr ?? 0.5]
+        );
+        return { ...e, points };
       }
       const w = e.width || 0, h = e.height || 0;
       return {
         ...e,
-        x: axis === "x" ? 2 * cx - (e.x + w) : e.x,
-        y: axis === "y" ? 2 * cy - (e.y + h) : e.y,
-        flipX: axis === "x" ? !e.flipX : e.flipX,
-        flipY: axis === "y" ? !e.flipY : e.flipY,
+        x: axis === 'x' ? 2 * cx - (e.x + w) : e.x,
+        y: axis === 'y' ? 2 * cy - (e.y + h) : e.y,
+        flipX: axis === 'x' ? !e.flipX : e.flipX,
+        flipY: axis === 'y' ? !e.flipY : e.flipY,
       };
     });
     persist(s.layers, elements, s.paper);
-    return { elements };
+    return { elements, undoStack: pushSnapshot(s.undoStack, s.elements), redoStack: [] };
   }),
   rotateSelected: (deg) => set((s) => {
-    if (!s.selectedIds.length) return s;
-    const sel = new Set(s.selectedIds);
+    const expanded = expandGroupSelection(s.elements, s.selectedIds);
+    if (!expanded.length) return s;
+    const sel = new Set(expanded);
     const rad = (deg * Math.PI) / 180;
     const elements = s.elements.map((e) => (sel.has(e.id) ? { ...e, rotation: (e.rotation || 0) + rad } : e));
     persist(s.layers, elements, s.paper);
-    return { elements };
+    return { elements, undoStack: pushSnapshot(s.undoStack, s.elements), redoStack: [] };
   }),
   undo: () => set((s) => {
-    if (!s.elements.length) return s;
-    const last = s.elements[s.elements.length - 1];
-    const elements = s.elements.slice(0, -1);
-    persist(s.layers, elements, s.paper);
-    return { elements, redoStack: [...s.redoStack, [last]], selectedIds: [] };
+    if (!s.undoStack.length) return s;
+    const prev = s.undoStack[s.undoStack.length - 1];
+    persist(s.layers, prev, s.paper);
+    return {
+      elements: prev,
+      undoStack: s.undoStack.slice(0, -1),
+      redoStack: pushSnapshot(s.redoStack, s.elements),
+      selectedIds: [],
+    };
   }),
   redo: () => set((s) => {
     if (!s.redoStack.length) return s;
     const next = s.redoStack[s.redoStack.length - 1];
-    const elements = [...s.elements, ...next];
-    persist(s.layers, elements, s.paper);
-    return { elements, redoStack: s.redoStack.slice(0, -1) };
+    persist(s.layers, next, s.paper);
+    return {
+      elements: next,
+      undoStack: pushSnapshot(s.undoStack, s.elements),
+      redoStack: s.redoStack.slice(0, -1),
+      selectedIds: [],
+    };
   }),
   loadProject: (data) => set(() => {
     const validPapers: PaperTheme[] = ['alabaster', 'white', 'blueprint', 'dark'];
@@ -439,12 +479,12 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     return {
       ...(data.id ? { boardId: data.id } : {}),
       ...(data.title ? { boardTitle: data.title } : {}),
-      layers, activeLayerId: layers[0].id, elements, paper, selectedIds: [], redoStack: [], editingTextId: null,
+      layers, activeLayerId: layers[0].id, elements, paper, selectedIds: [], undoStack: [], redoStack: [], editingTextId: null,
     };
   }),
   clearBoard: () => set((s) => {
     persist(s.layers, [], s.paper);
-    return { elements: [], redoStack: [], selectedIds: [], editingTextId: null };
+    return { elements: [], undoStack: pushSnapshot(s.undoStack, s.elements), redoStack: [], selectedIds: [], editingTextId: null };
   }),
 }));
 
@@ -453,8 +493,8 @@ loadBoardFromDB().then((data) => {
   useBoardStore.setState((s) => ({
     layers: data.layers.length ? data.layers : s.layers,
     activeLayerId: data.layers[0]?.id || s.activeLayerId,
-    elements: Array.isArray(data.elements) ? data.elements : s.elements,
+    elements: data.elements.length ? data.elements : s.elements,
     paper: data.paper || s.paper,
-    ...(data.camera ? { camera: data.camera } : {}),
+    camera: data.camera || s.camera,
   }));
 });

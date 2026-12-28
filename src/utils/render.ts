@@ -420,8 +420,8 @@ export function renderElements(
       const [rcx, rcy] = [rawBounds.x + rawBounds.w / 2, rawBounds.y + rawBounds.h / 2];
       if (el.rotation || el.flipX || el.flipY) {
         ctx.translate(rcx, rcy);
-        if (el.rotation) ctx.rotate(el.rotation);
         if (el.flipX || el.flipY) ctx.scale(el.flipX ? -1 : 1, el.flipY ? -1 : 1);
+        if (el.rotation) ctx.rotate(el.rotation);
         ctx.translate(-rcx, -rcy);
       }
       ctx.fillStyle = el.color;

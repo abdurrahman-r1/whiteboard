@@ -46,6 +46,11 @@ export interface StudioThemeTokens {
   wbActive: string;
   wbBtn: string;
   wbAccent: string;
+  fontClass: string;
+  barDensity: 'compact' | 'standard' | 'spacious';
+  studioWorkspacePos: 'bottom' | 'top';
+  studioMediaSide: 'left' | 'right';
+  wbToolDock: 'bottom' | 'left' | 'top' | 'right';
 }
 
 export const STUDIO_THEMES: Record<StudioThemeId, StudioThemeTokens> = {
@@ -86,6 +91,7 @@ export const STUDIO_THEMES: Record<StudioThemeId, StudioThemeTokens> = {
     wbActive: 'bg-[#e5a93c] text-[#141414] font-semibold rounded-[3px]',
     wbBtn: 'text-[#e8e8e8] hover:bg-white/10 rounded-[3px]',
     wbAccent: 'text-[#e5a93c]',
+    fontClass: 'font-sans tracking-tight', barDensity: 'compact', studioWorkspacePos: 'bottom', studioMediaSide: 'left', wbToolDock: 'bottom',
   },
   premiere: {
     id: 'premiere',
@@ -124,6 +130,7 @@ export const STUDIO_THEMES: Record<StudioThemeId, StudioThemeTokens> = {
     wbActive: 'bg-[#2d8ceb] text-white font-semibold rounded-[3px]',
     wbBtn: 'text-[#f0f0f3] hover:bg-white/10 rounded-[3px]',
     wbAccent: 'text-[#4da3ff]',
+    fontClass: 'font-sans tracking-normal', barDensity: 'standard', studioWorkspacePos: 'top', studioMediaSide: 'left', wbToolDock: 'left',
   },
   aftereffects: {
     id: 'aftereffects',
@@ -162,6 +169,7 @@ export const STUDIO_THEMES: Record<StudioThemeId, StudioThemeTokens> = {
     wbActive: 'bg-[#8b82f6] text-[#121216] font-semibold rounded-[3px]',
     wbBtn: 'text-[#ececf0] hover:bg-white/10 rounded-[3px]',
     wbAccent: 'text-[#a5a5ff]',
+    fontClass: 'font-mono tracking-tight', barDensity: 'compact', studioWorkspacePos: 'top', studioMediaSide: 'left', wbToolDock: 'top',
   },
   photoshop: {
     id: 'photoshop',
@@ -200,6 +208,7 @@ export const STUDIO_THEMES: Record<StudioThemeId, StudioThemeTokens> = {
     wbActive: 'bg-[#2680eb] text-white font-semibold rounded-[3px]',
     wbBtn: 'text-[#f2f2f2] hover:bg-white/10 rounded-[3px]',
     wbAccent: 'text-[#5aa7ff]',
+    fontClass: 'font-sans tracking-normal', barDensity: 'compact', studioWorkspacePos: 'top', studioMediaSide: 'right', wbToolDock: 'left',
   },
   capcut: {
     id: 'capcut',
@@ -238,6 +247,7 @@ export const STUDIO_THEMES: Record<StudioThemeId, StudioThemeTokens> = {
     wbActive: 'bg-[#00d9e0] text-[#09090b] font-bold rounded-lg',
     wbBtn: 'text-[#f4f4f5] hover:bg-white/10 rounded-lg',
     wbAccent: 'text-[#00d9e0]',
+    fontClass: 'font-sans tracking-normal', barDensity: 'spacious', studioWorkspacePos: 'bottom', studioMediaSide: 'left', wbToolDock: 'bottom',
   },
   finalcut: {
     id: 'finalcut',
@@ -276,6 +286,7 @@ export const STUDIO_THEMES: Record<StudioThemeId, StudioThemeTokens> = {
     wbActive: 'bg-[#3b82f6] text-white font-semibold rounded-md',
     wbBtn: 'text-[#f2f2f7] hover:bg-white/10 rounded-md',
     wbAccent: 'text-[#60a5fa]',
+    fontClass: 'font-sans tracking-normal', barDensity: 'spacious', studioWorkspacePos: 'top', studioMediaSide: 'left', wbToolDock: 'bottom',
   },
   avid: {
     id: 'avid',
@@ -314,6 +325,7 @@ export const STUDIO_THEMES: Record<StudioThemeId, StudioThemeTokens> = {
     wbActive: 'bg-[#38bdf8] text-[#0f172a] font-semibold rounded-[2px]',
     wbBtn: 'text-[#f3f4f6] hover:bg-white/10 rounded-[2px]',
     wbAccent: 'text-[#38bdf8]',
+    fontClass: 'font-mono tracking-tight', barDensity: 'compact', studioWorkspacePos: 'bottom', studioMediaSide: 'left', wbToolDock: 'right',
   },
 };
 

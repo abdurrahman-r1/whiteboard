@@ -9,6 +9,8 @@ import { UI_THEMES, useBoardStore, type BrushType, type PaperTheme, type ShapeTy
 import { StudioPowerControls } from './StudioPowerControls';
 import { TipBtn } from './TipBtn';
 import { STUDIO_THEME_LIST, type StudioThemeId, useStudioTheme } from '../ui/studioThemes';
+import { useBarCustomizer } from '../ui/useBarCustomizer';
+import { CustomizeBarsModal } from './CustomizeBarsModal';
 
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
 const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star', 'frame'];
@@ -27,16 +29,16 @@ export const WhiteboardToolbar: React.FC<{
   const s = useBoardStore();
   const th = UI_THEMES[s.paper];
   const { themeId, setThemeId, theme: st } = useStudioTheme();
+  const bars = useBarCustomizer(themeId);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
   const [tableRows, setTableRows] = useState(3);
   const [tableCols, setTableCols] = useState(3);
-  const [dockSide, setDockSide] = useState<'left' | 'bottom'>(() =>
-    (localStorage.getItem('wb-dock-side') as 'left' | 'bottom') || 'bottom'
-  );
+  const dockSide = bars.wbToolDock === 'left' || bars.wbToolDock === 'right' ? 'left' : 'bottom';
 
   const toggleDockSide = () => {
-    const next = dockSide === 'left' ? 'bottom' : 'left';
-    setDockSide(next);
-    localStorage.setItem('wb-dock-side', next);
+    const order = ['bottom', 'left', 'top', 'right'] as const;
+    const next = order[(order.indexOf(bars.wbToolDock) + 1) % order.length];
+    bars.update({ followThemeLayout: false, wbToolDock: next });
   };
 
   const selectTool = (tool: Tool) => {
@@ -119,7 +121,7 @@ export const WhiteboardToolbar: React.FC<{
 
   return (
     <>
-      <div className={`fixed top-2.5 left-1/2 -translate-x-1/2 z-20 max-w-[96vw] overflow-x-auto flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1.5 ${st.wbDock} border backdrop-blur-xl`}>
+      <div className={`fixed top-2.5 left-1/2 -translate-x-1/2 z-20 max-w-[96vw] overflow-x-auto flex items-center ${bars.densityPad} ${st.wbDock} ${bars.fontClass} border backdrop-blur-xl`}>
         <div className="flex items-center gap-2 pr-2 border-r border-current/10">
           <div className={`w-7 h-7 border ${st.wbPill} flex items-center justify-center`}>
             <Compass size={15} className={st.wbAccent} />
@@ -156,6 +158,9 @@ export const WhiteboardToolbar: React.FC<{
               ))}
             </select>
           </div>
+          <TipBtn placement="bottom" label="Customize bars & layout" onClick={() => setCustomizeOpen(true)} className={`px-2 py-1 ${st.wbBtn} text-[10px] font-medium`}>
+            Bars
+          </TipBtn>
           {onSwitchToStudio && (
             <TipBtn label="Open video studio" placement="bottom" onClick={onSwitchToStudio} className={`ml-1 ${st.primaryBtn} text-[11px]`}>
               <span className="flex items-center gap-1"><Video size={14} /> Studio</span>
@@ -165,7 +170,7 @@ export const WhiteboardToolbar: React.FC<{
       </div>
 
       {dockSide === 'left' && (
-        <div className={`fixed left-3 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 p-1.5 ${st.wbDock} border backdrop-blur-xl`}>
+        <div className={`fixed ${bars.wbToolDock === 'right' ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 z-20 flex flex-col ${bars.densityPad} ${st.wbDock} ${bars.fontClass} border backdrop-blur-xl`}>
           {toolItems.map((it) => (
             <TipBtn key={it.tool} label={it.label} shortcut={it.shortcut} placement="right" onClick={() => selectTool(it.tool)} className={`p-2 rounded-lg transition-all ${s.tool === it.tool ? st.wbActive : st.wbBtn}`}>
               {it.icon}
@@ -182,7 +187,7 @@ export const WhiteboardToolbar: React.FC<{
         </div>
       )}
 
-      <div className={`fixed bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[96vw] overflow-x-auto flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 ${st.wbDock} border backdrop-blur-xl`}>
+      <div className={`fixed ${bars.wbToolDock === 'top' ? 'top-14' : 'bottom-3'} left-1/2 -translate-x-1/2 z-20 max-w-[96vw] overflow-x-auto flex items-center ${bars.densityPad} ${st.wbDock} ${bars.fontClass} border backdrop-blur-xl`}>
         {dockSide === 'bottom' && (
           <>
             {toolItems.map((it) => (
@@ -248,6 +253,7 @@ export const WhiteboardToolbar: React.FC<{
           </div>
         </div>
       )}
+      <CustomizeBarsModal open={customizeOpen} onClose={() => setCustomizeOpen(false)} context="whiteboard" />
     </>
   );
 };

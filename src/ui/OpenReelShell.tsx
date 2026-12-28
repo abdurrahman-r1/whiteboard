@@ -18,6 +18,8 @@ import { defaultLocalAIService } from '../ai/aiPipeline';
 import { EditAndQuickCutWorkspace } from './EditAndQuickCutWorkspace';
 import { registerContextMenuResolver } from '../utils/contextMenuBus';
 import { STUDIO_THEME_LIST, type StudioThemeId, useStudioTheme } from './studioThemes';
+import { useBarCustomizer } from './useBarCustomizer';
+import { CustomizeBarsModal } from '../components/CustomizeBarsModal';
 
 const ColourWorkspace = React.lazy(() => import('./ColourWorkspace').then((m) => ({ default: m.ColourWorkspace })));
 const EffectsWorkspace = React.lazy(() => import('./EffectsWorkspace').then((m) => ({ default: m.EffectsWorkspace })));
@@ -27,6 +29,8 @@ const LibraryPhotoAIWorkspace = React.lazy(() => import('./LibraryPhotoAIWorkspa
 export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({ onSwitchToWhiteboard }) => {
   const historyRef = useRef(new CommandHistory());
   const { themeId, setThemeId, theme } = useStudioTheme();
+  const bars = useBarCustomizer(themeId);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
   const [project, setProject] = useState<Project>(() => loadProjectSnapshot() || createInitialProject());
   const [workspace, setWorkspace] = useState<WorkspaceId>('edit');
   const [playhead, setPlayhead] = useState(0);
@@ -586,10 +590,10 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const meterFillPct = Math.min(100, Math.max(4, ((lufs + 60) / 60) * 100));
 
   return (
-    <div className={`w-full min-h-[100dvh] lg:h-[100dvh] flex flex-col ${theme.appBg} font-sans select-none overflow-y-auto lg:overflow-hidden`}>
+    <div className={`w-full min-h-[100dvh] lg:h-[100dvh] flex flex-col ${theme.appBg} ${bars.fontClass} select-none overflow-y-auto lg:overflow-hidden`}>
       <video ref={videoRef} onLoadedData={() => setRenderTick((t) => t + 1)} onSeeked={() => setRenderTick((t) => t + 1)} className="hidden" playsInline />
 
-      <header className={`${theme.header} flex items-center flex-wrap justify-between gap-1.5 px-2.5 py-1.5 text-[11px] shrink-0`}>
+      <header className={`${theme.header} flex items-center flex-wrap justify-between ${bars.densityPad} shrink-0`}>
         <div className="flex items-center gap-2.5">
           <button
             onClick={() => setMobileMediaOpen((v) => !v)}
@@ -647,6 +651,9 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
               ))}
             </select>
           </div>
+          <button onClick={() => setCustomizeOpen(true)} className={theme.btn} title="Customize Bar Size, Orientation & Items">
+            Bars
+          </button>
           <button onClick={() => setDualViewer((v) => !v)} className={dualViewer ? theme.btnActive : theme.btn} title="Toggle Source + Program Dual Viewers">
             {dualViewer ? '2-Up' : '1-Up'}
           </button>
@@ -695,7 +702,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
         </div>
       )}
 
-      <div className={`flex-1 flex min-h-0 overflow-hidden ${theme.bodyGap}`}>
+      <div className={`flex-1 flex ${bars.studioMediaSide === "right" ? "flex-row-reverse" : "flex-row"} min-h-0 overflow-hidden ${theme.bodyGap}`}>
         <aside className={`${mobileMediaOpen ? 'fixed inset-y-9 left-0 z-40 w-64 shadow-2xl' : 'hidden'} xl:static xl:flex xl:w-60 ${theme.panel} border-r flex-col text-xs shrink-0 overflow-hidden`}>
           <div className={`${theme.panelHeader} flex items-center justify-between`}>
             <span className="font-semibold tracking-wider uppercase text-[10px] text-zinc-300 flex items-center gap-1.5"><FolderOpen className={`w-3 h-3 ${theme.accentText}`} /> Media Pool</span>
@@ -1250,7 +1257,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
         </section>
       </div>
 
-      <footer className={`${theme.footer} px-2 flex items-center justify-start sm:justify-center gap-1 shrink-0 overflow-x-auto`}>
+      <footer className={`${theme.footer} ${bars.studioWorkspacePos === "top" ? "order-first border-b border-t-0" : ""} px-2 flex items-center justify-start sm:justify-center gap-1 shrink-0 overflow-x-auto`}>
         {([
           ['library', 'Media'],
           ['photo', 'Photo'],
@@ -1266,6 +1273,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
           </button>
         ))}
       </footer>
+      <CustomizeBarsModal open={customizeOpen} onClose={() => setCustomizeOpen(false)} context="studio" />
     </div>
   );
 };

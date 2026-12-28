@@ -405,7 +405,7 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
       return;
     }
 
-    if (e.button === 1 || space) { setMode('pan'); setLastPt({ x: e.clientX - s.camera.x, y: e.clientY - s.camera.y }); return; }
+    if (e.button === 1 || space || s.tool === 'pan') { setMode('pan'); setLastPt({ x: e.clientX - s.camera.x, y: e.clientY - s.camera.y }); return; }
     if (s.tool === 'laser') { setLaser([{ x: pos.x, y: pos.y, t: performance.now() }]); setMode('draw'); return; }
 
     if (s.selectedIds.length === 1) {
@@ -551,8 +551,8 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
           if (selSet.has(other.id)) continue;
           const ob = getBounds(other);
           const [ocx, ocy] = [ob.x + ob.w / 2, ob.y + ob.h / 2];
-          if (Math.abs(mcx - ocx) < tol) { dx += ocx - mcx; nextGuides.x = ocx; }
-          if (Math.abs(mcy - ocy) < tol) { dy += ocy - mcy; nextGuides.y = ocy; }
+          if (Math.abs(mcx - ocx) < tol) { nextGuides.x = ocx; if (s.snapToGrid && Math.abs(mcx - ocx) < 2 / s.camera.zoom) dx += ocx - mcx; }
+          if (Math.abs(mcy - ocy) < tol) { nextGuides.y = ocy; if (s.snapToGrid && Math.abs(mcy - ocy) < 2 / s.camera.zoom) dy += ocy - mcy; }
         }
       }
       setGuides(nextGuides);
@@ -586,7 +586,7 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
   };
 
   const editingEl = s.editingTextId ? s.elements.find((el) => el.id === s.editingTextId) : null;
-  const cursor = mode === 'pan' || mode === 'drag' ? 'cursor-grabbing' : space || s.tool === 'cursor' ? 'cursor-default' : s.tool === 'eyedropper' ? 'cursor-copy' : s.tool === 'text' ? 'cursor-text' : 'cursor-crosshair';
+  const cursor = mode === 'pan' || mode === 'drag' ? 'cursor-grabbing' : space || s.tool === 'pan' ? 'cursor-grab' : s.tool === 'cursor' ? 'cursor-default' : s.tool === 'eyedropper' ? 'cursor-copy' : s.tool === 'text' ? 'cursor-text' : 'cursor-crosshair';
 
   return (
     <div onDragOver={(e) => { e.preventDefault(); setDragOver(true); }} onDragLeave={() => setDragOver(false)} onDrop={handleDrop} className="relative w-screen h-screen">

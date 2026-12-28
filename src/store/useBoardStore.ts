@@ -4,7 +4,7 @@ import { create } from 'zustand';
 export type ShapeType = 'rect' | 'circle' | 'diamond' | 'triangle' | 'arrow' | 'star';
 export type BrushType = 'pen' | 'calligraphy' | 'chalk' | 'highlighter';
 export type EraserType = 'pointEraser' | 'eraser';
-export type Tool = 'cursor' | BrushType | EraserType | ShapeType | 'fill' | 'sticky' | 'text' | 'laser' | 'eyedropper';
+export type Tool = 'cursor' | 'pan' | BrushType | EraserType | ShapeType | 'fill' | 'sticky' | 'text' | 'laser' | 'eyedropper';
 export type GridType = 'dots' | 'grid' | 'isometric' | 'none';
 export type ChartType = 'bar' | 'pie' | 'line' | 'donut' | 'scatter';
 export type PaperTheme = 'alabaster' | 'white' | 'blueprint' | 'dark';

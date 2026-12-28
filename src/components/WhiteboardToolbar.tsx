@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  ArrowRight, Circle, Diamond, Eraser, FolderKanban,
+  ArrowRight, Circle, Diamond, Eraser, FolderKanban, Hand,
   Grid3X3, Highlighter, Keyboard, Layers, Minus, MousePointer2,
   PaintBucket, PenTool, Plus, Redo2, Sparkles, Square, Star,
   Pipette, StickyNote, Triangle, Type, Undo2, Video, PanelLeft, PanelBottom, Compass
@@ -103,6 +103,7 @@ export const WhiteboardToolbar: React.FC<{
 
   const toolItems: { label: string; tool: Tool; icon: React.ReactNode; shortcut?: string }[] = [
     { label: 'Select', tool: 'cursor', icon: <MousePointer2 size={16} />, shortcut: s.shortcuts.cursor?.key },
+    { label: 'Pan', tool: 'pan', icon: <Hand size={16} />, shortcut: 'Space' },
     { label: 'Pen', tool: 'pen', icon: <PenTool size={16} />, shortcut: s.shortcuts.pen?.key },
     { label: 'Highlighter', tool: 'highlighter', icon: <Highlighter size={16} />, shortcut: s.shortcuts.highlighter?.key },
     { label: 'Eraser', tool: 'eraser', icon: <Eraser size={16} />, shortcut: s.shortcuts.eraser?.key },

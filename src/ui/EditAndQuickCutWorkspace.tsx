@@ -24,6 +24,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
   onUpdateTimeline: (label: string, updater: (tl: Timeline) => Timeline) => void;
 }> = ({ project, timeline, playhead, trimMode, isQuickCut, theme = STUDIO_THEMES.resolve, onSeek, onUpdateTimeline }) => {
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
+  const [inspectorOpen, setInspectorOpen] = useState(() => typeof window !== 'undefined' ? window.innerWidth >= 1024 : true);
   const [maxShotFrames, setMaxShotFrames] = useState(180);
   const [minJumpFrames, setMinJumpFrames] = useState(18);
   const [multicamOpen, setMulticamOpen] = useState(false);
@@ -374,7 +375,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 h-full text-xs">
-      <div data-ctx-zone="timeline-area" className="lg:col-span-9 flex flex-col gap-1.5 min-h-[210px]">
+      <div data-ctx-zone="timeline-area" className="${inspectorOpen ? '${inspectorOpen ? 'lg:col-span-9' : 'lg:col-span-12'}' : 'lg:col-span-12'} flex flex-col gap-1.5 min-h-[210px]">
         <div className={`flex flex-wrap items-center justify-between gap-2 ${theme.subPanel} px-2.5 py-1.5`}>
           <div className="flex items-center gap-1.5">
             <button onClick={() => onUpdateTimeline("Blade Split", (tl) => ({
@@ -650,6 +651,22 @@ export const EditAndQuickCutWorkspace: React.FC<{
                 Close Gaps
               </button>
               <button
+                type="button"
+                onClick={() => setInspectorOpen((v) => !v)}
+                className={`px-1.5 py-0.5 ${theme.btn} text-[10px]`}
+                title="Toggle Clip Inspector"
+              >
+                {inspectorOpen ? 'Hide Inspector' : 'Inspector'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setInspectorOpen((v) => !v)}
+                className={`px-1.5 py-0.5 ${theme.btn} text-[10px]`}
+                title="Toggle Clip Inspector"
+              >
+                {inspectorOpen ? 'Hide Inspector' : 'Inspector'}
+              </button>
+              <button
                 onClick={() => {
                   onUpdateTimeline('Ripple Trim Start to Playhead', (tl) => ({
                     ...tl,
@@ -859,7 +876,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
                 />
               );
             })()}
-            <div style={{ left: playhead * timelineScale }} className={`absolute top-0 bottom-0 w-0.5 ${theme.playhead} ${theme.playheadGlow} pointer-events-none`}>
+            <div style={{ left: 80 + playhead * timelineScale }} className={`absolute top-0 bottom-0 w-0.5 ${theme.playhead} ${theme.playheadGlow} pointer-events-none`}>
               <div className={`-ml-1.5 w-3.5 h-2 ${theme.playhead} rounded-b-sm`} />
             </div>
           </div>
@@ -1128,6 +1145,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
         </div>
       </div>
 
+      {inspectorOpen && (
       <div className={`lg:col-span-3 ${theme.subPanel} p-2.5 overflow-y-auto space-y-2.5`}>
         <div className="font-semibold text-stone-300 border-b border-[#252934] pb-1 flex items-center justify-between">
           <span className="uppercase tracking-wider text-[10px] ${theme.accentText}">Inspector</span>
@@ -1439,6 +1457,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
           <div className="text-stone-500 text-[11px]">Select a clip on the timeline to inspect transform, retime &amp; keyframes.</div>
         )}
       </div>
+      )}
       {abCutIndex !== null && timeline.tracks[1]?.clips[abCutIndex] && timeline.tracks[1]?.clips[abCutIndex + 1] && (
         <ABCutTrimmerModal
           leftClip={timeline.tracks[1].clips[abCutIndex]}

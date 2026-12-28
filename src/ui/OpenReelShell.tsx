@@ -180,12 +180,34 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     const hasVideoSolo = activeTimeline.tracks.some((t) => t.type === 'video' && t.solo);
-    const videoTracks = [...activeTimeline.tracks.filter((t) => t.type === 'video' && !t.muted && (!hasVideoSolo || t.solo))].reverse();
+    const videoTracks = [...activeTimeline.tracks.filter((t) => (t.type === 'video' || t.type === 'subtitle') && !t.muted && (!hasVideoSolo || t.solo))].reverse();
     let drewAnyLayer = false;
 
     for (const tr of videoTracks) {
       const activeClip = tr.clips.find((c) => playhead >= c.timelineStart && playhead < c.timelineStart + clipDuration(c));
       if (!activeClip || activeClip.isAdjustment) continue;
+      if (activeClip.mediaId === 'subtitle' && activeClip.titleText) {
+        const opacity = evaluateKeyframes(activeClip.keyframes, 'opacity', playhead, activeClip.opacity);
+        const posX = evaluateKeyframes(activeClip.keyframes, 'x', playhead, activeClip.transform.x);
+        const posY = evaluateKeyframes(activeClip.keyframes, 'y', playhead, activeClip.transform.y);
+        const scX = evaluateKeyframes(activeClip.keyframes, 'scaleX', playhead, activeClip.transform.scaleX);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, opacity));
+        ctx.translate(canvas.width / 2 + posX * (canvas.width / 1920), canvas.height / 2 + posY * (canvas.height / 1080));
+        ctx.scale(scX, scX);
+        ctx.font = '600 18px system-ui, sans-serif';
+        const metrics = ctx.measureText(activeClip.titleText);
+        const padX = 12;
+        ctx.fillStyle = 'rgba(10, 12, 16, 0.78)';
+        ctx.fillRect(-metrics.width / 2 - padX, -15, metrics.width + padX * 2, 28);
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(activeClip.titleText, 0, 0);
+        ctx.restore();
+        drewAnyLayer = true;
+        continue;
+      }
       const media = project.media.find((m) => m.id === activeClip.mediaId);
       if (!media || !media.objectUrl) continue;
 

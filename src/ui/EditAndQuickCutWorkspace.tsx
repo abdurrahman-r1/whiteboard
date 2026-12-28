@@ -1145,6 +1145,21 @@ export const EditAndQuickCutWorkspace: React.FC<{
                   className={`w-full ${theme.input} px-2 py-1 text-xs resize-none`}
                   placeholder="Edit subtitle or lower-third text..."
                 />
+                <div className="grid grid-cols-3 gap-1 pt-0.5">
+                  {([
+                    ['Sub', { x: 0, y: 380, scaleX: 1, scaleY: 1 }],
+                    ['Title', { x: 0, y: 0, scaleX: 1.5, scaleY: 1.5 }],
+                    ['Lower 3rd', { x: -480, y: 340, scaleX: 1.1, scaleY: 1.1 }],
+                  ] as const).map(([lbl, tf]) => (
+                    <button
+                      key={lbl}
+                      onClick={() => updateSelectedClip({ transform: { ...selectedClip.transform, ...tf } })}
+                      className={`py-0.5 ${theme.btn} text-[10px] font-mono`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           <>

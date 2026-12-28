@@ -315,28 +315,72 @@ export const EditAndQuickCutWorkspace: React.FC<{
                       style={{ left: (c.timelineStart * timelineScale) + 'px', width: Math.max(28, dur * timelineScale) + 'px' }}
                       className={'absolute top-0.5 bottom-0.5 border flex items-center justify-between px-1 text-[10px] font-medium cursor-pointer ' + pacingClass + (c.id === selectedClip?.id ? ' ring-1 ring-amber-400' : '')}
                     >
+                      {tr.type === 'audio' && (() => {
+                        const mediaObj = project.media.find((m) => m.id === c.mediaId) as { waveformPeaks?: number[]; waveform?: number[] } | undefined;
+                        const rawWf = mediaObj?.waveformPeaks ?? mediaObj?.waveform;
+                        const wf: number[] = rawWf?.length
+                          ? rawWf
+                          : Array.from({ length: 28 }, (_, idx) => 0.25 + 0.65 * Math.abs(Math.sin(idx * 0.7 + c.sourceIn * 0.1)));
+                        return (
+                          <div className="pointer-events-none absolute inset-x-1.5 inset-y-0.5 flex items-center gap-[1.5px] opacity-55 overflow-hidden">
+                            {wf.slice(0, Math.min(64, Math.max(8, Math.floor((dur * timelineScale) / 3)))).map((amp, bi) => (
+                              <div
+                                key={bi}
+                                style={{ height: `${Math.max(14, Math.min(100, Math.round(amp * 100)))}%` }}
+                                className="flex-1 bg-emerald-300 min-w-[1px]"
+                              />
+                            ))}
+                          </div>
+                        );
+                      })()}
                       <button
-                        onClick={(e) => {
+                        onPointerDown={(e) => {
+                          if (tr.locked) return;
                           e.stopPropagation();
-                          onUpdateTimeline('Trim In', (tl) => ({
-                            ...tl,
-                            tracks: tl.tracks.map((t) => t.id === tr.id ? applyTrimToTrack(t, c.id, 'in', 5, trimMode, 5000) : t),
-                          }));
+                          const startX = e.clientX;
+                          let appliedDelta = 0;
+                          const maxF = project.media.find((m) => m.id === c.mediaId)?.durationFrames || 5000;
+                          const onMove = (ev: PointerEvent) => {
+                            const totalDelta = Math.round((ev.clientX - startX) / timelineScale);
+                            const step = totalDelta - appliedDelta;
+                            if (step === 0) return;
+                            appliedDelta = totalDelta;
+                            onUpdateTimeline('Drag Trim In', (tl) => ({
+                              ...tl,
+                              tracks: tl.tracks.map((t) => t.id === tr.id ? applyTrimToTrack(t, c.id, 'in', step, trimMode, maxF) : t),
+                            }));
+                          };
+                          const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+                          window.addEventListener('pointermove', onMove);
+                          window.addEventListener('pointerup', onUp);
                         }}
-                        title={'Trim In (' + trimMode + ')'}
-                        className="w-1.5 h-full bg-white/20 hover:bg-white/60 cursor-ew-resize"
+                        title={'Drag Trim In (' + trimMode + ')'}
+                        className="w-1.5 h-full bg-white/25 hover:bg-amber-400 cursor-ew-resize z-10 shrink-0"
                       />
-                      <span className="truncate px-1">{c.titleText || c.id}</span>
+                      <span className="truncate px-1 relative z-10">{c.titleText || c.id}</span>
                       <button
-                        onClick={(e) => {
+                        onPointerDown={(e) => {
+                          if (tr.locked) return;
                           e.stopPropagation();
-                          onUpdateTimeline('Trim Out', (tl) => ({
-                            ...tl,
-                            tracks: tl.tracks.map((t) => t.id === tr.id ? applyTrimToTrack(t, c.id, 'out', 5, trimMode, 5000) : t),
-                          }));
+                          const startX = e.clientX;
+                          let appliedDelta = 0;
+                          const maxF = project.media.find((m) => m.id === c.mediaId)?.durationFrames || 5000;
+                          const onMove = (ev: PointerEvent) => {
+                            const totalDelta = Math.round((ev.clientX - startX) / timelineScale);
+                            const step = totalDelta - appliedDelta;
+                            if (step === 0) return;
+                            appliedDelta = totalDelta;
+                            onUpdateTimeline('Drag Trim Out', (tl) => ({
+                              ...tl,
+                              tracks: tl.tracks.map((t) => t.id === tr.id ? applyTrimToTrack(t, c.id, 'out', step, trimMode, maxF) : t),
+                            }));
+                          };
+                          const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+                          window.addEventListener('pointermove', onMove);
+                          window.addEventListener('pointerup', onUp);
                         }}
-                        title={'Trim Out (' + trimMode + ')'}
-                        className="w-1.5 h-full bg-white/20 hover:bg-white/60 cursor-ew-resize"
+                        title={'Drag Trim Out (' + trimMode + ')'}
+                        className="w-1.5 h-full bg-white/25 hover:bg-amber-400 cursor-ew-resize z-10 shrink-0"
                       />
                     </div>
                   );

@@ -1,8 +1,28 @@
-## - 2026-12-26 — Live Tethered Camera Capture, WebAudio DSP Insert Rack & External Reference Monitor
+# Changelog
+
+All notable changes, architectural upgrades, UI refinements, and bug fixes to **Whiteboard** and **OpenReel Studio** are documented in this file.
+
+---
+
+## - 2026-12-28 — Pro NLE Studio Redesign, Custom Backprop + Bayesian Engine, Frames, Minimap & Context Menus
 
 ### Added
-- **Live Tethered Capture (`TetheredCapturePanel.tsx`):** Connects via `getUserMedia` with ISO, Shutter, and White Balance controls and captures PNG stills with SHA-256 checksums straight into the Media Library.
-- **WebAudio DSP Insert Rack (`AudioPluginRack.tsx`):** Added 4-slot Studio Compressor, Brickwall Limiter, Room Reverb, and Vocal De-Esser insert rack in the Audio workspace.
+* **Custom Backprop + Bayesian Inference Engine (`src/utils/bayesianNeuralEngine.ts`, `src/utils/neuralAgent.ts`, `src/components/AICopilot.tsx`):**
+  * Built a zero-dependency, transient-RAM neural engine combining a 2-layer Adam-optimized MLP (`136 -> 48 -> 18` hashed trigram/bigram + live board-context features) with Dirichlet-Multinomial Bayesian posterior calibration and Shannon entropy H(P) diagnostics.
+  * Added **Bayesian Conjugate Linear Regression** (`bayesianLinearRegression`) with 95% credible interval forecasting for charts and numeric tables, safe math equation plotting (`evaluateSafeMathExpression`), color-coded sticky note clustering, and 👍/👎 live backprop reinforcement inside `AICopilot.tsx`.
+  * Added an **Online-Trainable Backprop Freehand Stroke Recognizer** (`OnlineStrokeBackpropNet`) that adapts Auto-Tidy shape recognition to user strokes in real time.
+* **Miro & Excalidraw Whiteboard Upgrades (`src/components/Canvas.tsx`, `src/components/CanvasMinimap.tsx`, `src/utils/render.ts`, `src/components/WhiteboardToolbar.tsx`):**
+  * Added **Frames / Artboards (`frame` tool)** with floating title pills, automatic child-containment dragging, integration with **Present Mode (`Alt+P`)** and **Multi-Page PDF Export**, and a one-click **Send Frame to OpenReel →** overlay bridge (`v2`).
+  * Added **Smart Connector Ports** (`Top`, `Right`, `Bottom`, `Left` magnetic snap dots on hover/draw for arrows), a dedicated **Pan / Hand tool**, an interactive **Live Minimap**, double-click quick sticky note creation, and sticky note `+1` voting & emoji reaction pills.
+* **Pro NLE Studio UI & Playback Upgrades (`src/ui/OpenReelShell.tsx`, `src/ui/EditAndQuickCutWorkspace.tsx`, `src/ui/ColourWorkspace.tsx`, `src/engine/nodeCompositor.ts`, `src/engine/audioSync.ts`):**
+  * Redesigned OpenReel Studio with razor-sharp `1px` hairline panels, Source In/Out sub-clip range controls, Program scrub bar with broadcast Safe Guides, JKL + `-1f`/`+1f` transport controls, live Stereo dBFS/LUFS VU metering, and multi-track live compositing (keyframed transforms, transitions, and subtitle burn-in).
+  * Added **CapCut-Style Audio Beat-Marker Detection** (`detectBeatFramesFromMedia`), live audio track waveform bars, pointer-drag clip edge trimming, multi-property motion keyframing (`Pos X`, `Pos Y`, `Scale`, `Alpha`), **Resolve-Style Serial/Parallel Color Nodes**, and full live Effects node compositing (`transform`, `blur`, `chroma-key`, `roto-mask`).
+* **Context-Aware Custom Right-Click Menus (`src/utils/contextMenuBus.ts`, `src/components/GlobalContextMenu.tsx`, `src/App.tsx`):**
+  * Suppressed the default browser context menu globally and replaced it with dynamic, zone-aware right-click menus across Media Pool clips, Program Monitor, Timeline clips/tracks, text inputs, and Whiteboard panels.
+
+### Changed
+* **Vite / Rolldown Code-Splitting & Non-Sticky Alignment Guides (`vite.config.ts`, `src/components/Canvas.tsx`):**
+  * Split `katex` into a dedicated `katex-vendor` chunk so every production JS bundle stays under 500 kB with zero build warnings, and made red alignment guide lines non-sticky during normal object dragging.
 - **External Reference Monitor Window:** Added one-click dual-screen pop-out broadcast reference monitor mirroring live graded frames in real time.
 
 ## - 2026-12-26 — Dual Source/Program Monitors, Vectorscope & CIE Scopes, Transitions Shelf & Viewer Annotations

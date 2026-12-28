@@ -41,6 +41,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const [autoKey, setAutoKey] = useState(false);
   const [viewerZoom, setViewerZoom] = useState(1);
   const [loopPlayback, setLoopPlayback] = useState(true);
+  const [previewAspect, setPreviewAspect] = useState<'16:9' | '9:16' | '1:1'>('16:9');
   const [viewerGuides, setViewerGuides] = useState<{ x?: number; y?: number }>({});
   const [dualViewer, setDualViewer] = useState(false);
   const [renderTick, setRenderTick] = useState(0);
@@ -820,6 +821,13 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                     <button onClick={() => setShowTransformBox((v) => !v)} className={showTransformBox ? theme.btnActive : theme.btn} title="Toggle Interactive Scale & Rotate Handles">Box</button>
                     <button onClick={() => setSafeGuides((v) => !v)} className={safeGuides ? theme.btnActive : theme.btn}>Safe</button>
                     <button
+                      onClick={() => setPreviewAspect((a) => (a === '16:9' ? '9:16' : a === '9:16' ? '1:1' : '16:9'))}
+                      className={previewAspect !== '16:9' ? theme.btnActive : theme.btn}
+                      title="Toggle Social Safe Frame Aspect Guide (16:9 / 9:16 Vertical / 1:1 Square)"
+                    >
+                      {previewAspect}
+                    </button>
+                    <button
                       onClick={() => setViewerZoom((z) => (z === 1 ? 1.5 : z === 1.5 ? 2 : 1))}
                       className={viewerZoom > 1 ? theme.btnActive : theme.btn}
                       title="Cycle Program Monitor Zoom (100% / 150% / 200%)"
@@ -901,6 +909,14 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                   {safeGuides && (
                     <div className="pointer-events-none absolute inset-6 border border-dashed border-sky-400/35 flex items-center justify-center">
                       <div className="w-[82%] h-[82%] border border-sky-400/25" />
+                    </div>
+                  )}
+                  {previewAspect !== '16:9' && (
+                    <div
+                      style={{ width: previewAspect === '9:16' ? '31.6%' : '56.25%' }}
+                      className={`pointer-events-none absolute inset-y-2 border-2 border-dashed ${theme.accentBorder} bg-sky-500/[0.04] flex items-start justify-center pt-1`}
+                    >
+                      <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded bg-black/75 ${theme.accentText}`}>{previewAspect} CROP</span>
                     </div>
                   )}
                   {viewerGuides.x !== undefined && (

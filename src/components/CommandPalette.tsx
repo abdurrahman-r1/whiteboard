@@ -91,6 +91,13 @@ export const CommandPalette: React.FC<{
         const vis = new Set(wb.layers.filter((l) => l.visible).map((l) => l.id));
         wb.set({ tool: 'cursor', selectedIds: wb.elements.filter((el) => vis.has(el.layerId)).map((el) => el.id) });
       } },
+      { id: 'wb-export-json', label: 'Whiteboard: Save Project Backup (.json)', group: 'Whiteboard', run: () => {
+        onSwitchMode('whiteboard');
+        const a = document.createElement('a');
+        a.download = `whiteboard-${Date.now()}.json`;
+        a.href = URL.createObjectURL(new Blob([JSON.stringify({ layers: wb.layers, elements: wb.elements, paper: wb.paper })], { type: 'application/json' }));
+        a.click();
+      } },
       { id: 'wb-export-svg', label: 'Whiteboard: Export Vector SVG', group: 'Whiteboard', run: () => {
         onSwitchMode('whiteboard');
         const a = document.createElement('a');

@@ -1162,6 +1162,45 @@ export const EditAndQuickCutWorkspace: React.FC<{
                 >
                   Normalize dB
                 </button>
+                <button
+                  onClick={() => {
+                    const st = selectedClip.timelineStart;
+                    const end = clipTimelineEnd(selectedClip);
+                    const fadeLen = Math.min(24, Math.max(4, Math.floor((end - st) / 3)));
+                    updateSelectedClip({
+                      keyframes: [
+                        ...selectedClip.keyframes.filter((k) => k.property !== 'opacity'),
+                        { id: 'fade-in-0-' + Date.now(), property: 'opacity', frame: st, value: 0, easing: 'ease' },
+                        { id: 'fade-in-1-' + Date.now(), property: 'opacity', frame: st + fadeLen, value: 1, easing: 'ease' },
+                        { id: 'fade-out-0-' + Date.now(), property: 'opacity', frame: end - fadeLen, value: 1, easing: 'ease' },
+                        { id: 'fade-out-1-' + Date.now(), property: 'opacity', frame: end, value: 0, easing: 'ease' },
+                      ],
+                    });
+                  }}
+                  className={`${theme.btn} text-[10px] font-mono`}
+                  title="Add Smooth Fade-In & Fade-Out Opacity Keyframes"
+                >
+                  Fade In/Out
+                </button>
+                <button
+                  onClick={() => {
+                    const st = selectedClip.timelineStart;
+                    const end = clipTimelineEnd(selectedClip);
+                    updateSelectedClip({
+                      keyframes: [
+                        ...selectedClip.keyframes.filter((k) => !['scaleX', 'scaleY'].includes(k.property)),
+                        { id: 'ken-sx0-' + Date.now(), property: 'scaleX', frame: st, value: 1, easing: 'ease' },
+                        { id: 'ken-sy0-' + Date.now(), property: 'scaleY', frame: st, value: 1, easing: 'ease' },
+                        { id: 'ken-sx1-' + Date.now(), property: 'scaleX', frame: end, value: 1.15, easing: 'ease' },
+                        { id: 'ken-sy1-' + Date.now(), property: 'scaleY', frame: end, value: 1.15, easing: 'ease' },
+                      ],
+                    });
+                  }}
+                  className={`${theme.btn} text-[10px] font-mono`}
+                  title="Add Smooth 1.0x -> 1.15x Ken Burns Slow Push-In"
+                >
+                  Ken Burns
+                </button>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-1 pt-1">

@@ -42,3 +42,17 @@ export async function loadMediaBlobUrl(id: string): Promise<string | undefined> 
     return undefined;
   }
 }
+
+export async function deleteMediaBlob(id: string): Promise<void> {
+  try {
+    const db = await openDB();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // IndexedDB unavailable guard
+  }
+}

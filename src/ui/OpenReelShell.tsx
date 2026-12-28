@@ -1,4 +1,4 @@
-import { saveMediaBlob, loadMediaBlobUrl } from "../io/mediaStorageDB";
+import { saveMediaBlob, loadMediaBlobUrl, deleteMediaBlob } from "../io/mediaStorageDB";
 import { applyNodeGraphToCanvas } from "../engine/nodeCompositor";
 import { RenderQueueAndMidiPanel } from "./RenderQueueAndMidiPanel";
 import { openReelAudio } from "../engine/webAudioMixer";
@@ -90,8 +90,13 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   }, []);
 
   useEffect(() => {
-    const id = setInterval(() => saveProjectSnapshot(project), 30000);
-    return () => clearInterval(id);
+    const timer = setTimeout(() => saveProjectSnapshot(project), 250);
+    const flush = () => saveProjectSnapshot(project);
+    window.addEventListener("beforeunload", flush);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("beforeunload", flush);
+    };
   }, [project]);
 
   useEffect(() => {
@@ -439,7 +444,25 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
               label: 'Remove from Media Pool',
               danger: true,
               dividerBefore: true,
-              action: () => runCommand('Remove Media', (p) => ({ ...p, media: p.media.filter((it) => it.id !== m.id) })),
+              action: () => {
+                void deleteMediaBlob(m.id);
+                if (m.objectUrl?.startsWith("blob:")) URL.revokeObjectURL(m.objectUrl);
+                runCommand('Remove Media', (p) => {
+                  const nextProj = {
+                    ...p,
+                    media: p.media.filter((it) => it.id !== m.id),
+                    timelines: p.timelines.map((tl) => ({
+                      ...tl,
+                      tracks: tl.tracks.map((tr) => ({
+                        ...tr,
+                        clips: tr.clips.filter((c) => c.mediaId !== m.id),
+                      })),
+                    })),
+                  };
+                  saveProjectSnapshot(nextProj);
+                  return nextProj;
+                });
+              },
             },
           ],
         };

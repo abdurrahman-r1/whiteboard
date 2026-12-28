@@ -148,7 +148,7 @@ export const StudioPowerControls: React.FC<{
         <button onClick={alignCenterSelection} title="Align Selected Center" className="p-1.5 rounded hover:bg-stone-500/15"><AlignCenterHorizontal className="w-3.5 h-3.5" /></button>
         <button onClick={() => s.flipSelected('x')} title="Flip Horizontal" className="p-1.5 rounded hover:bg-stone-500/15"><FlipHorizontal2 className="w-3.5 h-3.5" /></button>
         <button onClick={() => s.flipSelected('y')} title="Flip Vertical" className="p-1.5 rounded hover:bg-stone-500/15"><FlipVertical2 className="w-3.5 h-3.5" /></button>
-        <button onClick={onToggleAutoTidy} title="Online Backprop Auto-Tidy Shapes (Alt+T)" className={autoTidy ? 'px-2 py-1 rounded bg-[#d97757]/20 text-[#d97757] ring-1 ring-[#d97757]/40 flex items-center gap-1' : 'px-2 py-1 rounded hover:bg-stone-500/15 flex items-center gap-1'}>
+        <button onClick={onToggleAutoTidy} title="Online Backprop Auto-Tidy Shapes (Alt+T)" className={autoTidy ? 'px-2 py-1 rounded bg-[#d97757]/20 ${st.wbAccent} ring-1 ring-[#d97757]/40 flex items-center gap-1' : 'px-2 py-1 rounded hover:bg-stone-500/15 flex items-center gap-1'}>
           <Wand2 className="w-3.5 h-3.5" /><span className="hidden xl:inline">Auto-Tidy</span>
         </button>
         <button onClick={() => setPresenting(true)} title={boardFrames.length ? `Present ${boardFrames.length} Frames (Alt+P)` : 'Present Mode (Alt+P)'} className="px-2 py-1 rounded hover:bg-stone-500/15 flex items-center gap-1">
@@ -159,7 +159,7 @@ export const StudioPowerControls: React.FC<{
           <FileDown className="w-3.5 h-3.5" /><span className="hidden md:inline">PDF</span>
         </button>
         {installPrompt && (
-          <button onClick={handleInstallPWA} title="Install App" className="px-2 py-1 rounded bg-[#d97757]/20 text-[#d97757] flex items-center gap-1">
+          <button onClick={handleInstallPWA} title="Install App" className="px-2 py-1 rounded bg-[#d97757]/20 ${st.wbAccent} flex items-center gap-1">
             <Download className="w-3.5 h-3.5" /><span>Install</span>
           </button>
         )}

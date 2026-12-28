@@ -36,6 +36,11 @@ export interface StudioThemeTokens {
   clipAudio: string;
   clipSub: string;
   clipSelected: string;
+  wbDock: string;
+  wbPill: string;
+  wbActive: string;
+  wbBtn: string;
+  wbAccent: string;
 }
 
 export const STUDIO_THEMES: Record<StudioThemeId, StudioThemeTokens> = {
@@ -67,6 +72,11 @@ export const STUDIO_THEMES: Record<StudioThemeId, StudioThemeTokens> = {
     clipAudio: 'bg-[#142925] border border-teal-500/35 text-teal-100 rounded-[2px]',
     clipSub: 'bg-[#251e35] border border-indigo-400/35 text-indigo-100 rounded-[2px]',
     clipSelected: 'ring-1 ring-sky-400 border-sky-300',
+    wbDock: 'bg-[#121419]/95 text-zinc-200 border-[#22252d] rounded-[4px] shadow-none',
+    wbPill: 'bg-[#171920] border-[#262a35] text-zinc-300 rounded-[2px]',
+    wbActive: 'bg-sky-500/20 text-sky-300 border border-sky-500/50 rounded-[2px]',
+    wbBtn: 'text-zinc-300 hover:bg-white/[0.07] rounded-[2px]',
+    wbAccent: 'text-sky-400',
   },
   capcut: {
     id: 'capcut',
@@ -96,6 +106,11 @@ export const STUDIO_THEMES: Record<StudioThemeId, StudioThemeTokens> = {
     clipAudio: 'bg-gradient-to-r from-[#122e2b] to-[#163834] border border-emerald-400/40 text-emerald-50 rounded-lg',
     clipSub: 'bg-gradient-to-r from-[#241c38] to-[#2c2244] border border-violet-400/40 text-violet-50 rounded-lg',
     clipSelected: 'ring-2 ring-[#00e5ff] border-[#00e5ff]',
+    wbDock: 'bg-[#14161c]/95 text-zinc-100 border-white/[0.08] rounded-2xl shadow-xl shadow-black/50',
+    wbPill: 'bg-black/45 border-white/[0.08] text-zinc-200 rounded-xl',
+    wbActive: 'bg-[#00e5ff] text-zinc-950 font-semibold shadow-[0_0_12px_rgba(0,229,255,0.35)] rounded-xl',
+    wbBtn: 'text-zinc-200 hover:bg-white/[0.08] rounded-xl',
+    wbAccent: 'text-[#00e5ff]',
   },
 };
 

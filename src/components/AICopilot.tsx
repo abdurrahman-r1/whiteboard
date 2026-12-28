@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Activity, Bot, Check, Copy, CornerDownLeft, Send, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
+import { useStudioTheme } from '../ui/studioThemes';
 import { UI_THEMES, useBoardStore } from '../store/useBoardStore';
 import type { NeuralDiagnostic } from '../utils/bayesianNeuralEngine';
 import { HELP_GROUPS, HELP_TEXT, provideNeuralFeedback, runNeuralCommandWithDiagnostics } from '../utils/neuralAgent';
@@ -22,6 +23,7 @@ export const AICopilot: React.FC = () => {
     { role: 'ai', text: "Hi! I'm powered by a local Backprop + Bayesian neural engine (<2 ms, zero storage). Ask me to forecast charts, plot equations, build flowcharts, or organize your board." },
   ]);
   const th = UI_THEMES[s.paper];
+  const { theme: st } = useStudioTheme();
 
   const run = (text: string) => {
     const q = text.trim();
@@ -55,9 +57,9 @@ export const AICopilot: React.FC = () => {
       <div className="fixed bottom-4 right-4 z-20">
         <button
           onClick={() => s.set({ aiOpen: true })}
-          className={`flex items-center gap-1.5 px-3 py-2 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-xl shadow-[0_6px_22px_rgba(0,0,0,0.12)] hover:border-[#d97757] active:scale-95 transition-all text-xs font-medium`}
+          className={`flex items-center gap-1.5 px-3 py-2 ${st.wbDock} backdrop-blur-xl border shadow-[0_6px_22px_rgba(0,0,0,0.12)] hover:border-sky-400/60 active:scale-95 transition-all text-xs font-medium`}
         >
-          <Sparkles size={14} className="text-[#d97757]" />
+          <Sparkles size={14} className="${st.wbAccent}" />
           <span>AI</span>
         </button>
       </div>
@@ -67,14 +69,14 @@ export const AICopilot: React.FC = () => {
     <aside className={`fixed top-0 right-0 bottom-0 z-30 w-72 sm:w-80 ${th.panel} ${th.text} backdrop-blur-2xl border-l ${th.border} shadow-[-10px_0_32px_rgba(0,0,0,0.12)] flex flex-col text-xs select-text`}>
       <div className={`flex items-center justify-between px-3.5 py-2.5 border-b ${th.border}`}>
         <div className="flex items-center gap-2 font-semibold">
-          <Bot size={15} className="text-[#d97757]" />
+          <Bot size={15} className="${st.wbAccent}" />
           <span>Bayesian Neural Copilot</span>
         </div>
         <div className="flex items-center gap-1">
-          <button onClick={() => setShowBrain((v) => !v)} title="Toggle Neural & Bayesian Inspector" className={`p-1 rounded-md ${showBrain ? 'text-[#d97757]' : th.muted}`}>
+          <button onClick={() => setShowBrain((v) => !v)} title="Toggle Neural & Bayesian Inspector" className={`p-1 rounded-md ${showBrain ? '${st.wbAccent}' : th.muted}`}>
             <Activity size={13} />
           </button>
-          <button onClick={() => setLog([{ role: 'ai', text: "Chat cleared! How can I help with your canvas?" }])} title="Clear Chat" className={`p-1 rounded-md ${th.muted} hover:text-[#d97757]`}>
+          <button onClick={() => setLog([{ role: 'ai', text: "Chat cleared! How can I help with your canvas?" }])} title="Clear Chat" className={`p-1 rounded-md ${th.muted} hover:${st.wbAccent}`}>
             <Trash2 size={13} />
           </button>
           <button onClick={() => s.set({ aiOpen: false })} title="Close" className={`p-1 rounded-md ${th.muted} hover:opacity-80`}>
@@ -86,7 +88,7 @@ export const AICopilot: React.FC = () => {
       {showBrain && (
         <div className={`px-3 py-2 border-b ${th.border} ${th.sub} space-y-1 text-[10px]`}>
           <div className="flex items-center justify-between font-semibold">
-            <span className="text-[#d97757]">Adam MLP + Dirichlet-Bayes</span>
+            <span className="${st.wbAccent}">Adam MLP + Dirichlet-Bayes</span>
             <span className={th.muted}>{diag ? `${diag.stepsTrained} steps · loss ${diag.lastLoss}` : 'Ready (<2ms)'}</span>
           </div>
           {diag ? (
@@ -111,7 +113,7 @@ export const AICopilot: React.FC = () => {
 
       <div className={`px-3 py-2 border-b ${th.border} flex flex-wrap gap-1`}>
         {QUICK_PROMPTS.map((qp) => (
-          <button key={qp} onClick={() => run(qp)} className={`px-2 py-1 rounded-lg ${th.sub} border ${th.border} text-[10px] hover:border-[#d97757] transition-colors truncate max-w-full`}>
+          <button key={qp} onClick={() => run(qp)} className={`px-2 py-1 rounded-lg ${th.sub} border ${th.border} text-[10px] hover:border-sky-400/60 transition-colors truncate max-w-full`}>
             {qp}
           </button>
         ))}
@@ -119,7 +121,7 @@ export const AICopilot: React.FC = () => {
 
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
         {log.map((m, i) => (
-          <div key={i} className={`group relative rounded-xl px-3 py-2 leading-relaxed ${m.role === 'user' ? 'bg-[#d97757] text-white ml-6' : `${th.card} border ${th.border} mr-2`}`}>
+          <div key={i} className={`group relative rounded-xl px-3 py-2 leading-relaxed ${m.role === 'user' ? '${st.wbActive} ml-6' : `${th.card} border ${th.border} mr-2`}`}>
             <div className="flex items-center justify-between gap-2 mb-1">
               <span className={`text-[10px] font-semibold uppercase tracking-wider ${m.role === 'user' ? 'text-white/80' : th.muted}`}>
                 {m.role === 'user' ? 'You' : 'Neural Engine'}
@@ -155,7 +157,7 @@ export const AICopilot: React.FC = () => {
                     <div className="font-semibold text-[11px]">{grp.title}</div>
                     <div className="flex flex-wrap gap-1">
                       {grp.examples.map((ex) => (
-                        <button key={ex} onClick={() => run(ex)} className={`text-left px-1.5 py-0.5 rounded ${th.card} border ${th.border} font-mono text-[10px] hover:border-[#d97757] break-all`}>
+                        <button key={ex} onClick={() => run(ex)} className={`text-left px-1.5 py-0.5 rounded ${th.card} border ${th.border} font-mono text-[10px] hover:border-sky-400/60 break-all`}>
                           {ex}
                         </button>
                       ))}
@@ -177,7 +179,7 @@ export const AICopilot: React.FC = () => {
           placeholder="Forecast chart, plot math, or diagram..."
           className={`flex-1 px-2.5 py-2 rounded-xl border ${th.border} ${th.card} outline-none text-xs`}
         />
-        <button type="submit" className="p-2 rounded-xl bg-[#d97757] text-white hover:opacity-95 shrink-0">
+        <button type="submit" className="p-2 rounded-xl ${st.wbActive} hover:opacity-95 shrink-0">
           <Send size={14} />
         </button>
       </form>

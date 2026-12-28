@@ -1,5 +1,6 @@
 import { getStrokeBackpropNet } from "../utils/bayesianNeuralEngine";
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useStudioTheme } from '../ui/studioThemes';
 import { UI_THEMES, useBoardStore, type BrushType, type ShapeType, type Tool } from '../store/useBoardStore';
 import { compressImage, erasePointsAt, exportToSvg, findFillTarget, FONT_STACKS, getBounds, getTransformHandles, hitTest, renderElements, renderLatexToImage, resizeElement, moveElement } from '../utils/render';
 import { AICopilot } from './AICopilot';
@@ -36,6 +37,7 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
   const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
   const s = useBoardStore();
   const th = UI_THEMES[s.paper];
+  const { theme: st } = useStudioTheme();
 
   const [mode, setMode] = useState<'none' | 'draw' | 'pan' | 'drag' | 'resize' | 'rotate' | 'marquee' | 'erase'>('none');
   const [resizeHandle, setResizeHandle] = useState<string>('se');
@@ -771,7 +773,7 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
       <AICopilot />
       <CanvasGallery />
       <ShortcutsModal />
-      {dragOver && <div className="pointer-events-none fixed inset-4 z-40 rounded-3xl border-2 border-dashed border-[#d97757] bg-[#d97757]/10 flex items-center justify-center text-sm font-medium text-[#d97757]">Drop image or .json onto canvas</div>}
+      {dragOver && <div className="pointer-events-none fixed inset-4 z-40 rounded-3xl border-2 border-dashed border-sky-400/60 bg-sky-500/10 flex items-center justify-center text-sm font-medium ${st.wbAccent}">Drop image or .json onto canvas</div>}
       <canvas
         id="board-canvas"
         ref={canvasRef}
@@ -871,7 +873,7 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
         const top = Math.max(58, b.y * s.camera.zoom + s.camera.y - 42);
         return (
           <div style={{ left, top }} onPointerDown={(e) => e.stopPropagation()} className={`fixed z-30 flex items-center gap-1.5 px-2.5 py-1 ${th.panel} ${th.text} border ${th.border} rounded-full shadow-lg text-xs`}>
-            <button onClick={() => void sendFrameToOpenReel(selEl)} className="font-medium text-[#d97757] hover:underline">
+            <button onClick={() => void sendFrameToOpenReel(selEl)} className="font-medium ${st.wbAccent} hover:underline">
               Send Frame to OpenReel →
             </button>
           </div>
@@ -889,7 +891,7 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
           setCtxMenu(null);
         };
         return (
-          <div style={{ left: Math.min(window.innerWidth - 200, ctxMenu.x), top: Math.min(window.innerHeight - 280, ctxMenu.y) }} onPointerDown={(e) => e.stopPropagation()} className={`fixed z-50 w-48 py-1.5 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-xl shadow-xl text-xs`}>
+          <div style={{ left: Math.min(window.innerWidth - 200, ctxMenu.x), top: Math.min(window.innerHeight - 280, ctxMenu.y) }} onPointerDown={(e) => e.stopPropagation()} className={`fixed z-50 w-48 py-1.5 ${st.wbDock} backdrop-blur-xl border shadow-xl text-xs`}>
             {ctxMenu.tableId && ctxMenu.r !== undefined && ctxMenu.c !== undefined && (
               <>
                 <button onClick={() => mutateTable(ctxMenu.tableId!, 'row-above', ctxMenu.r!, ctxMenu.c!)} className="w-full text-left px-3 py-1.5 hover:bg-[#d97757]/15">Insert row above</button>

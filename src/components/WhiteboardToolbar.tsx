@@ -8,6 +8,7 @@ import {
 import { UI_THEMES, useBoardStore, type BrushType, type PaperTheme, type ShapeType, type Tool } from '../store/useBoardStore';
 import { StudioPowerControls } from './StudioPowerControls';
 import { TipBtn } from './TipBtn';
+import { useStudioTheme } from '../ui/studioThemes';
 
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
 const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star', 'frame'];
@@ -25,6 +26,7 @@ export const WhiteboardToolbar: React.FC<{
 }> = ({ autoTidy, onToggleAutoTidy, onSwitchToStudio }) => {
   const s = useBoardStore();
   const th = UI_THEMES[s.paper];
+  const { themeId, toggleTheme, theme: st } = useStudioTheme();
   const [tableRows, setTableRows] = useState(3);
   const [tableCols, setTableCols] = useState(3);
   const [dockSide, setDockSide] = useState<'left' | 'bottom'>(() =>
@@ -117,10 +119,10 @@ export const WhiteboardToolbar: React.FC<{
 
   return (
     <>
-      <div className={`fixed top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-2.5 py-1.5 ${th.panel} ${th.text} border ${th.border} rounded-2xl backdrop-blur-xl`}>
+      <div className={`fixed top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-2.5 py-1.5 ${st.wbDock} border backdrop-blur-xl`}>
         <div className="flex items-center gap-2 pr-2 border-r border-current/10">
           <div className={`w-7 h-7 rounded-lg ${th.sub} border ${th.border} flex items-center justify-center`}>
-            <Compass size={15} className="text-[#d97757]" />
+            <Compass size={15} className="${st.wbAccent}" />
           </div>
           <input value={s.boardTitle} onChange={(e) => s.set({ boardTitle: e.target.value })} aria-label="Canvas title" className="w-28 bg-transparent outline-none text-xs font-semibold" />
         </div>
@@ -132,15 +134,19 @@ export const WhiteboardToolbar: React.FC<{
         />
 
         <div className="flex items-center gap-1 pl-2 border-l border-current/10">
-          <TipBtn label={dockSide === 'left' ? 'Move toolbar to bottom' : 'Move toolbar to left'} onClick={toggleDockSide} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}>
+          <TipBtn label={dockSide === 'left' ? 'Move toolbar to bottom' : 'Move toolbar to left'} onClick={toggleDockSide} className={`p-1.5 rounded-lg ${st.wbBtn}`}>
             {dockSide === 'left' ? <PanelBottom size={15} /> : <PanelLeft size={15} />}
           </TipBtn>
-          <TipBtn label="Saved canvases" shortcut={s.shortcuts.gallery?.key} onClick={() => s.set({ galleryOpen: true })} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><FolderKanban size={15} /></TipBtn>
-          <TipBtn label="Layers" shortcut={s.shortcuts.layers?.key} onClick={() => s.set({ layersOpen: !s.layersOpen })} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Layers size={15} /></TipBtn>
-          <TipBtn label="AI copilot" shortcut={s.shortcuts.ai?.key} onClick={() => s.set({ aiOpen: !s.aiOpen })} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Sparkles size={15} /></TipBtn>
-          <TipBtn label="Keyboard shortcuts" onClick={() => s.set({ shortcutsOpen: true })} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Keyboard size={15} /></TipBtn>
+          <TipBtn label="Saved canvases" shortcut={s.shortcuts.gallery?.key} onClick={() => s.set({ galleryOpen: true })} className={`p-1.5 rounded-lg ${st.wbBtn}`}><FolderKanban size={15} /></TipBtn>
+          <TipBtn label="Layers" shortcut={s.shortcuts.layers?.key} onClick={() => s.set({ layersOpen: !s.layersOpen })} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Layers size={15} /></TipBtn>
+          <TipBtn label="AI copilot" shortcut={s.shortcuts.ai?.key} onClick={() => s.set({ aiOpen: !s.aiOpen })} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Sparkles size={15} /></TipBtn>
+          <TipBtn label="Keyboard shortcuts" onClick={() => s.set({ shortcutsOpen: true })} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Keyboard size={15} /></TipBtn>
+          <div className={`flex items-center p-0.5 border ${st.wbPill}`} title="Switch Studio UI Theme">
+            <button onClick={() => themeId !== 'resolve' && toggleTheme()} className={themeId === 'resolve' ? 'px-2 py-0.5 rounded-[2px] bg-sky-500/20 text-sky-300 font-medium text-[10px]' : 'px-2 py-0.5 text-zinc-500 hover:text-zinc-300 text-[10px]'}>Resolve</button>
+            <button onClick={() => themeId !== 'capcut' && toggleTheme()} className={themeId === 'capcut' ? 'px-2 py-0.5 rounded-lg bg-[#00e5ff]/20 text-[#00e5ff] font-medium text-[10px]' : 'px-2 py-0.5 text-zinc-500 hover:text-zinc-300 text-[10px]'}>CapCut</button>
+          </div>
           {onSwitchToStudio && (
-            <TipBtn label="Open video studio" onClick={onSwitchToStudio} className="ml-1 px-2.5 py-1.5 rounded-lg bg-[#d97757] text-white text-[11px] font-medium">
+            <TipBtn label="Open video studio" onClick={onSwitchToStudio} className="ml-1 px-2.5 py-1.5 rounded-lg ${st.primaryBtn} text-[11px]">
               <span className="flex items-center gap-1"><Video size={14} /> Studio</span>
             </TipBtn>
           )}
@@ -148,16 +154,16 @@ export const WhiteboardToolbar: React.FC<{
       </div>
 
       {dockSide === 'left' && (
-        <div className={`fixed left-3 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 p-1.5 ${th.panel} ${th.text} border ${th.border} rounded-2xl backdrop-blur-xl`}>
+        <div className={`fixed left-3 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 p-1.5 ${st.wbDock} border backdrop-blur-xl`}>
           {toolItems.map((it) => (
-            <TipBtn key={it.tool} label={it.label} shortcut={it.shortcut} placement="right" onClick={() => selectTool(it.tool)} className={`p-2 rounded-lg transition-all ${s.tool === it.tool ? 'bg-[#d97757] text-white shadow-md' : `${th.text} hover:bg-[#d97757]/10`}`}>
+            <TipBtn key={it.tool} label={it.label} shortcut={it.shortcut} placement="right" onClick={() => selectTool(it.tool)} className={`p-2 rounded-lg transition-all ${s.tool === it.tool ? '${st.wbActive}' : `${th.text} hover:bg-[#d97757]/10`}`}>
               {it.icon}
             </TipBtn>
           ))}
           <div className={`my-1 border-t ${th.border}`} />
           <div className="grid grid-cols-2 gap-1">
             {SHAPES.map((shape) => (
-              <TipBtn key={shape} label={shape[0].toUpperCase() + shape.slice(1)} onClick={() => selectShape(shape)} placement="right" className={`p-1.5 rounded-lg ${s.tool === shape ? 'bg-[#d97757] text-white' : `hover:bg-[#d97757]/10 ${th.text}`}`}>
+              <TipBtn key={shape} label={shape[0].toUpperCase() + shape.slice(1)} onClick={() => selectShape(shape)} placement="right" className={`p-1.5 rounded-lg ${s.tool === shape ? '${st.wbActive}' : `${st.wbBtn}`}`}>
                 <ShapeIcon shape={shape} />
               </TipBtn>
             ))}
@@ -165,17 +171,17 @@ export const WhiteboardToolbar: React.FC<{
         </div>
       )}
 
-      <div className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2.5 py-2 ${th.panel} ${th.text} border ${th.border} rounded-2xl backdrop-blur-xl`}>
+      <div className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2.5 py-2 ${st.wbDock} border backdrop-blur-xl`}>
         {dockSide === 'bottom' && (
           <>
             {toolItems.map((it) => (
-              <TipBtn key={it.tool} label={it.label} shortcut={it.shortcut} onClick={() => selectTool(it.tool)} className={`p-1.5 rounded-lg transition-all ${s.tool === it.tool ? 'bg-[#d97757] text-white shadow-sm' : `${th.text} hover:bg-[#d97757]/10`}`}>
+              <TipBtn key={it.tool} label={it.label} shortcut={it.shortcut} onClick={() => selectTool(it.tool)} className={`p-1.5 rounded-lg transition-all ${s.tool === it.tool ? '${st.wbActive}' : `${th.text} hover:bg-[#d97757]/10`}`}>
                 {it.icon}
               </TipBtn>
             ))}
             <div className={`h-5 border-l ${th.border}`} />
             {SHAPES.map((shape) => (
-              <TipBtn key={shape} label={shape[0].toUpperCase() + shape.slice(1)} onClick={() => selectShape(shape)} className={`p-1.5 rounded-lg ${s.tool === shape ? 'bg-[#d97757] text-white' : `hover:bg-[#d97757]/10 ${th.text}`}`}>
+              <TipBtn key={shape} label={shape[0].toUpperCase() + shape.slice(1)} onClick={() => selectShape(shape)} className={`p-1.5 rounded-lg ${s.tool === shape ? '${st.wbActive}' : `${st.wbBtn}`}`}>
                 <ShapeIcon shape={shape} />
               </TipBtn>
             ))}
@@ -183,8 +189,8 @@ export const WhiteboardToolbar: React.FC<{
           </>
         )}
 
-        <TipBtn label="Undo" onClick={s.undo} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Undo2 size={15} /></TipBtn>
-        <TipBtn label="Redo" onClick={s.redo} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Redo2 size={15} /></TipBtn>
+        <TipBtn label="Undo" onClick={s.undo} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Undo2 size={15} /></TipBtn>
+        <TipBtn label="Redo" onClick={s.redo} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Redo2 size={15} /></TipBtn>
         <div className={`h-5 border-l ${th.border}`} />
         <input type="color" value={s.color} onChange={(e) => s.set({ color: e.target.value })} aria-label="Ink color" className="w-6 h-6 rounded cursor-pointer bg-transparent" />
         <input type="range" min={1} max={24} value={s.strokeWidth} onChange={(e) => s.set({ strokeWidth: Number(e.target.value) })} title="Stroke width" className="w-16 accent-[#d97757]" />
@@ -192,22 +198,22 @@ export const WhiteboardToolbar: React.FC<{
 
         <div className="flex items-center gap-1" title="Canvas Background Colour">
           {PAPER_SWATCHES.map((sw) => (
-            <button key={sw.id} onClick={() => s.set({ paper: sw.id })} title={'Background: ' + sw.label} style={{ backgroundColor: sw.bg }} className={`w-4 h-4 rounded-full border ${s.paper === sw.id ? 'ring-2 ring-[#d97757] border-white' : 'border-stone-400/50'}`} />
+            <button key={sw.id} onClick={() => s.set({ paper: sw.id })} title={'Background: ' + sw.label} style={{ backgroundColor: sw.bg }} className={`w-4 h-4 rounded-full border ${s.paper === sw.id ? 'ring-2 ring-sky-400 border-white' : 'border-stone-400/50'}`} />
           ))}
         </div>
 
         <div className={`h-5 border-l ${th.border}`} />
-        <TipBtn label="Zoom out" onClick={() => setZoom(0.8)} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Minus size={14} /></TipBtn>
+        <TipBtn label="Zoom out" onClick={() => setZoom(0.8)} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Minus size={14} /></TipBtn>
         <button onClick={() => s.set({ camera: { x: 0, y: 0, zoom: 1 } })} className="w-10 text-center text-[10px] font-mono">{Math.round(s.camera.zoom * 100)}%</button>
-        <TipBtn label="Zoom in" onClick={() => setZoom(1.25)} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Plus size={14} /></TipBtn>
-        <TipBtn label="Cycle grid" onClick={s.cycleGrid} className={`p-1.5 rounded-lg hover:bg-[#d97757]/10 ${th.text}`}><Grid3X3 size={14} /></TipBtn>
-        <TipBtn label="Insert table" onClick={() => s.set({ insertModal: 'table' })} className={`px-1.5 py-1 rounded-lg hover:bg-[#d97757]/10 ${th.text} text-[11px]`}>Table</TipBtn>
-        <TipBtn label="Insert chart" onClick={() => s.set({ insertModal: 'chart' })} className={`px-1.5 py-1 rounded-lg hover:bg-[#d97757]/10 ${th.text} text-[11px]`}>Chart</TipBtn>
+        <TipBtn label="Zoom in" onClick={() => setZoom(1.25)} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Plus size={14} /></TipBtn>
+        <TipBtn label="Cycle grid" onClick={s.cycleGrid} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Grid3X3 size={14} /></TipBtn>
+        <TipBtn label="Insert table" onClick={() => s.set({ insertModal: 'table' })} className={`px-1.5 py-1 rounded-lg ${st.wbBtn} text-[11px]`}>Table</TipBtn>
+        <TipBtn label="Insert chart" onClick={() => s.set({ insertModal: 'chart' })} className={`px-1.5 py-1 rounded-lg ${st.wbBtn} text-[11px]`}>Chart</TipBtn>
       </div>
 
       {s.insertModal !== 'none' && (
         <div onClick={() => s.set({ insertModal: 'none' })} className="fixed inset-0 z-40 flex items-center justify-center bg-black/25 backdrop-blur-sm">
-          <div onClick={(e) => e.stopPropagation()} className={`w-80 p-4 ${th.panel} ${th.text} border ${th.border} rounded-2xl`}>
+          <div onClick={(e) => e.stopPropagation()} className={`w-80 p-4 ${st.wbDock} border`}>
             {s.insertModal === 'table' ? (
               <>
                 <div className="font-semibold text-sm mb-3">Insert table</div>
@@ -215,7 +221,7 @@ export const WhiteboardToolbar: React.FC<{
                   <label>Rows<input type="number" min={1} max={10} value={tableRows} onChange={(e) => setTableRows(Number(e.target.value))} className={`mt-1 w-full px-2 py-1.5 rounded-lg border ${th.border} ${th.card}`} /></label>
                   <label>Columns<input type="number" min={1} max={10} value={tableCols} onChange={(e) => setTableCols(Number(e.target.value))} className={`mt-1 w-full px-2 py-1.5 rounded-lg border ${th.border} ${th.card}`} /></label>
                 </div>
-                <button onClick={insertTable} className="mt-4 w-full py-2 rounded-xl bg-[#d97757] text-white text-xs font-medium">Insert table</button>
+                <button onClick={insertTable} className="mt-4 w-full py-2 rounded-xl ${st.wbActive} text-xs font-medium">Insert table</button>
               </>
             ) : (
               <>

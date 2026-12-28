@@ -1,11 +1,13 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Map as MapIcon, X } from 'lucide-react';
+import { useStudioTheme } from '../ui/studioThemes';
 import { UI_THEMES, useBoardStore } from '../store/useBoardStore';
 import { getBounds } from '../utils/render';
 
 export const CanvasMinimap: React.FC = () => {
   const s = useBoardStore();
   const th = UI_THEMES[s.paper];
+  const { theme: st } = useStudioTheme();
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -57,9 +59,9 @@ export const CanvasMinimap: React.FC = () => {
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => s.set({ minimapOpen: true })}
         title="Show Minimap (M)"
-        className={`fixed top-14 right-3 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border ${th.border} ${th.panel} ${th.text} backdrop-blur-xl shadow-md hover:border-[#d97757] text-[11px] font-medium transition-colors`}
+        className={`fixed top-14 right-3 z-20 flex items-center gap-1.5 px-2.5 py-1.5 ${st.wbDock} border backdrop-blur-xl shadow-md hover:border-sky-400/60 text-[11px] font-medium transition-colors`}
       >
-        <MapIcon size={13} className="text-[#d97757]" />
+        <MapIcon size={13} className="${st.wbAccent}" />
         <span>Map</span>
         <kbd className={`text-[10px] font-mono ${th.muted}`}>M</kbd>
       </button>
@@ -93,7 +95,7 @@ export const CanvasMinimap: React.FC = () => {
     >
       <div className="flex items-center justify-between px-1 pb-1 text-[10px]">
         <span className={`font-medium flex items-center gap-1 ${th.muted}`}>
-          <MapIcon size={11} className="text-[#d97757]" /> Minimap <kbd className="font-mono opacity-75">(M)</kbd>
+          <MapIcon size={11} className="${st.wbAccent}" /> Minimap <kbd className="font-mono opacity-75">(M)</kbd>
         </span>
         <button
           onClick={() => s.set({ minimapOpen: false })}

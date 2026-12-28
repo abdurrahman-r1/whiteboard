@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Layers, Plus, Eye, EyeOff, ArrowUp, ArrowDown, Trash2, FolderOpen, Save } from 'lucide-react';
+import { useStudioTheme } from '../ui/studioThemes';
 import { UI_THEMES, useBoardStore, type BlendMode } from '../store/useBoardStore';
 import { renderElements } from '../utils/render';
 
@@ -9,6 +10,7 @@ export const LayersPanel: React.FC = () => {
   const setOpen = (v: boolean) => s.set({ layersOpen: v });
   const jsonInput = useRef<HTMLInputElement | null>(null);
   const th = UI_THEMES[s.paper];
+  const { theme: st } = useStudioTheme();
 
   const saveJson = () => {
     const a = document.createElement('a');
@@ -34,7 +36,7 @@ export const LayersPanel: React.FC = () => {
         <div className="relative group/tip inline-flex">
           <button
             onClick={saveJson}
-            className={`p-2 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-xl shadow-[0_2px_10px_rgba(0,0,0,0.06)] hover:border-[#d97757] transition-colors`}
+            className={`p-2 ${st.wbDock} backdrop-blur-xl border shadow-[0_2px_10px_rgba(0,0,0,0.06)] hover:border-sky-400/60 transition-colors`}
           >
             <Save size={15} />
           </button>
@@ -47,7 +49,7 @@ export const LayersPanel: React.FC = () => {
         <div className="relative group/tip inline-flex">
           <button
             onClick={() => jsonInput.current?.click()}
-            className={`p-2 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-xl shadow-[0_2px_10px_rgba(0,0,0,0.06)] hover:border-[#d97757] transition-colors`}
+            className={`p-2 ${st.wbDock} backdrop-blur-xl border shadow-[0_2px_10px_rgba(0,0,0,0.06)] hover:border-sky-400/60 transition-colors`}
           >
             <FolderOpen size={15} />
           </button>
@@ -60,9 +62,9 @@ export const LayersPanel: React.FC = () => {
         <div className="relative group/tip inline-flex">
           <button
             onClick={() => setOpen(!open)}
-            className={`flex items-center gap-1.5 px-3 py-2 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-xl text-xs font-medium shadow-[0_2px_10px_rgba(0,0,0,0.06)] hover:border-[#d97757] transition-colors`}
+            className={`flex items-center gap-1.5 px-3 py-2 ${st.wbDock} backdrop-blur-xl border text-xs font-medium shadow-[0_2px_10px_rgba(0,0,0,0.06)] hover:border-sky-400/60 transition-colors`}
           >
-            <Layers size={15} className="text-[#d97757]" />
+            <Layers size={15} className="${st.wbAccent}" />
             <span>Layers ({s.layers.length})</span>
           </button>
           <div className={`pointer-events-none absolute top-full mt-2 right-0 z-50 opacity-0 group-hover/tip:opacity-100 transition-opacity px-2.5 py-1.5 rounded-lg border ${th.border} ${th.panel} ${th.text} backdrop-blur-xl shadow-lg whitespace-nowrap flex flex-col items-center gap-1`}>
@@ -73,10 +75,10 @@ export const LayersPanel: React.FC = () => {
       </div>
 
       {open && (
-        <div className={`w-64 p-3 ${th.panel} ${th.text} backdrop-blur-xl border ${th.border} rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.12)] space-y-2 text-xs transition-colors`}>
+        <div className={`w-64 p-3 ${st.wbDock} backdrop-blur-xl border shadow-[0_8px_30px_rgba(0,0,0,0.12)] space-y-2 text-xs transition-colors`}>
           <div className="flex items-center justify-between pb-1">
             <span className={`font-semibold ${th.muted}`}>LAYERS</span>
-            <button onClick={s.addLayer} className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#d97757] text-white hover:opacity-90">
+            <button onClick={s.addLayer} className="flex items-center gap-1 px-2 py-1 rounded-lg ${st.wbActive} hover:opacity-90">
               <Plus size={12} /> Add
             </button>
           </div>
@@ -89,7 +91,7 @@ export const LayersPanel: React.FC = () => {
                   key={l.id}
                   onClick={() => s.set({ activeLayerId: l.id })}
                   className={`p-2 rounded-xl border transition-all cursor-pointer ${
-                    active ? 'border-[#d97757] bg-[#d97757]/10' : `${th.border} ${th.card}`
+                    active ? 'border-sky-400/60 bg-sky-500/10' : `${th.border} ${th.card}`
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
@@ -130,7 +132,7 @@ export const LayersPanel: React.FC = () => {
                     </select>
                     <button
                       onClick={(e) => { e.stopPropagation(); s.updateLayer(l.id, { shadow: !l.shadow }); }}
-                      className={`px-1.5 py-0.5 rounded border text-[10px] ${l.shadow ? 'bg-[#d97757] text-white border-[#d97757]' : `${th.border} ${th.muted}`}`}
+                      className={`px-1.5 py-0.5 rounded border text-[10px] ${l.shadow ? '${st.wbActive} border-[#d97757]' : `${th.border} ${th.muted}`}`}
                     >
                       Shadow
                     </button>

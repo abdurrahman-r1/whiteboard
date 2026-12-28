@@ -63,6 +63,28 @@ export const CommandPalette: React.FC<{
       { id: 'wb-reset-zoom', label: 'Whiteboard: Reset Camera Zoom (100%)', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ camera: { x: 0, y: 0, zoom: 1 } }); } },
       { id: 'wb-layers', label: 'Whiteboard: Toggle Layers Drawer', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ layersOpen: !wb.layersOpen }); } },
       { id: 'wb-gallery', label: 'Whiteboard: Open Saved Canvases Gallery', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ galleryOpen: true }); } },
+      { id: 'wb-zoom-fit', label: 'Whiteboard: Zoom to Fit All Elements (Shift+1)', group: 'Whiteboard', run: () => {
+        onSwitchMode('whiteboard');
+        const vis = new Set(wb.layers.filter((l) => l.visible).map((l) => l.id));
+        const els = wb.elements.filter((e) => vis.has(e.layerId));
+        if (!els.length) { wb.set({ camera: { x: 0, y: 0, zoom: 1 } }); return; }
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const e of els) {
+          if (e.points && e.points.length) {
+            for (const [px, py] of e.points) {
+              if (px < minX) minX = px; if (px > maxX) maxX = px;
+              if (py < minY) minY = py; if (py > maxY) maxY = py;
+            }
+          } else {
+            const w = e.width || 80, h = e.height || 40;
+            if (e.x < minX) minX = e.x; if (e.x + w > maxX) maxX = e.x + w;
+            if (e.y < minY) minY = e.y; if (e.y + h > maxY) maxY = e.y + h;
+          }
+        }
+        const pad = 120;
+        const zoom = Math.min(2.5, Math.max(0.2, Math.min(window.innerWidth / Math.max(1, maxX - minX + pad * 2), window.innerHeight / Math.max(1, maxY - minY + pad * 2))));
+        wb.set({ camera: { zoom, x: window.innerWidth / 2 - ((minX + maxX) / 2) * zoom, y: window.innerHeight / 2 - ((minY + maxY) / 2) * zoom } });
+      } },
       { id: 'wb-sel-all', label: 'Whiteboard: Select All Visible Elements (Ctrl+A)', group: 'Whiteboard', run: () => {
         onSwitchMode('whiteboard');
         const vis = new Set(wb.layers.filter((l) => l.visible).map((l) => l.id));

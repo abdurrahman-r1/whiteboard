@@ -91,6 +91,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
   }, [project.media, wavePeaks]);
 
   const allClips = timeline.tracks.flatMap((t) => t.clips);
+  const selectedClip = allClips.find((c) => c.id === selectedClipId) || allClips[0] || null;
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -99,6 +100,75 @@ export const EditAndQuickCutWorkspace: React.FC<{
         e.preventDefault();
         const maxEnd = Math.max(120, ...timeline.tracks.flatMap((t) => t.clips.map((c) => clipTimelineEnd(c))));
         setTimelineScale(Math.max(0.35, Math.min(6, +(680 / maxEnd).toFixed(2))));
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'q') {
+        e.preventDefault();
+        onUpdateTimeline('Ripple Trim Start to Playhead', (tl) => ({
+          ...tl,
+          tracks: tl.tracks.map((t) => {
+            if (t.locked) return t;
+            const hit = t.clips.find((c) => playhead > c.timelineStart && playhead < clipTimelineEnd(c));
+            if (!hit) return t;
+            const trimFrames = playhead - hit.timelineStart;
+            return {
+              ...t,
+              clips: sortAndValidateTrackClips(
+                t.clips.map((c) =>
+                  c.id === hit.id
+                    ? { ...c, timelineStart: hit.timelineStart, sourceIn: c.sourceIn + Math.round(trimFrames * c.speed) }
+                    : c.timelineStart > hit.timelineStart
+                    ? { ...c, timelineStart: Math.max(0, c.timelineStart - trimFrames) }
+                    : c
+                )
+              ),
+            };
+          }),
+        }));
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'w') {
+        e.preventDefault();
+        onUpdateTimeline('Ripple Trim End to Playhead', (tl) => ({
+          ...tl,
+          tracks: tl.tracks.map((t) => {
+            if (t.locked) return t;
+            const hit = t.clips.find((c) => playhead > c.timelineStart && playhead < clipTimelineEnd(c));
+            if (!hit) return t;
+            const oldEnd = clipTimelineEnd(hit);
+            const trimFrames = oldEnd - playhead;
+            const newLen = playhead - hit.timelineStart;
+            return {
+              ...t,
+              clips: sortAndValidateTrackClips(
+                t.clips.map((c) =>
+                  c.id === hit.id
+                    ? { ...c, sourceOut: c.sourceIn + Math.max(1, Math.round(newLen * c.speed)) }
+                    : c.timelineStart >= oldEnd
+                    ? { ...c, timelineStart: Math.max(0, c.timelineStart - trimFrames) }
+                    : c
+                )
+              ),
+            };
+          }),
+        }));
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        onUpdateTimeline('Blade Split', (tl) => ({
+          ...tl,
+          tracks: tl.tracks.map((tr) => {
+            if (tr.locked) return tr;
+            const next: Clip[] = [];
+            for (const c of tr.clips) {
+              const end = clipTimelineEnd(c);
+              if (playhead > c.timelineStart && playhead < end) {
+                const leftLen = playhead - c.timelineStart;
+                const splitSrc = c.sourceIn + Math.round(leftLen * c.speed);
+                next.push({ ...c, id: c.id + '-A', sourceOut: splitSrc });
+                next.push({ ...c, id: c.id + '-B', timelineStart: playhead, sourceIn: splitSrc });
+              } else {
+                next.push(c);
+              }
+            }
+            return { ...tr, clips: sortAndValidateTrackClips(next) };
+          }),
+        }));
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedClip) {
         e.preventDefault();
         const delDur = clipDuration(selectedClip);
@@ -118,8 +188,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [timeline]);
-  const selectedClip = allClips.find((c) => c.id === selectedClipId) || allClips[0] || null;
+  }, [timeline, playhead, selectedClip, onUpdateTimeline]);
 
   React.useEffect(() => {
     return registerContextMenuResolver((zone, targetId) => {
@@ -520,6 +589,60 @@ export const EditAndQuickCutWorkspace: React.FC<{
                 title="Ripple Trim Clip End to Playhead (W)"
               >
                 W-Trim
+              </button>
+              <button
+                onClick={() => {
+                  const vCount = timeline.tracks.filter((t) => t.type === 'video').length + 1;
+                  const newTrack = {
+                    id: `v${vCount}-${Date.now()}`,
+                    name: `V${vCount}`,
+                    type: 'video' as const,
+                    muted: false,
+                    solo: false,
+                    locked: false,
+                    armed: false,
+                    target: false,
+                    syncLock: true,
+                    folderId: null,
+                    clips: [],
+                    transitions: [],
+                  };
+                  onUpdateTimeline('Add Video Track', (tl) => ({
+                    ...tl,
+                    tracks: [newTrack, ...tl.tracks],
+                  }));
+                }}
+                className={`px-1.5 py-0.5 ${theme.btn} text-[10px] font-mono`}
+                title="Add Overlay Video Track"
+              >
+                +V Track
+              </button>
+              <button
+                onClick={() => {
+                  const aCount = timeline.tracks.filter((t) => t.type === 'audio').length + 1;
+                  const newTrack = {
+                    id: `a${aCount}-${Date.now()}`,
+                    name: `A${aCount}`,
+                    type: 'audio' as const,
+                    muted: false,
+                    solo: false,
+                    locked: false,
+                    armed: false,
+                    target: false,
+                    syncLock: true,
+                    folderId: null,
+                    clips: [],
+                    transitions: [],
+                  };
+                  onUpdateTimeline('Add Audio Track', (tl) => ({
+                    ...tl,
+                    tracks: [...tl.tracks, newTrack],
+                  }));
+                }}
+                className={`px-1.5 py-0.5 ${theme.btn} text-[10px] font-mono`}
+                title="Add Audio Track"
+              >
+                +A Track
               </button>
               <button onClick={() => setSnapEnabled((enabled) => !enabled)} className={snapEnabled ? 'px-1.5 py-0.5 rounded bg-sky-900/60 text-sky-200 border border-sky-700/60 text-[10px]' : 'px-1.5 py-0.5 rounded bg-[#232732] text-stone-500 text-[10px]'} title="Snap to markers and clip edges">Snap</button>
             </div>

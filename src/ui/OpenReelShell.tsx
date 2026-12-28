@@ -17,10 +17,10 @@ import { renderTimelineToWebM } from '../engine/videoExporter';
 import { defaultLocalAIService } from '../ai/aiPipeline';
 import { EditAndQuickCutWorkspace } from './EditAndQuickCutWorkspace';
 
-const ColourWorkspace = React.lazy(() => import('./ColourWorkspace').then((module) => ({ default: module.ColourWorkspace })));
-const EffectsWorkspace = React.lazy(() => import('./EffectsWorkspace').then((module) => ({ default: module.EffectsWorkspace })));
-const AudioWorkspace = React.lazy(() => import('./AudioWorkspace').then((module) => ({ default: module.AudioWorkspace })));
-const LibraryPhotoAIWorkspace = React.lazy(() => import('./LibraryPhotoAIWorkspace').then((module) => ({ default: module.LibraryPhotoAIWorkspace })));
+const ColourWorkspace = React.lazy(() => import('./ColourWorkspace').then((m) => ({ default: m.ColourWorkspace })));
+const EffectsWorkspace = React.lazy(() => import('./EffectsWorkspace').then((m) => ({ default: m.EffectsWorkspace })));
+const AudioWorkspace = React.lazy(() => import('./AudioWorkspace').then((m) => ({ default: m.AudioWorkspace })));
+const LibraryPhotoAIWorkspace = React.lazy(() => import('./LibraryPhotoAIWorkspace').then((m) => ({ default: m.LibraryPhotoAIWorkspace })));
 
 export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({ onSwitchToWhiteboard }) => {
   const historyRef = useRef(new CommandHistory());
@@ -33,6 +33,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [splitScreen, setSplitScreen] = useState(false);
+  const [safeGuides, setSafeGuides] = useState(true);
   const [annotateMode, setAnnotateMode] = useState(false);
   const [annotations, setAnnotations] = useState<{ x: number; y: number }[]>([]);
   const [shortcuts, setShortcuts] = useState<Record<string, string>>({
@@ -70,7 +71,6 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const runCommand = useCallback((label: string, fn: (p: Project) => Project) => {
     setProject((prev) => historyRef.current.execute(prev, { id: 'cmd-' + Date.now(), label, apply: fn, undo: () => prev }));
   }, []);
-
   useEffect(() => {
     Promise.all(project.media.map(async (m) => {
       if (m.objectUrl) return m;
@@ -95,7 +95,6 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
     let previousTime = performance.now();
     let accumulator = 0;
     let rafId = 0;
-
     const tick = (now: number) => {
       accumulator += now - previousTime;
       previousTime = now;
@@ -110,7 +109,6 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
       }
       rafId = requestAnimationFrame(tick);
     };
-
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
   }, [shuttleSpeed, project.settings.frameRate, activeTimeline.inFrame, activeTimeline.outFrame]);
@@ -143,7 +141,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    ctx.fillStyle = '#0d0f12';
+    ctx.fillStyle = '#08090c';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     const vTrack = activeTimeline.tracks.find((t) => t.type === 'video' && !t.muted);
@@ -157,15 +155,18 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
       if (Math.abs(vid.currentTime - targetSec) > 0.04) vid.currentTime = targetSec;
       if (vid.readyState >= 2) ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
     } else {
-      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-      grad.addColorStop(0, '#1e293b');
-      grad.addColorStop(1, '#0f172a');
-      ctx.fillStyle = grad;
+      ctx.fillStyle = '#0b0d12';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '14px monospace';
+      ctx.strokeStyle = '#1b1f29';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(canvas.width / 2, 0); ctx.lineTo(canvas.width / 2, canvas.height);
+      ctx.moveTo(0, canvas.height / 2); ctx.lineTo(canvas.width, canvas.height / 2);
+      ctx.stroke();
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 12px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('OPENREEL PROGRAM VIEWER • ' + formatTimecode(playhead, project.settings.frameRate), canvas.width / 2, canvas.height / 2);
+      ctx.fillText('PROGRAM MONITOR · ' + formatTimecode(playhead, project.settings.frameRate), canvas.width / 2, canvas.height / 2 - 8);
     }
 
     const now = performance.now();
@@ -187,14 +188,15 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
     applyNodeGraphToCanvas(ctx, canvas.width, canvas.height, project.compNodes);
     if (splitScreen && origImg) {
       ctx.putImageData(origImg, 0, 0);
-      ctx.fillStyle = "#e2e8f0";
+      ctx.fillStyle = '#f59e0b';
       ctx.fillRect(Math.floor(canvas.width / 2) - 1, 0, 2, canvas.height);
     }
     if (scopeDue && img) {
       scopeLastUpdateRef.current = now;
       setScopes(computeImageScopes(img.data));
     }
-    const liveLufs = openReelAudio.readLiveLUFS(); setLufs(shuttleSpeed !== 0 ? (liveLufs > -59 ? liveLufs : -18.4) : -60);
+    const liveLufs = openReelAudio.readLiveLUFS();
+    setLufs(shuttleSpeed !== 0 ? (liveLufs > -59 ? liveLufs : -18.4) : -60);
   }, [playhead, project.media, project.settings.frameRate, project.compNodes, activeTimeline.tracks, selectedMedia, activeGrade, gradeLookup, gradeIsNeutral, shuttleSpeed, splitScreen]);
 
   const handleFileImport = async (files: FileList | null) => {
@@ -256,58 +258,63 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
       setExportPct(null);
     }
   };
-
   const filteredMedia = defaultLocalAIService.searchMediaByQuery(project.media, searchQuery);
   const clashes = detectShortcutClashes(shortcuts);
+  const meterFillPct = Math.min(100, Math.max(4, ((lufs + 60) / 60) * 100));
 
   return (
-    <div className="min-w-[1280px] h-screen flex flex-col bg-[#111317] text-stone-200 font-sans select-none overflow-hidden">
+    <div className="min-w-[1280px] h-screen flex flex-col bg-[#0c0d10] text-zinc-200 font-sans select-none overflow-hidden">
       <video ref={videoRef} className="hidden" muted playsInline />
 
-      <header className="h-10 px-4 bg-[#17191f] border-b border-[#252832] flex items-center justify-between text-xs">
-        <div className="flex items-center gap-3">
-          <span className="font-bold tracking-wider text-stone-100">OPENREEL STUDIO</span>
-          <div className="flex items-center gap-1">
+      <header className="h-9 px-3 bg-[#14161b] border-b border-[#23262f] flex items-center justify-between text-[11px] shrink-0">
+        <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 pr-2.5 border-r border-[#23262f]">
+            <span className="w-2 h-2 rounded-full bg-amber-500" />
+            <span className="font-bold tracking-[0.14em] text-zinc-100 text-[11px]">OPENREEL</span>
+            <span className="text-[10px] font-mono text-zinc-500 uppercase">Studio</span>
+          </div>
+          <div className="flex items-center gap-0.5 bg-[#0e1014] p-0.5 border border-[#22252e]">
             {project.timelines.map((tl) => (
-              <button key={tl.id} onClick={() => setProject({ ...project, activeTimelineId: tl.id })} className={tl.id === activeTimeline.id ? "px-2 py-0.5 rounded bg-slate-700 text-stone-100 text-[11px]" : "px-2 py-0.5 rounded bg-[#21242c] text-stone-400 text-[11px]"}>{tl.name}</button>
+              <button key={tl.id} onClick={() => setProject({ ...project, activeTimelineId: tl.id })} className={tl.id === activeTimeline.id ? 'px-2.5 py-0.5 bg-[#232733] text-amber-400 font-medium text-[11px]' : 'px-2.5 py-0.5 text-zinc-400 hover:text-zinc-200 text-[11px]'}>{tl.name}</button>
             ))}
             <button onClick={() => {
-              const nid = "tl-" + Date.now();
-              const clone = { ...activeTimeline, id: nid, name: "Timeline " + (project.timelines.length + 1), tracks: activeTimeline.tracks.map(t => ({ ...t, clips: [] })) };
-              runCommand("New Timeline", (p) => ({ ...p, timelines: [...p.timelines, clone], activeTimelineId: nid }));
-            }} className="px-1.5 py-0.5 rounded bg-[#21242c] hover:bg-[#2d3240] text-[11px]">+ Timeline</button>
+              const nid = 'tl-' + Date.now();
+              const clone = { ...activeTimeline, id: nid, name: 'Sequence ' + (project.timelines.length + 1), tracks: activeTimeline.tracks.map(t => ({ ...t, clips: [] })) };
+              runCommand('New Timeline', (p) => ({ ...p, timelines: [...p.timelines, clone], activeTimelineId: nid }));
+            }} className="px-2 py-0.5 text-zinc-400 hover:text-zinc-100 text-[11px]" title="New Sequence">+</button>
           </div>
-          <span className="font-mono px-2 py-0.5 rounded bg-[#101216] text-stone-300">
-            {formatTimecode(playhead, project.settings.frameRate)} ({shuttleSpeed}x)
-          </span>
+          <div className="flex items-center gap-2 px-2.5 py-0.5 bg-[#0a0b0e] border border-[#22252e] font-mono tabular-nums">
+            <span className="text-amber-400 font-semibold">{formatTimecode(playhead, project.settings.frameRate)}</span>
+            <span className="text-zinc-600">|</span>
+            <span className="text-zinc-400 text-[10px]">{shuttleSpeed === 0 ? 'STOP' : `${shuttleSpeed}x`}</span>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {onSwitchToWhiteboard && (
-            <button onClick={onSwitchToWhiteboard} className="px-2.5 py-1 rounded bg-[#232732] hover:bg-[#2f3442] text-stone-200">Whiteboard Canvas</button>
+            <button onClick={onSwitchToWhiteboard} className="px-2.5 py-1 bg-[#1c1f27] hover:bg-[#252934] border border-[#2a2e3b] text-zinc-200">Whiteboard</button>
           )}
-          <button onClick={() => setProject((p) => historyRef.current.undo(p))} disabled={!historyRef.current.canUndo()} className="p-1.5 rounded bg-[#20232b] disabled:opacity-35"><Undo2 className="w-3.5 h-3.5" /></button>
-          <button onClick={() => setProject((p) => historyRef.current.redo(p))} disabled={!historyRef.current.canRedo()} className="p-1.5 rounded bg-[#20232b] disabled:opacity-35"><Redo2 className="w-3.5 h-3.5" /></button>
-          <button onClick={() => saveProjectSnapshot(project)} className="px-2.5 py-1 rounded bg-[#20232b] hover:bg-[#2a2e38]">Save JSON</button>
-          <button onClick={() => setShortcutsOpen((v) => !v)} className="px-2.5 py-1 rounded bg-[#20232b] hover:bg-[#2a2e38]">Shortcuts</button>
-          <button onClick={() => setWorkspace('export')} className="px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 font-medium">Quick Export</button>
+          <button onClick={() => setProject((p) => historyRef.current.undo(p))} disabled={!historyRef.current.canUndo()} className="p-1 bg-[#1a1d24] border border-[#252832] disabled:opacity-35" title="Undo (Ctrl+Z)"><Undo2 className="w-3.5 h-3.5" /></button>
+          <button onClick={() => setProject((p) => historyRef.current.redo(p))} disabled={!historyRef.current.canRedo()} className="p-1 bg-[#1a1d24] border border-[#252832] disabled:opacity-35" title="Redo (Ctrl+Shift+Z)"><Redo2 className="w-3.5 h-3.5" /></button>
+          <button onClick={() => saveProjectSnapshot(project)} className="px-2 py-1 bg-[#1a1d24] hover:bg-[#232731] border border-[#252832] text-zinc-300">Save</button>
+          <button onClick={() => setShortcutsOpen((v) => !v)} className="px-2 py-1 bg-[#1a1d24] hover:bg-[#232731] border border-[#252832] text-zinc-300">Keys</button>
+          <button onClick={() => setWorkspace('export')} className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold">Deliver</button>
         </div>
       </header>
-
       {shortcutsOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center">
-          <div className="w-96 bg-[#181a20] border border-[#2c303b] rounded-lg p-4 text-xs space-y-2.5">
-            <div className="flex justify-between items-center font-semibold text-stone-200">
-              <span>Keyboard Shortcuts & Clash Detector</span>
-              <div className="flex gap-1">
-                <button onClick={() => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(shortcuts, null, 2)], { type: "application/json" })); a.download = "openreel-shortcuts.json"; a.click(); }} className="px-2 py-0.5 rounded bg-slate-700">Export JSON</button>
-                <button onClick={() => setShortcutsOpen(false)} className="px-2 py-0.5 rounded bg-[#252934]">Close</button>
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center">
+          <div className="w-96 bg-[#15171d] border border-[#2a2e39] p-4 text-xs space-y-2.5 shadow-2xl">
+            <div className="flex justify-between items-center font-semibold text-zinc-100 pb-1.5 border-b border-[#252832]">
+              <span>Keyboard Mapping & Clash Check</span>
+              <div className="flex gap-1.5">
+                <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(shortcuts, null, 2)], { type: 'application/json' })); a.download = 'openreel-shortcuts.json'; a.click(); }} className="px-2 py-0.5 bg-[#232733] text-zinc-200">Export</button>
+                <button onClick={() => setShortcutsOpen(false)} className="px-2 py-0.5 bg-amber-500 text-zinc-950 font-semibold">Done</button>
               </div>
             </div>
-            {clashes.length > 0 && <div className="p-2 rounded bg-rose-950/70 text-rose-300 text-[11px]">Clash detected: {clashes.join(', ')}</div>}
+            {clashes.length > 0 && <div className="p-2 bg-rose-950/80 border border-rose-800/60 text-rose-200 text-[11px]">Clash: {clashes.join(', ')}</div>}
             {Object.entries(shortcuts).map(([cmd, key]) => (
-              <label key={cmd} className="flex justify-between items-center text-stone-400">
+              <label key={cmd} className="flex justify-between items-center text-zinc-400">
                 <span>{cmd}</span>
-                <input value={key} onChange={(e) => setShortcuts({ ...shortcuts, [cmd]: e.target.value })} className="w-24 bg-[#101216] text-stone-200 font-mono text-center rounded py-0.5" />
+                <input value={key} onChange={(e) => setShortcuts({ ...shortcuts, [cmd]: e.target.value })} className="w-24 bg-[#0b0c0f] border border-[#262a35] text-amber-300 font-mono text-center py-0.5" />
               </label>
             ))}
           </div>
@@ -315,92 +322,111 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
       )}
 
       <div className="flex-1 flex min-h-0 overflow-hidden">
-        <aside className="w-60 bg-[#15171d] border-r border-[#242731] p-3 flex flex-col gap-2 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold text-stone-300 flex items-center gap-1.5"><FolderOpen className="w-3.5 h-3.5" /> Media Bin</span>
-            <label className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 cursor-pointer">
-              Import <input type="file" multiple className="hidden" onChange={(e) => handleFileImport(e.target.files)} />
+        <aside className="w-60 bg-[#121419] border-r border-[#22252e] flex flex-col text-xs shrink-0">
+          <div className="h-7 px-2.5 bg-[#161920] border-b border-[#22252e] flex items-center justify-between">
+            <span className="font-semibold tracking-wider uppercase text-[10px] text-zinc-300 flex items-center gap-1.5"><FolderOpen className="w-3 h-3 text-amber-400" /> Media Pool</span>
+            <label className="px-2 py-0.5 bg-[#232733] hover:bg-[#2d3240] text-zinc-200 text-[10px] font-medium cursor-pointer">
+              + Import <input type="file" multiple className="hidden" onChange={(e) => handleFileImport(e.target.files)} />
             </label>
           </div>
-          <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search media..." className="w-full bg-[#101216] border border-[#272b36] rounded px-2 py-1" />
-          <div className="flex-1 overflow-y-auto space-y-1.5">
+          <div className="p-2 border-b border-[#1e212a]">
+            <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Filter clips, tags, codec..." className="w-full bg-[#0b0c0f] border border-[#242833] px-2 py-1 text-[11px] outline-none focus:border-amber-500/60" />
+          </div>
+          <div className="flex-1 overflow-y-auto p-1.5 space-y-1">
             {filteredMedia.map((m) => (
-              <div key={m.id} onClick={() => setSelectedMediaId(m.id)} className={m.id === selectedMedia?.id ? 'p-2 rounded bg-[#242832] border border-slate-500/60 cursor-pointer' : 'p-2 rounded bg-[#1a1d24] border border-[#252934] cursor-pointer'}>
-                <div className="truncate font-medium">{m.name}</div>
-                <div className="text-[10px] text-stone-400 font-mono">{m.width}x{m.height} • {m.durationFrames}f</div>
+              <div key={m.id} onClick={() => setSelectedMediaId(m.id)} className={m.id === selectedMedia?.id ? 'px-2 py-1.5 bg-[#1f2430] border-l-2 border-amber-400 cursor-pointer' : 'px-2 py-1.5 bg-[#161920] hover:bg-[#1b1f28] border-l-2 border-transparent cursor-pointer'}>
+                <div className="truncate font-medium text-zinc-100 text-[11px]">{m.name}</div>
+                <div className="flex justify-between text-[10px] text-zinc-500 font-mono tabular-nums mt-0.5">
+                  <span>{m.width}x{m.height}</span>
+                  <span>{m.durationFrames}f</span>
+                </div>
               </div>
             ))}
           </div>
         </aside>
-
         <section className="flex-1 flex flex-col min-w-0">
-          <div className="flex-1 bg-[#0b0d11] grid grid-cols-1 lg:grid-cols-2 gap-3 p-3 min-h-0">
-            <div className="bg-[#12141a] border border-[#242834] rounded-lg p-2 flex flex-col justify-between min-h-0">
-              <div className="flex justify-between items-center text-[10px] font-mono text-stone-400 pb-1">
-                <span>SOURCE MONITOR • {selectedMedia ? selectedMedia.name : "NO CLIP"}</span>
-                <span>{selectedMedia ? selectedMedia.width + "x" + selectedMedia.height : "1920x1080"}</span>
+          <div className="flex-1 bg-[#090a0d] flex min-h-0">
+            <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 divide-x divide-[#22252e] min-h-0">
+              <div className="flex flex-col min-h-0">
+                <div className="h-6 px-2.5 bg-[#14161c] border-b border-[#22252e] flex justify-between items-center text-[10px] font-mono text-zinc-400">
+                  <span className="truncate"><strong className="text-sky-400">SOURCE</strong> · {selectedMedia ? selectedMedia.name : 'NO CLIP'}</span>
+                  <span className="tabular-nums text-zinc-500">{selectedMedia ? `${selectedMedia.width}×${selectedMedia.height}` : '1920×1080'}</span>
+                </div>
+                <div className="flex-1 bg-black flex items-center justify-center overflow-hidden p-2">
+                  {selectedMedia?.objectUrl && selectedMedia.type === 'video' ? (
+                    <video src={selectedMedia.objectUrl} controls className="max-h-full max-w-full aspect-video border border-[#1d2029]" />
+                  ) : selectedMedia?.objectUrl && selectedMedia.type === 'image' ? (
+                    <img src={selectedMedia.objectUrl} alt={selectedMedia.name} className="max-h-full max-w-full object-contain border border-[#1d2029]" />
+                  ) : (
+                    <span className="text-[11px] font-mono text-zinc-600">SELECT SOURCE CLIP FROM MEDIA POOL</span>
+                  )}
+                </div>
               </div>
-              <div className="flex-1 bg-black/80 rounded border border-[#1e222d] flex items-center justify-center overflow-hidden">
-                {selectedMedia?.objectUrl && selectedMedia.type === "video" ? (
-                  <video src={selectedMedia.objectUrl} controls className="max-h-full max-w-full aspect-video" />
-                ) : selectedMedia?.objectUrl && selectedMedia.type === "image" ? (
-                  <img src={selectedMedia.objectUrl} alt={selectedMedia.name} className="max-h-full max-w-full object-contain" />
-                ) : (
-                  <span className="text-[11px] font-mono text-stone-500">Select a bin clip to preview source</span>
-                )}
+
+              <div className="flex flex-col min-h-0 relative">
+                <div className="h-6 px-2.5 bg-[#14161c] border-b border-[#22252e] flex justify-between items-center text-[10px] font-mono text-zinc-300">
+                  <span className="truncate"><strong className="text-amber-400">PROGRAM</strong> · {activeTimeline.name}</span>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setSafeGuides((v) => !v)} className={safeGuides ? 'px-1.5 py-0.2 bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'px-1.5 py-0.2 bg-[#1c1f27] text-zinc-500'}>Safe</button>
+                    <button onClick={() => { setAnnotateMode((v) => !v); if (annotateMode) setAnnotations([]); }} className={annotateMode ? 'px-1.5 py-0.2 bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'px-1.5 py-0.2 bg-[#1c1f27] text-zinc-500'}>
+                      {annotateMode ? 'Clear' : 'Draw'}
+                    </button>
+                    <span className="tabular-nums text-amber-400">{formatTimecode(playhead, project.settings.frameRate)}</span>
+                  </div>
+                </div>
+                <div
+                  onPointerMove={(e) => {
+                    if (!annotateMode || e.buttons !== 1) return;
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setAnnotations((prev) => [...prev, { x: e.clientX - r.left, y: e.clientY - r.top }]);
+                  }}
+                  className="flex-1 bg-black flex items-center justify-center overflow-hidden relative p-2"
+                >
+                  <canvas ref={canvasRef} width={640} height={360} className="max-h-full max-w-full aspect-video border border-[#1d2029]" />
+                  {safeGuides && (
+                    <div className="pointer-events-none absolute inset-6 border border-dashed border-sky-400/35 flex items-center justify-center">
+                      <div className="w-[82%] h-[82%] border border-sky-400/25" />
+                    </div>
+                  )}
+                  {annotations.length > 1 && (
+                    <svg className="absolute inset-0 w-full h-full pointer-events-none">
+                      <polyline fill="none" stroke="#f59e0b" strokeWidth="2.5" points={annotations.map((pt) => pt.x + ',' + pt.y).join(' ')} />
+                    </svg>
+                  )}
+                </div>
               </div>
             </div>
 
-            <div className="bg-[#12141a] border border-[#242834] rounded-lg p-2 flex flex-col justify-between min-h-0 relative">
-              <div className="flex justify-between items-center text-[10px] font-mono text-stone-300 pb-1">
-                <span>PROGRAM MONITOR • {activeTimeline.name}</span>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => { setAnnotateMode((v) => !v); if (annotateMode) setAnnotations([]); }} className={annotateMode ? "px-1.5 py-0.5 rounded bg-amber-600/30 border border-amber-400/50 text-amber-200" : "px-1.5 py-0.5 rounded bg-[#1d2028] text-stone-400"}>
-                    {annotateMode ? "Clear Pen" : "Annotate"}
-                  </button>
-                  <span>{formatTimecode(playhead, project.settings.frameRate)}</span>
-                </div>
+            <div className="w-8 bg-[#121419] border-l border-[#22252e] flex flex-col items-center justify-between py-2 shrink-0" title={`Integrated Loudness: ${lufs.toFixed(1)} LUFS`}>
+              <span className="text-[8px] font-mono text-zinc-500">dB</span>
+              <div className="flex-1 w-2.5 my-1.5 bg-[#090a0d] border border-[#232732] flex flex-col justify-end overflow-hidden">
+                <div style={{ height: `${meterFillPct}%` }} className="w-full bg-gradient-to-t from-emerald-500 via-amber-400 to-rose-500 transition-all duration-75" />
               </div>
-              <div
-                onPointerMove={(e) => {
-                  if (!annotateMode || e.buttons !== 1) return;
-                  const r = e.currentTarget.getBoundingClientRect();
-                  setAnnotations((prev) => [...prev, { x: e.clientX - r.left, y: e.clientY - r.top }]);
-                }}
-                className="flex-1 bg-black rounded border border-[#1e222d] flex items-center justify-center overflow-hidden relative"
-              >
-                <canvas ref={canvasRef} width={640} height={360} className="max-h-full max-w-full aspect-video" />
-                {annotations.length > 1 && (
-                  <svg className="absolute inset-0 w-full h-full pointer-events-none">
-                    <polyline fill="none" stroke="#f59e0b" strokeWidth="2.5" points={annotations.map((pt) => pt.x + "," + pt.y).join(" ")} />
-                  </svg>
-                )}
-              </div>
+              <span className="text-[8px] font-mono tabular-nums text-zinc-400">{Math.round(lufs)}</span>
             </div>
           </div>
 
-          <div className="h-9 px-3 bg-[#171920] border-y border-[#242731] flex items-center justify-between text-xs">
-            <div className="flex items-center gap-1.5">
-              <button onClick={() => { setShuttleSpeed(0); setPlayhead(0); }} className="p-1 rounded bg-[#21242c]"><SkipBack className="w-3.5 h-3.5" /></button>
-              <button onClick={() => setShuttleSpeed((s) => (s === 0 ? 1 : 0))} className="px-2.5 py-0.5 rounded bg-slate-700 flex items-center gap-1">
-                {shuttleSpeed !== 0 ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+          <div className="h-8 px-2.5 bg-[#15181f] border-y border-[#23262f] flex items-center justify-between text-[11px] shrink-0">
+            <div className="flex items-center gap-1">
+              <button onClick={() => { setShuttleSpeed(0); setPlayhead(0); }} className="p-1 bg-[#1e222b] hover:bg-[#282d38] border border-[#2a2f3c]" title="Return to Start"><SkipBack className="w-3.5 h-3.5" /></button>
+              <button onClick={() => setShuttleSpeed((s) => (s === 0 ? 1 : 0))} className="px-2.5 py-0.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold flex items-center gap-1">
+                {shuttleSpeed !== 0 ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
                 <span>{shuttleSpeed !== 0 ? 'Pause' : 'Play'}</span>
               </button>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5 bg-[#0e1014] p-0.5 border border-[#22252e]">
               {(['insert', 'overwrite', 'replace', 'fit-to-fill', 'place-on-top', 'append', 'ripple-overwrite'] as EditType[]).map((ed) => (
-                <button key={ed} onClick={() => performEdit(ed)} className="px-2 py-0.5 rounded bg-[#21242c] hover:bg-[#2c303b] capitalize text-[11px]">{ed.replace(/-/g, ' ')}</button>
+                <button key={ed} onClick={() => performEdit(ed)} className="px-2 py-0.5 hover:bg-[#232733] text-zinc-300 capitalize text-[10px]">{ed.replace(/-/g, ' ')}</button>
               ))}
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5 bg-[#0e1014] p-0.5 border border-[#22252e]">
               {(['ripple', 'roll', 'slip', 'slide'] as TrimMode[]).map((tm) => (
-                <button key={tm} onClick={() => setTrimMode(tm)} className={trimMode === tm ? 'px-2 py-0.5 rounded bg-slate-700 capitalize text-[11px]' : 'px-2 py-0.5 rounded bg-[#1d2027] text-stone-400 capitalize text-[11px]'}>{tm}</button>
+                <button key={tm} onClick={() => setTrimMode(tm)} className={trimMode === tm ? 'px-2 py-0.5 bg-sky-500/20 text-sky-300 border border-sky-500/40 capitalize text-[10px] font-medium' : 'px-2 py-0.5 text-zinc-500 hover:text-zinc-300 capitalize text-[10px]'}>{tm}</button>
               ))}
             </div>
           </div>
-
-          <div className={workspace === "colour" ? "h-[400px] bg-[#14161b] p-2.5 overflow-y-auto text-xs" : "h-64 bg-[#14161b] p-2.5 overflow-y-auto text-xs"}>
-            <Suspense fallback={<div className="text-stone-500 text-[11px] font-mono">Loading workspace…</div>}>
+          <div className={workspace === 'colour' ? 'h-[400px] bg-[#111318] p-2 overflow-y-auto text-xs' : 'h-64 bg-[#111318] p-2 overflow-y-auto text-xs'}>
+            <Suspense fallback={<div className="text-zinc-500 text-[11px] font-mono">Loading page…</div>}>
             {(workspace === 'library' || workspace === 'photo') && (
               <LibraryPhotoAIWorkspace
                 mode={workspace}
@@ -454,7 +480,6 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                 onUpdateTimeline={(lbl, fn) => runCommand(lbl, (p) => ({ ...p, timelines: p.timelines.map((tl) => tl.id === activeTimeline.id ? fn(tl) : tl) }))}
               />
             )}
-
             {workspace === 'colour' && <ColourWorkspace grade={activeGrade} scopes={scopes} splitScreen={splitScreen} onToggleSplitScreen={() => setSplitScreen((s) => !s)} onChange={(patch) => runCommand('Grade', (p) => ({ ...p, grades: { ...p.grades, default: { ...activeGrade, ...patch } } }))} />}
             {workspace === 'effects' && <EffectsWorkspace nodes={project.compNodes} onChangeNodes={(compNodes) => runCommand('Nodes', (p) => ({ ...p, compNodes }))} />}
             {workspace === 'audio' && (
@@ -468,28 +493,28 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
             {workspace === 'export' && (
               <div className="space-y-2.5">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <button onClick={() => startVideoRender(1920, 1080, '1080p')} disabled={exportPct !== null} className="px-3 py-1.5 rounded bg-slate-700 hover:bg-slate-600 font-medium">Render 1080p WebM</button>
-                  <button onClick={() => startVideoRender(1080, 1920, 'vertical-9x16')} disabled={exportPct !== null} className="px-3 py-1.5 rounded bg-[#21242c] hover:bg-[#2b2f3a]">Vertical 9:16</button>
-                  <button onClick={() => startVideoRender(1080, 1080, 'square-1x1')} disabled={exportPct !== null} className="px-3 py-1.5 rounded bg-[#21242c] hover:bg-[#2b2f3a]">Square 1:1</button>
-                  {exportPct !== null && <button onClick={() => exportAbortRef.current?.abort()} className="px-3 py-1.5 rounded bg-rose-800 text-white">Cancel Render ({exportPct}%)</button>}
+                  <button onClick={() => startVideoRender(1920, 1080, '1080p')} disabled={exportPct !== null} className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold">Render 1080p WebM</button>
+                  <button onClick={() => startVideoRender(1080, 1920, 'vertical-9x16')} disabled={exportPct !== null} className="px-3 py-1 bg-[#1d212b] hover:bg-[#262b38] border border-[#2d3240]">Vertical 9:16</button>
+                  <button onClick={() => startVideoRender(1080, 1080, 'square-1x1')} disabled={exportPct !== null} className="px-3 py-1 bg-[#1d212b] hover:bg-[#262b38] border border-[#2d3240]">Square 1:1</button>
+                  {exportPct !== null && <button onClick={() => exportAbortRef.current?.abort()} className="px-3 py-1 bg-rose-700 text-white font-semibold">Abort Render ({exportPct}%)</button>}
                 </div>
-                <div className="flex items-center gap-4 text-[11px] text-stone-300">
+                <div className="flex items-center gap-4 text-[11px] text-zinc-300">
                   <label className="flex items-center gap-1.5"><input type="checkbox" checked={burnSubs} onChange={(e) => setBurnSubs(e.target.checked)} /> Burn-in Subtitles</label>
                   <label className="flex items-center gap-1.5"><input type="checkbox" checked={labelFaceAI} onChange={(e) => setLabelFaceAI(e.target.checked)} /> Label AI Face Modifications</label>
                 </div>
-                <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-[#252832]">
-                  <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineFCPXML(activeTimeline, project.settings.frameRate)], { type: 'application/xml' })); a.download = 'openreel.fcpxml'; a.click(); }} className="px-2.5 py-1 rounded bg-[#21242c] hover:bg-[#2b2f3a]">Export FCPXML</button>
-                  <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineOTIO(activeTimeline, project.settings.frameRate)], { type: 'application/json' })); a.download = 'openreel.otio'; a.click(); }} className="px-2.5 py-1 rounded bg-[#21242c] hover:bg-[#2b2f3a]">Export OpenTimelineIO</button>
-                  <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineEDL(activeTimeline, project.settings.frameRate)], { type: 'text/plain' })); a.download = 'openreel.edl'; a.click(); }} className="px-2.5 py-1 rounded bg-[#21242c] hover:bg-[#2b2f3a]">Export EDL</button>
-                  <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineSRT(activeTimeline, project.settings.frameRate)], { type: 'text/plain' })); a.download = 'openreel.srt'; a.click(); }} className="px-2.5 py-1 rounded bg-[#21242c] hover:bg-[#2b2f3a]">Export SRT</button>
+                <div className="flex items-center gap-2 flex-wrap pt-1.5 border-t border-[#22252e]">
+                  <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineFCPXML(activeTimeline, project.settings.frameRate)], { type: 'application/xml' })); a.download = 'openreel.fcpxml'; a.click(); }} className="px-2.5 py-1 bg-[#1d212b] hover:bg-[#262b38] border border-[#2d3240]">FCPXML</button>
+                  <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineOTIO(activeTimeline, project.settings.frameRate)], { type: 'application/json' })); a.download = 'openreel.otio'; a.click(); }} className="px-2.5 py-1 bg-[#1d212b] hover:bg-[#262b38] border border-[#2d3240]">OpenTimelineIO</button>
+                  <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineEDL(activeTimeline, project.settings.frameRate)], { type: 'text/plain' })); a.download = 'openreel.edl'; a.click(); }} className="px-2.5 py-1 bg-[#1d212b] hover:bg-[#262b38] border border-[#2d3240]">EDL</button>
+                  <button onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportTimelineSRT(activeTimeline, project.settings.frameRate)], { type: 'text/plain' })); a.download = 'openreel.srt'; a.click(); }} className="px-2.5 py-1 bg-[#1d212b] hover:bg-[#262b38] border border-[#2d3240]">SRT</button>
                   <button onClick={() => {
-      const win = window.open("", "OpenReelExternalMonitor", "width=1280,height=720");
-      if (!win) return;
-      win.document.title = "OpenReel External Reference Monitor";
-      win.document.body.style.cssText = "margin:0;background:#000;display:flex;align-items:center;justify-content:center;height:100vh;";
-      win.document.body.innerHTML = "<canvas id=ext-mon width=1280 height=720 style=max-width:100%;max-height:100%;></canvas>";
-      externalWinRef.current = win;
-    }} className="px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-stone-100">Launch External Reference Monitor</button>
+                    const win = window.open('', 'OpenReelExternalMonitor', 'width=1280,height=720');
+                    if (!win) return;
+                    win.document.title = 'OpenReel External Reference Monitor';
+                    win.document.body.style.cssText = 'margin:0;background:#000;display:flex;align-items:center;justify-content:center;height:100vh;';
+                    win.document.body.innerHTML = '<canvas id=ext-mon width=1280 height=720 style=max-width:100%;max-height:100%;></canvas>';
+                    externalWinRef.current = win;
+                  }} className="px-2.5 py-1 bg-[#242936] hover:bg-[#2e3444] border border-[#363d4f] text-amber-300">External SDI/Reference Monitor</button>
                 </div>
                 <RenderQueueAndMidiPanel onRunJob={startVideoRender} />
               </div>
@@ -499,18 +524,18 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
         </section>
       </div>
 
-      <footer className="h-9 bg-[#17191f] border-t border-[#252832] flex items-center justify-center gap-1.5 text-xs">
+      <footer className="h-8 bg-[#14161b] border-t border-[#23262f] flex items-center justify-center gap-0.5 text-[11px] shrink-0">
         {([
-          ['library', 'Library'],
+          ['library', 'Media'],
           ['photo', 'Photo'],
-          ['quick-cut', 'Quick Cut'],
+          ['quick-cut', 'Cut'],
           ['edit', 'Edit'],
-          ['effects', 'Effects'],
+          ['effects', 'Nodes'],
           ['colour', 'Colour'],
           ['audio', 'Audio'],
-          ['export', 'Export'],
+          ['export', 'Deliver'],
         ] as [WorkspaceId, string][]).map(([id, label]) => (
-          <button key={id} onClick={() => setWorkspace(id)} className={workspace === id ? 'px-3 py-1 rounded bg-slate-700 text-stone-100 font-medium' : 'px-3 py-1 rounded text-stone-400 hover:text-stone-200 hover:bg-[#22252e]'}>
+          <button key={id} onClick={() => setWorkspace(id)} className={workspace === id ? 'h-full px-4 bg-[#1e222c] text-amber-400 border-t-2 border-amber-400 font-semibold tracking-wide' : 'h-full px-4 text-zinc-400 hover:text-zinc-200 hover:bg-[#191c24] border-t-2 border-transparent'}>
             {label}
           </button>
         ))}

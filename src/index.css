@@ -19,3 +19,8 @@
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+*::-webkit-scrollbar { width: 5px; height: 5px; }
+*::-webkit-scrollbar-track { background: #0d0e11; }
+*::-webkit-scrollbar-thumb { background: #272b36; border-radius: 0px; }
+*::-webkit-scrollbar-thumb:hover { background: #3b4252; }

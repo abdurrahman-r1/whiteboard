@@ -6,6 +6,7 @@ export const ShortcutsModal: React.FC = () => {
   const s = useBoardStore();
   const [listening, setListening] = useState<string | null>(null);
   const [chordPrefix, setChordPrefix] = useState<string | null>(null);
+  const [filterQuery, setFilterQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const th = UI_THEMES[s.paper];
 
@@ -85,8 +86,22 @@ export const ShortcutsModal: React.FC = () => {
 
         {error && <div className="shrink-0 px-4 py-2 bg-red-500/15 border-b border-red-500/30 text-[11px] font-medium text-red-400">{error}</div>}
 
+        <div className={`shrink-0 px-3 py-2 border-b ${th.border}`}>
+          <input
+            value={filterQuery}
+            onChange={(e) => setFilterQuery(e.target.value)}
+            placeholder="Filter shortcuts by action or key…"
+            className={`w-full px-2.5 py-1.5 rounded-lg border ${th.border} ${th.card} text-xs outline-none`}
+          />
+        </div>
+
         <div className="flex-1 min-h-0 p-3 overflow-y-auto overscroll-contain space-y-1.5">
-          {Object.entries(s.shortcuts).map(([id, cfg]) => {
+          {Object.entries(s.shortcuts)
+            .filter(([, cfg]) => {
+              const q = filterQuery.trim().toLowerCase();
+              return !q || cfg.label.toLowerCase().includes(q) || cfg.key.toLowerCase().includes(q);
+            })
+            .map(([id, cfg]) => {
             const isRebinding = listening === id;
             return (
               <div key={id} className={`flex items-center justify-between px-3 py-2 rounded-xl border ${th.border} text-xs transition-colors ${cfg.enabled ? th.card : `${th.sub} opacity-55`}`}>

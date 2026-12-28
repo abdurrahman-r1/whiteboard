@@ -131,10 +131,27 @@ export function useStudioTheme() {
     } catch {}
   }, [themeId]);
 
+  useEffect(() => {
+    const onSync = (e: Event) => {
+      const next = (e as CustomEvent<StudioThemeId>).detail;
+      if (next === 'resolve' || next === 'capcut') setThemeId(next);
+    };
+    window.addEventListener('openreel-theme-change', onSync);
+    return () => window.removeEventListener('openreel-theme-change', onSync);
+  }, []);
+
+  const updateTheme = (next: StudioThemeId) => {
+    setThemeId(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, next);
+      window.dispatchEvent(new CustomEvent('openreel-theme-change', { detail: next }));
+    } catch {}
+  };
+
   return {
     themeId,
-    setThemeId,
-    toggleTheme: () => setThemeId((prev) => (prev === 'resolve' ? 'capcut' : 'resolve')),
+    setThemeId: updateTheme,
+    toggleTheme: () => updateTheme(themeId === 'resolve' ? 'capcut' : 'resolve'),
     theme: STUDIO_THEMES[themeId],
   };
 }

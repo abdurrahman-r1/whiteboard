@@ -91,6 +91,19 @@ export const EditAndQuickCutWorkspace: React.FC<{
   }, [project.media, wavePeaks]);
 
   const allClips = timeline.tracks.flatMap((t) => t.clips);
+
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)) return;
+      if (e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        const maxEnd = Math.max(120, ...timeline.tracks.flatMap((t) => t.clips.map((c) => clipTimelineEnd(c))));
+        setTimelineScale(Math.max(0.35, Math.min(6, +(680 / maxEnd).toFixed(2))));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [timeline]);
   const selectedClip = allClips.find((c) => c.id === selectedClipId) || allClips[0] || null;
 
   React.useEffect(() => {
@@ -398,8 +411,41 @@ export const EditAndQuickCutWorkspace: React.FC<{
               })
             }))} disabled={!copiedClip} className="px-2 py-0.5 rounded bg-[#232732] disabled:opacity-40 text-[11px]">Paste</button>
             <div className="flex items-center gap-1 pl-1 border-l border-[#303541]">
-              <button onClick={() => setTimelineScale((scale) => Math.max(0.5, scale / 1.25))} className="w-5 h-5 rounded bg-[#232732] hover:bg-[#2d3240]" title="Zoom timeline out">-</button>
-              <button onClick={() => setTimelineScale((scale) => Math.min(8, scale * 1.25))} className="w-5 h-5 rounded bg-[#232732] hover:bg-[#2d3240]" title="Zoom timeline in">+</button>
+              <button onClick={() => setTimelineScale((scale) => Math.max(0.5, scale / 1.25))} className={`w-5 h-5 ${theme.btn}`} title="Zoom timeline out">-</button>
+              <button onClick={() => setTimelineScale((scale) => Math.min(8, scale * 1.25))} className={`w-5 h-5 ${theme.btn}`} title="Zoom timeline in">+</button>
+              <button
+                onClick={() => {
+                  const maxEnd = Math.max(120, ...timeline.tracks.flatMap((t) => t.clips.map((c) => clipTimelineEnd(c))));
+                  setTimelineScale(Math.max(0.35, Math.min(6, +(680 / maxEnd).toFixed(2))));
+                }}
+                className={`px-1.5 py-0.5 ${theme.btn} text-[10px]`}
+                title="Fit entire sequence into timeline view (Shift+Z)"
+              >
+                Fit
+              </button>
+              <button
+                onClick={() => {
+                  onUpdateTimeline('Close All Gaps', (tl) => ({
+                    ...tl,
+                    tracks: tl.tracks.map((t) => {
+                      if (t.locked || !t.clips.length) return t;
+                      const sorted = [...t.clips].sort((a, b) => a.timelineStart - b.timelineStart);
+                      let cursor = 0;
+                      const packed = sorted.map((c) => {
+                        const dur = clipDuration(c);
+                        const nextClip = { ...c, timelineStart: cursor };
+                        cursor += dur;
+                        return nextClip;
+                      });
+                      return { ...t, clips: packed };
+                    }),
+                  }));
+                }}
+                className={`px-1.5 py-0.5 ${theme.btn} text-[10px]`}
+                title="Ripple-delete all empty gaps across unlocked tracks"
+              >
+                Close Gaps
+              </button>
               <button onClick={() => setSnapEnabled((enabled) => !enabled)} className={snapEnabled ? 'px-1.5 py-0.5 rounded bg-sky-900/60 text-sky-200 border border-sky-700/60 text-[10px]' : 'px-1.5 py-0.5 rounded bg-[#232732] text-stone-500 text-[10px]'} title="Snap to markers and clip edges">Snap</button>
             </div>
           </div>

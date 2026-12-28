@@ -215,6 +215,12 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
 
       if (media.type === 'video' && vid) {
         if (vid.src !== media.objectUrl) { vid.src = media.objectUrl; vid.muted = false; openReelAudio.attachMediaElement(vid); }
+        const activeAudioClip = activeTimeline.tracks
+          .filter((t) => t.type === 'audio' && !t.muted)
+          .flatMap((t) => t.clips)
+          .find((c) => playhead >= c.timelineStart && playhead < c.timelineStart + clipDuration(c));
+        const gainDb = activeAudioClip?.volumeDb ?? activeClip.volumeDb ?? 0;
+        vid.volume = Math.max(0, Math.min(1, Math.pow(10, gainDb / 20)));
         const frameOffset = activeClip.sourceIn + Math.round((playhead - activeClip.timelineStart) * activeClip.speed);
         const targetSec = frameOffset / fpsFloat(media.frameRate);
         if (Math.abs(vid.currentTime - targetSec) > 0.04) vid.currentTime = targetSec;
@@ -1009,12 +1015,36 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
             <div className="flex items-center gap-1">
               <button onClick={() => { setShuttleSpeed(0); setPlayhead(0); }} className={theme.btn} title="Home"><SkipBack className="w-3.5 h-3.5" /></button>
               <button onClick={() => setShuttleSpeed((sp) => (sp >= 0 ? -1 : Math.max(-4, sp * 2)))} className={`${theme.btn} font-mono text-[10px]`}>J</button>
+              <button
+                onClick={() => {
+                  const cuts = Array.from(new Set([0, ...activeTimeline.tracks.flatMap((t) => t.clips.flatMap((c) => [c.timelineStart, clipTimelineEnd(c)]))]))
+                    .filter((f) => f < playhead)
+                    .sort((a, b) => b - a);
+                  setPlayhead(cuts[0] ?? 0);
+                }}
+                className={`${theme.btn} font-mono text-[10px]`}
+                title="Jump to Previous Edit Cut (Up Arrow)"
+              >
+                |&lt;
+              </button>
               <button onClick={() => setPlayhead((f) => Math.max(0, f - 1))} className={`${theme.btn} font-mono text-[10px]`}>-1f</button>
               <button onClick={() => setShuttleSpeed((sp) => (sp === 0 ? 1 : 0))} className={`${theme.primaryBtn} flex items-center gap-1`}>
                 {shuttleSpeed !== 0 ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
                 <span>{shuttleSpeed !== 0 ? 'Pause' : 'Play'}</span>
               </button>
               <button onClick={() => setPlayhead((f) => f + 1)} className={`${theme.btn} font-mono text-[10px]`}>+1f</button>
+              <button
+                onClick={() => {
+                  const cuts = Array.from(new Set(activeTimeline.tracks.flatMap((t) => t.clips.flatMap((c) => [c.timelineStart, clipTimelineEnd(c)]))))
+                    .filter((f) => f > playhead)
+                    .sort((a, b) => a - b);
+                  if (cuts.length) setPlayhead(cuts[0]);
+                }}
+                className={`${theme.btn} font-mono text-[10px]`}
+                title="Jump to Next Edit Cut (Down Arrow)"
+              >
+                &gt;|
+              </button>
               <button onClick={() => setShuttleSpeed((sp) => (sp <= 0 ? 1 : Math.min(4, sp * 2)))} className={`${theme.btn} font-mono text-[10px]`}>L</button>
               <button onClick={() => runCommand('Mark In', (p) => ({ ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, inFrame: playhead } : t) }))} className={`${theme.btn} ${theme.accentText} font-mono text-[10px]`}>I</button>
               <button onClick={() => runCommand('Mark Out', (p) => ({ ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, outFrame: playhead } : t) }))} className={`${theme.btn} ${theme.accentText} font-mono text-[10px]`}>O</button>

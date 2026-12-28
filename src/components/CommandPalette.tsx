@@ -60,6 +60,9 @@ export const CommandPalette: React.FC<{
       { id: 'wb-flipx', label: 'Whiteboard: Flip Selected Horizontal', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.flipSelected('x'); } },
       { id: 'wb-flipy', label: 'Whiteboard: Flip Selected Vertical', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.flipSelected('y'); } },
       { id: 'wb-minimap', label: 'Whiteboard: Toggle Minimap (M)', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ minimapOpen: !wb.minimapOpen }); } },
+      { id: 'wb-reset-zoom', label: 'Whiteboard: Reset Camera Zoom (100%)', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ camera: { x: 0, y: 0, zoom: 1 } }); } },
+      { id: 'wb-layers', label: 'Whiteboard: Toggle Layers Drawer', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ layersOpen: !wb.layersOpen }); } },
+      { id: 'wb-gallery', label: 'Whiteboard: Open Saved Canvases Gallery', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ galleryOpen: true }); } },
     ];
   }, [mode, onSwitchMode, setThemeId]);
 

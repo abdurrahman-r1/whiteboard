@@ -1018,6 +1018,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
               <button onClick={() => setShuttleSpeed((sp) => (sp <= 0 ? 1 : Math.min(4, sp * 2)))} className={`${theme.btn} font-mono text-[10px]`}>L</button>
               <button onClick={() => runCommand('Mark In', (p) => ({ ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, inFrame: playhead } : t) }))} className={`${theme.btn} ${theme.accentText} font-mono text-[10px]`}>I</button>
               <button onClick={() => runCommand('Mark Out', (p) => ({ ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, outFrame: playhead } : t) }))} className={`${theme.btn} ${theme.accentText} font-mono text-[10px]`}>O</button>
+              <button onClick={() => runCommand('Clear In/Out', (p) => ({ ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, inFrame: null, outFrame: null } : t) }))} className={`${theme.btn} font-mono text-[10px]`} title="Clear Timeline In/Out Range (Alt+X)">Clr I/O</button>
               <button onClick={() => setLoopPlayback((v) => !v)} className={loopPlayback ? `${theme.btnActive} font-mono text-[10px]` : `${theme.btn} font-mono text-[10px]`} title="Toggle Loop Playback">Loop</button>
             </div>
             <div className={`flex items-center gap-1 ${theme.pillGroup}`}>

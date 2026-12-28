@@ -545,6 +545,17 @@ export const EditAndQuickCutWorkspace: React.FC<{
                 className="absolute top-0 -translate-x-1/2 w-2.5 h-3 rounded-b-[2px] border border-black/60 shadow z-20 hover:scale-125 transition-transform"
               />
             ))}
+            {(timeline.inFrame !== null || timeline.outFrame !== null) && (() => {
+              const sF = timeline.inFrame ?? 0;
+              const eF = timeline.outFrame ?? Math.max(sF + 30, ...timeline.tracks.flatMap((t) => t.clips.map((c) => clipTimelineEnd(c))));
+              return (
+                <div
+                  style={{ left: sF * timelineScale, width: Math.max(4, (eF - sF) * timelineScale) }}
+                  className="absolute top-0 bottom-0 bg-sky-400/15 border-x border-sky-400/60 pointer-events-none"
+                  title={`Work Area: f${sF} -> f${eF}`}
+                />
+              );
+            })()}
             <div style={{ left: playhead * timelineScale }} className={`absolute top-0 bottom-0 w-0.5 ${theme.playhead} ${theme.playheadGlow} pointer-events-none`}>
               <div className={`-ml-1.5 w-3.5 h-2 ${theme.playhead} rounded-b-sm`} />
             </div>

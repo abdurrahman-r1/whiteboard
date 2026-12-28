@@ -293,6 +293,37 @@ export const EditAndQuickCutWorkspace: React.FC<{
             }} className="px-2 py-0.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 ${theme.accentText} text-[11px]" title="Detect Audio Transients & Drop Beat Markers">
               Auto-Beats
             </button>
+            <button
+              onClick={() => {
+                const beats = timeline.markers.filter((m) => m.id.startsWith('beat-')).map((m) => m.frame).sort((a, b) => a - b);
+                if (beats.length < 2) return;
+                onUpdateTimeline('Auto-Cut to Beats', (tl) => ({
+                  ...tl,
+                  tracks: tl.tracks.map((t) => {
+                    if (t.id !== 'v1' || t.locked || !t.clips.length) return t;
+                    const baseClip = t.clips[0];
+                    const nextClips: Clip[] = [];
+                    for (let i = 0; i < beats.length - 1; i++) {
+                      const stF = beats[i];
+                      const len = Math.max(4, beats[i + 1] - stF);
+                      const srcOffset = (i * 15) % Math.max(1, baseClip.sourceOut - baseClip.sourceIn - len);
+                      nextClips.push({
+                        ...baseClip,
+                        id: `beatcut-${i}-${Date.now()}`,
+                        timelineStart: stF,
+                        sourceIn: baseClip.sourceIn + srcOffset,
+                        sourceOut: baseClip.sourceIn + srcOffset + len,
+                      });
+                    }
+                    return { ...t, clips: sortAndValidateTrackClips(nextClips) };
+                  }),
+                }));
+              }}
+              className={`px-2 py-0.5 ${theme.btn} text-[11px]`}
+              title="Slice V1 clips onto detected Beat Markers"
+            >
+              Beat-Cut
+            </button>
             <button onClick={() => setMulticamOpen((v) => !v)} className={multicamOpen ? 'px-2 py-0.5 rounded bg-slate-700 text-stone-100 flex items-center gap-1 text-[11px]' : 'px-2 py-0.5 rounded bg-[#232732] text-stone-300 flex items-center gap-1 text-[11px]'}>
               <Grid className="w-3 h-3" /> Multicam (Cam {activeAngle})
             </button>
@@ -459,6 +490,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
                         if (tr.locked || (e.target as HTMLElement).tagName === 'BUTTON') return;
                         setSelectedClipId(c.id);
                         const startX = e.clientX;
+                        const startY = e.clientY;
                         const origStart = c.timelineStart;
                         const durFrames = clipDuration(c);
                         const snapTargets = [
@@ -478,19 +510,24 @@ export const EditAndQuickCutWorkspace: React.FC<{
                               if (Math.abs(nextStart + durFrames - st) <= tol) { nextStart = Math.max(0, st - durFrames); break; }
                             }
                           }
-                          onUpdateTimeline('Move Clip', (tl) => ({
-                            ...tl,
-                            tracks: tl.tracks.map((t) =>
-                              t.id !== tr.id
-                                ? t
-                                : {
-                                    ...t,
-                                    clips: sortAndValidateTrackClips(
-                                      t.clips.map((x) => (x.id === c.id ? { ...x, timelineStart: nextStart } : x))
-                                    ),
-                                  }
-                            ),
-                          }));
+                          const dy = ev.clientY - startY;
+                          onUpdateTimeline('Move Clip', (tl) => {
+                            const sameTypeTracks = tl.tracks.filter((t) => t.type === tr.type && !t.locked);
+                            const curIdx = sameTypeTracks.findIndex((t) => t.id === tr.id);
+                            const trackShift = Math.round(dy / 38);
+                            const targetTrack = sameTypeTracks[Math.max(0, Math.min(sameTypeTracks.length - 1, curIdx + trackShift))] || tr;
+                            const movedClip = { ...c, timelineStart: nextStart };
+                            return {
+                              ...tl,
+                              tracks: tl.tracks.map((t) => {
+                                const without = t.clips.filter((x) => x.id !== c.id);
+                                if (t.id === targetTrack.id) {
+                                  return { ...t, clips: sortAndValidateTrackClips([...without, movedClip]) };
+                                }
+                                return { ...t, clips: without };
+                              }),
+                            };
+                          });
                         };
                         const onUp = () => {
                           window.removeEventListener('pointermove', onMove);

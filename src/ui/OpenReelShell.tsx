@@ -654,6 +654,36 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                 <div className={`${theme.panelHeader} flex justify-between items-center text-[10px] font-mono text-zinc-300`}>
                   <span className="truncate"><strong className={theme.accentText}>PROGRAM</strong> · {activeTimeline.name}</span>
                   <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => {
+                        const activeTr = activeTimeline.tracks.find((t) => t.type === 'video' && !t.muted && t.clips.some((c) => playhead >= c.timelineStart && playhead < c.timelineStart + clipDuration(c)));
+                        const activeClip = activeTr?.clips.find((c) => playhead >= c.timelineStart && playhead < c.timelineStart + clipDuration(c));
+                        if (!activeTr || !activeClip) return;
+                        runCommand('Keyframe Transform', (p) => ({
+                          ...p,
+                          timelines: p.timelines.map((tl) => tl.id !== activeTimeline.id ? tl : {
+                            ...tl,
+                            tracks: tl.tracks.map((tr) => tr.id !== activeTr.id ? tr : {
+                              ...tr,
+                              clips: tr.clips.map((c) => c.id !== activeClip.id ? c : {
+                                ...c,
+                                keyframes: [
+                                  ...c.keyframes.filter((k) => !(k.frame === playhead && ['x', 'y', 'scaleX', 'scaleY'].includes(k.property))),
+                                  { id: 'kf-x-' + Date.now(), property: 'x', frame: playhead, value: c.transform.x, easing: 'ease' },
+                                  { id: 'kf-y-' + Date.now(), property: 'y', frame: playhead, value: c.transform.y, easing: 'ease' },
+                                  { id: 'kf-sx-' + Date.now(), property: 'scaleX', frame: playhead, value: c.transform.scaleX, easing: 'ease' },
+                                  { id: 'kf-sy-' + Date.now(), property: 'scaleY', frame: playhead, value: c.transform.scaleY, easing: 'ease' },
+                                ],
+                              }),
+                            }),
+                          }),
+                        }));
+                      }}
+                      className={theme.btn}
+                      title="Drop Transform Keyframes (Pos X/Y & Scale) at Playhead"
+                    >
+                      ◆ Key
+                    </button>
                     <button onClick={() => setShowTransformBox((v) => !v)} className={showTransformBox ? theme.btnActive : theme.btn} title="Toggle Interactive Scale & Rotate Handles">Box</button>
                     <button onClick={() => setSafeGuides((v) => !v)} className={safeGuides ? theme.btnActive : theme.btn}>Safe</button>
                     <button onClick={() => { setAnnotateMode((v) => !v); if (annotateMode) setAnnotations([]); }} className={annotateMode ? theme.btnActive : theme.btn}>

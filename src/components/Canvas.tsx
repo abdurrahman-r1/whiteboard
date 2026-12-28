@@ -43,6 +43,7 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
   const [resizeHandle, setResizeHandle] = useState<string>('se');
   const [space, setSpace] = useState(false);
   const chordRef = useRef<{ key: string; ts: number } | null>(null);
+  const [activeChordHud, setActiveChordHud] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [lastPt, setLastPt] = useState({ x: 0, y: 0 });
   const [touchMid, setTouchMid] = useState<{ x: number; y: number; dist: number } | null>(null);
@@ -330,14 +331,18 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
           : undefined;
         if (match) {
           chordRef.current = null;
+          setActiveChordHud(null);
         } else {
           const isPrefix = !mods.length && Object.values(st.shortcuts).some((cfg) => cfg.enabled && cfg.key.toLowerCase().replace(/\s+/g, '').startsWith(`${k}>`));
           if (isPrefix) {
             chordRef.current = { key: k, ts: now };
+            setActiveChordHud(k.toUpperCase());
+            setTimeout(() => setActiveChordHud((cur) => (cur === k.toUpperCase() ? null : cur)), 900);
             e.preventDefault();
             return;
           }
           chordRef.current = null;
+          setActiveChordHud(null);
           match = Object.entries(st.shortcuts).find(([, cfg]) => cfg.enabled && cfg.key.toLowerCase().replace(/\s+/g, '') === combo);
         }
         if (!match) return;
@@ -961,6 +966,13 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
           </div>
         );
       })()}
+      {activeChordHud && (
+        <div className={`fixed bottom-20 left-1/2 -translate-x-1/2 z-40 px-3 py-1.5 ${st.wbDock} border backdrop-blur-xl flex items-center gap-2 text-xs font-mono shadow-lg pointer-events-none`}>
+          <span className={`px-1.5 py-0.5 rounded bg-white/10 font-bold ${st.wbAccent}`}>{activeChordHud}</span>
+          <span className="text-zinc-400">›</span>
+          <span className="text-zinc-300 animate-pulse">awaiting second key…</span>
+        </div>
+      )}
     </div>
   );
 };

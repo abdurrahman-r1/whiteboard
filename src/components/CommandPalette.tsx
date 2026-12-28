@@ -58,6 +58,8 @@ export const CommandPalette: React.FC<{
       { id: 'wb-dup', label: 'Whiteboard: Duplicate Selected (Ctrl+D)', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.duplicateSelected(); } },
       { id: 'wb-rot', label: 'Whiteboard: Rotate Selected +90°', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.rotateSelected(90); } },
       { id: 'wb-flipx', label: 'Whiteboard: Flip Selected Horizontal', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.flipSelected('x'); } },
+      { id: 'wb-flipy', label: 'Whiteboard: Flip Selected Vertical', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.flipSelected('y'); } },
+      { id: 'wb-minimap', label: 'Whiteboard: Toggle Minimap (M)', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ minimapOpen: !wb.minimapOpen }); } },
     ];
   }, [mode, onSwitchMode, setThemeId]);
 

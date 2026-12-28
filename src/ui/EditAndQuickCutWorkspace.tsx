@@ -525,6 +525,26 @@ export const EditAndQuickCutWorkspace: React.FC<{
                 </div>
               );
             })}
+            {timeline.markers.map((mk) => (
+              <button
+                key={mk.id}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSeek(mk.frame);
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onUpdateTimeline('Delete Marker', (tl) => ({
+                    ...tl,
+                    markers: tl.markers.filter((m) => m.id !== mk.id),
+                  }));
+                }}
+                title={`${mk.title} @ f${mk.frame} — Click to jump, Right-click to delete`}
+                style={{ left: mk.frame * timelineScale, backgroundColor: mk.color || '#38bdf8' }}
+                className="absolute top-0 -translate-x-1/2 w-2.5 h-3 rounded-b-[2px] border border-black/60 shadow z-20 hover:scale-125 transition-transform"
+              />
+            ))}
             <div style={{ left: playhead * timelineScale }} className={`absolute top-0 bottom-0 w-0.5 ${theme.playhead} ${theme.playheadGlow} pointer-events-none`}>
               <div className={`-ml-1.5 w-3.5 h-2 ${theme.playhead} rounded-b-sm`} />
             </div>
@@ -854,6 +874,28 @@ export const EditAndQuickCutWorkspace: React.FC<{
                   </label>
                 ))}
               </div>
+              <label className="text-stone-400">Gain ({selectedClip.volumeDb >= 0 ? `+${selectedClip.volumeDb}` : selectedClip.volumeDb} dB)
+                <input
+                  type="range"
+                  min="-36"
+                  max="12"
+                  step="0.5"
+                  value={selectedClip.volumeDb || 0}
+                  onChange={(e) => updateSelectedClip({ volumeDb: +e.target.value })}
+                  className="w-full accent-emerald-400 mt-1"
+                />
+              </label>
+              <label className="text-stone-400">Stereo Pan ({selectedClip.pan === 0 ? 'C' : selectedClip.pan < 0 ? `L${Math.abs(Math.round(selectedClip.pan * 100))}` : `R${Math.round(selectedClip.pan * 100)}`})
+                <input
+                  type="range"
+                  min="-1"
+                  max="1"
+                  step="0.05"
+                  value={selectedClip.pan || 0}
+                  onChange={(e) => updateSelectedClip({ pan: +e.target.value })}
+                  className="w-full accent-emerald-400 mt-1"
+                />
+              </label>
             </div>
             <div className="space-y-1">
               <div className="text-[10px] font-mono uppercase text-zinc-500">Keyframes @ f{playhead} ({selectedClip.keyframes.length})</div>

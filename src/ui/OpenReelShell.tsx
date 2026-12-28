@@ -560,7 +560,18 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
             }} className={`px-2 py-0.5 ${theme.radiusSm} text-zinc-400 hover:text-zinc-100 transition-colors`} title="New Sequence">+</button>
           </div>
           <div className={`flex items-center gap-2 px-2.5 py-0.5 ${theme.pillGroup} font-mono tabular-nums`}>
-            <span className={`${theme.accentText} font-semibold tracking-tight`}>{formatTimecode(playhead, project.settings.frameRate)}</span>
+            <button
+              onClick={() => {
+                const raw = window.prompt('Jump to frame number:', String(playhead));
+                if (raw !== null && !Number.isNaN(Number(raw))) {
+                  setPlayhead(Math.max(0, Math.round(Number(raw))));
+                }
+              }}
+              title="Click to jump to a specific frame"
+              className={`${theme.accentText} font-semibold tracking-tight hover:underline cursor-pointer`}
+            >
+              {formatTimecode(playhead, project.settings.frameRate)}
+            </button>
             <span className="text-zinc-700">|</span>
             <span className="text-zinc-400 text-[10px]">{shuttleSpeed === 0 ? 'STOP' : `${shuttleSpeed}x`}</span>
           </div>

@@ -463,6 +463,72 @@ export const EditAndQuickCutWorkspace: React.FC<{
               className="bg-[#101216] border border-[#282c37] rounded px-2 py-0.5 text-[11px] w-44"
             />
             <button onClick={addSubtitleAtPlayhead} className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-[11px]">+ Title/Sub</button>
+            <label className={`px-2 py-0.5 ${theme.btn} text-[11px] cursor-pointer`} title="Import .SRT Subtitle File onto S1 Track">
+              + .SRT
+              <input
+                type="file"
+                accept=".srt"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const fps = fpsFloat(project.settings.frameRate);
+                  const parseTs = (tc: string) => {
+                    const m = tc.trim().match(/(\d+):(\d+):(\d+)[,.](\d+)/);
+                    if (!m) return 0;
+                    const sec = +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / 1000;
+                    return Math.round(sec * fps);
+                  };
+                  const r = new FileReader();
+                  r.onload = () => {
+                    const blocks = String(r.result || '').replace(/\r/g, '').trim().split(/\n\n+/);
+                    const parsedClips: Clip[] = [];
+                    for (const blk of blocks) {
+                      const lines = blk.split('\n');
+                      const timeLine = lines.find((l) => l.includes('-->'));
+                      if (!timeLine) continue;
+                      const [stRaw, enRaw] = timeLine.split('-->');
+                      const stF = parseTs(stRaw);
+                      const enF = Math.max(stF + 12, parseTs(enRaw));
+                      const txt = lines.slice(lines.indexOf(timeLine) + 1).join(' ').trim();
+                      if (!txt) continue;
+                      parsedClips.push({
+                        id: 'srt-' + parsedClips.length + '-' + Date.now(),
+                        mediaId: 'subtitle',
+                        timelineStart: stF,
+                        sourceIn: 0,
+                        sourceOut: enF - stF,
+                        speed: 1,
+                        speedCurve: [],
+                        retimeMode: 'nearest',
+                        transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 },
+                        opacity: 1,
+                        blendMode: 'normal',
+                        volumeDb: 0,
+                        pan: 0,
+                        pitchSemitones: 0,
+                        effects: [],
+                        keyframes: [],
+                        gradeId: null,
+                        linkedClipId: null,
+                        titleText: txt,
+                      });
+                    }
+                    if (!parsedClips.length) return;
+                    onUpdateTimeline('Import SRT Subtitles', (tl) => ({
+                      ...tl,
+                      tracks: tl.tracks.map((tr) =>
+                        tr.type !== 'subtitle'
+                          ? tr
+                          : { ...tr, clips: sortAndValidateTrackClips([...tr.clips, ...parsedClips]) }
+                      ),
+                    }));
+                  };
+                  r.readAsText(file);
+                  e.target.value = '';
+                }}
+              />
+            </label>
             <select
               onChange={(e) => {
                 const tType = e.target.value as any;

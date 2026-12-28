@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  ArrowRight, Circle, Diamond, Eraser, FolderKanban, Hand,
+  ArrowRight, Circle, Diamond, Eraser, FolderKanban, Frame, Hand,
   Grid3X3, Highlighter, Keyboard, Layers, Minus, MousePointer2,
   PaintBucket, PenTool, Plus, Redo2, Sparkles, Square, Star,
   Pipette, StickyNote, Triangle, Type, Undo2, Video, PanelLeft, PanelBottom, Compass
@@ -10,7 +10,7 @@ import { StudioPowerControls } from './StudioPowerControls';
 import { TipBtn } from './TipBtn';
 
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
-const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star'];
+const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star', 'frame'];
 const PAPER_SWATCHES: { id: PaperTheme; label: string; bg: string }[] = [
   { id: 'alabaster', label: 'Warm Alabaster', bg: '#f6f4ef' },
   { id: 'white', label: 'Pure White', bg: '#ffffff' },
@@ -98,6 +98,7 @@ export const WhiteboardToolbar: React.FC<{
     if (shape === 'triangle') return <Triangle size={16} />;
     if (shape === 'arrow') return <ArrowRight size={16} />;
     if (shape === 'star') return <Star size={16} />;
+    if (shape === 'frame') return <Frame size={16} />;
     return <Square size={16} />;
   };
 
@@ -109,6 +110,7 @@ export const WhiteboardToolbar: React.FC<{
     { label: 'Eraser', tool: 'eraser', icon: <Eraser size={16} />, shortcut: s.shortcuts.eraser?.key },
     { label: 'Text', tool: 'text', icon: <Type size={16} />, shortcut: s.shortcuts.text?.key },
     { label: 'Sticky note', tool: 'sticky', icon: <StickyNote size={16} />, shortcut: s.shortcuts.sticky?.key },
+    { label: 'Frame', tool: 'frame', icon: <Frame size={16} /> },
     { label: 'Fill', tool: 'fill', icon: <PaintBucket size={16} />, shortcut: s.shortcuts.fill?.key },
     { label: 'Eyedropper', tool: 'eyedropper', icon: <Pipette size={16} />, shortcut: s.shortcuts.eyedropper?.key },
   ];

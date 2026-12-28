@@ -1,7 +1,7 @@
 import { loadBoardFromDB, saveBoardToDB } from '../utils/storage';
 import { create } from 'zustand';
 
-export type ShapeType = 'rect' | 'circle' | 'diamond' | 'triangle' | 'arrow' | 'star';
+export type ShapeType = 'rect' | 'circle' | 'diamond' | 'triangle' | 'arrow' | 'star' | 'frame';
 export type BrushType = 'pen' | 'calligraphy' | 'chalk' | 'highlighter';
 export type EraserType = 'pointEraser' | 'eraser';
 export type Tool = 'cursor' | 'pan' | BrushType | EraserType | ShapeType | 'fill' | 'sticky' | 'text' | 'laser' | 'eyedropper';

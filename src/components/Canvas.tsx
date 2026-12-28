@@ -7,8 +7,9 @@ import { CanvasGallery } from './CanvasGallery';
 import { LayersPanel } from './LayersPanel';
 import { ShortcutsModal } from './ShortcutsModal';
 import { WhiteboardToolbar } from './WhiteboardToolbar';
+import { CanvasMinimap } from './CanvasMinimap';
 
-const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star'];
+const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star', 'frame'];
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
 
 type HoverEdge = { id: string; kind: 'row-top' | 'row-bottom' | 'col-left' | 'col-right'; index: number; hx: number; hy: number };
@@ -64,6 +65,7 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
   const [hoverEdge, setHoverEdge] = useState<HoverEdge | null>(null);
   const [hoverChartTitleId, setHoverChartTitleId] = useState<string | null>(null);
   const [guides, setGuides] = useState<{ x?: number; y?: number }>({});
+  const [snapPorts, setSnapPorts] = useState<{ x: number; y: number; active?: boolean; elId?: string }[]>([]);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; wx: number; wy: number; targetId?: string; tableId?: string; r?: number; c?: number } | null>(null);
   const [autoTidy, setAutoTidy] = useState(true);
 
@@ -89,10 +91,10 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
       renderElements(
         ctx, s.elements, s.layers, s.camera, s.gridType, s.paper,
         s.selectedIds, marquee, laser, s.editingTextId, s.editingCell,
-        hoverEdge, hoverChartTitleId, s.editingChartTitleId, draw, guides
+        hoverEdge, hoverChartTitleId, s.editingChartTitleId, draw, guides, snapPorts
       );
     }
-  }, [s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, laser, s.editingTextId, s.editingCell, hoverEdge, hoverChartTitleId, s.editingChartTitleId, guides]);
+  }, [s.elements, s.layers, s.camera, s.gridType, s.paper, s.selectedIds, marquee, laser, s.editingTextId, s.editingCell, hoverEdge, hoverChartTitleId, s.editingChartTitleId, guides, snapPorts]);
 
   useEffect(() => { draw(); }, [draw]);
   useEffect(() => { if (s.editingTextId) requestAnimationFrame(() => textAreaRef.current?.focus()); }, [s.editingTextId]);
@@ -387,6 +389,34 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
     });
   };
 
+  const findNearestPort = (wx: number, wy: number, excludeIds: string[] = []) => {
+    const vis = new Set(s.layers.filter((l) => l.visible).map((l) => l.id));
+    const maxDist = 30 / s.camera.zoom;
+    const ports: { x: number; y: number; active?: boolean; elId: string }[] = [];
+    let best: { x: number; y: number; elId: string; dist: number } | null = null;
+    for (const el of s.elements) {
+      if (!vis.has(el.layerId) || el.type === 'arrow' || excludeIds.includes(el.id)) continue;
+      const b = getBounds(el);
+      if (wx < b.x - 56 / s.camera.zoom || wx > b.x + b.w + 56 / s.camera.zoom || wy < b.y - 56 / s.camera.zoom || wy > b.y + b.h + 56 / s.camera.zoom) continue;
+      const pts = [
+        { x: b.x + b.w / 2, y: b.y },
+        { x: b.x + b.w, y: b.y + b.h / 2 },
+        { x: b.x + b.w / 2, y: b.y + b.h },
+        { x: b.x, y: b.y + b.h / 2 },
+      ];
+      for (const p of pts) {
+        const d = Math.hypot(p.x - wx, p.y - wy);
+        const isBest = d < maxDist && (!best || d < best.dist);
+        if (isBest) best = { x: p.x, y: p.y, elId: el.id, dist: d };
+        ports.push({ x: p.x, y: p.y, elId: el.id });
+      }
+    }
+    return {
+      ports: ports.map((p) => ({ ...p, active: Boolean(best && p.elId === best.elId && p.x === best.x && p.y === best.y) })),
+      best,
+    };
+  };
+
   const handleDown = (e: React.PointerEvent) => {
     if (ctxMenu) setCtxMenu(null);
     if (touchMid) return;
@@ -487,8 +517,23 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
     if (BRUSHES.includes(s.tool as BrushType)) {
       s.addElement({ id: crypto.randomUUID(), type: s.tool as BrushType, x: pos.x, y: pos.y, points: [[pos.x, pos.y, e.pressure]], isStraightLine: e.shiftKey, color: s.color, strokeWidth: s.strokeWidth });
     } else if (SHAPES.includes(s.tool as ShapeType)) {
-      const target = s.tool === 'arrow' ? hitTest(s.elements, s.layers, pos.x, pos.y) : null;
-      s.addElement({ id: crypto.randomUUID(), type: s.tool as ShapeType, x: snap(pos.x, e.altKey), y: snap(pos.y, e.altKey), width: 0, height: 0, fromId: target?.id, color: s.color, strokeWidth: s.strokeWidth });
+      const nearPort = s.tool === 'arrow' ? findNearestPort(pos.x, pos.y).best : null;
+      const target = s.tool === 'arrow' ? (nearPort ? s.elements.find((el) => el.id === nearPort.elId) : hitTest(s.elements, s.layers, pos.x, pos.y)) : null;
+      const sx = nearPort ? nearPort.x : snap(pos.x, e.altKey);
+      const sy = nearPort ? nearPort.y : snap(pos.y, e.altKey);
+      const frameCount = s.tool === 'frame' ? s.elements.filter((el) => el.type === 'frame').length + 1 : 0;
+      s.addElement({
+        id: crypto.randomUUID(),
+        type: s.tool as ShapeType,
+        x: sx,
+        y: sy,
+        width: 0,
+        height: 0,
+        ...(s.tool === 'frame' ? { text: `Frame ${frameCount}` } : {}),
+        fromId: target?.id,
+        color: s.color,
+        strokeWidth: s.strokeWidth,
+      });
     }
   };
 
@@ -498,6 +543,12 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
     const pos = toWorld(e.clientX, e.clientY);
 
     if (s.tool === 'pointEraser' || s.tool === 'eraser') setEraserPos({ x: e.clientX, y: e.clientY }); else if (eraserPos) setEraserPos(null);
+    if (s.tool === 'arrow') {
+      const lastEl = mode === 'draw' ? s.elements[s.elements.length - 1] : null;
+      setSnapPorts(findNearestPort(pos.x, pos.y, lastEl ? [lastEl.id] : []).ports);
+    } else if (snapPorts.length) {
+      setSnapPorts([]);
+    }
     if (mode === 'none') {
       const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
       setHoverChartTitleId(hit && hit.type === 'chart' && pos.y <= getBounds(hit).y + 36 ? hit.id : null);
@@ -556,7 +607,19 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
         }
       }
       setGuides(nextGuides);
-      s.updateElements((el) => (selSet.has(el.id) ? moveElement(el, dx, dy) : el));
+      const movingIds = new Set(selSet);
+      for (const el of moving) {
+        if (el.type === 'frame') {
+          const fb = getBounds(el);
+          for (const child of s.elements) {
+            if (movingIds.has(child.id) || child.type === 'frame') continue;
+            const cb = getBounds(child);
+            const [ccx, ccy] = [cb.x + cb.w / 2, cb.y + cb.h / 2];
+            if (ccx >= fb.x && ccx <= fb.x + fb.w && ccy >= fb.y && ccy <= fb.y + fb.h) movingIds.add(child.id);
+          }
+        }
+      }
+      s.updateElements((el) => (movingIds.has(el.id) ? moveElement(el, dx, dy) : el));
       setLastPt(pos);
     } else if (mode === 'draw') {
       if (BRUSHES.includes(s.tool as BrushType)) {
@@ -565,9 +628,13 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
           return e.shiftKey ? { ...el, isStraightLine: true, points: [pts[0], [pos.x, pos.y, e.pressure]] } : { ...el, isStraightLine: false, points: [...pts, [pos.x, pos.y, e.pressure]] };
         });
       } else {
-        const target = s.tool === 'arrow' ? hitTest(s.elements.slice(0, -1), s.layers, pos.x, pos.y) : null;
+        const lastEl = s.elements[s.elements.length - 1];
+        const nearPort = s.tool === 'arrow' ? findNearestPort(pos.x, pos.y, lastEl ? [lastEl.id] : []).best : null;
+        const target = s.tool === 'arrow' ? (nearPort ? s.elements.find((el) => el.id === nearPort.elId) : hitTest(s.elements.slice(0, -1), s.layers, pos.x, pos.y)) : null;
         s.updateLast((el) => {
-          let [w, h] = [snap(pos.x, e.altKey) - el.x, snap(pos.y, e.altKey) - el.y];
+          const ex = nearPort ? nearPort.x : snap(pos.x, e.altKey);
+          const ey = nearPort ? nearPort.y : snap(pos.y, e.altKey);
+          let [w, h] = [ex - el.x, ey - el.y];
           if (e.shiftKey && s.tool !== 'arrow') { const sz = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * sz; h = Math.sign(h || 1) * sz; }
           return { ...el, width: w, height: h, ...(s.tool === 'arrow' ? { toId: target && target.id !== el.fromId ? target.id : undefined } : {}) };
         });
@@ -657,9 +724,10 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
       {eraserPos && (s.tool === 'pointEraser' || s.tool === 'eraser') && (
         <div style={{ left: eraserPos.x, top: eraserPos.y, width: Math.max(14, s.strokeWidth * 5), height: Math.max(14, s.strokeWidth * 5) }} className="pointer-events-none fixed -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#d97757] bg-[#d97757]/15 z-30" />
       )}
+      <CanvasMinimap />
       {ctxMenu && (() => {
         const targetEl = ctxMenu.targetId ? s.elements.find((el) => el.id === ctxMenu.targetId) : undefined;
-        const canEditText = targetEl && ['text', 'sticky', 'rect', 'circle', 'diamond', 'triangle', 'star'].includes(targetEl.type);
+        const canEditText = targetEl && ['text', 'sticky', 'rect', 'circle', 'diamond', 'triangle', 'star', 'frame'].includes(targetEl.type);
         const bringOrder = (front: boolean) => {
           if (!ctxMenu.targetId) return;
           const picked = s.elements.filter((el) => s.selectedIds.includes(el.id));

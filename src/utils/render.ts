@@ -335,6 +335,13 @@ export function hitTest(elements: BoardElement[], layers: Layer[], wx: number, w
     const el = elements[i];
     const b = getBounds(el);
     const pt = el.rotation ? rotatePoint(wx, wy, b.x + b.w / 2, b.y + b.h / 2, -el.rotation) : { x: wx, y: wy };
+    if (el.type === "frame") {
+      const inTitle = pt.x >= b.x && pt.x <= b.x + Math.min(180, Math.max(96, b.w)) && pt.y >= b.y - 26 && pt.y <= b.y + 4;
+      const inOuter = pt.x >= b.x - 8 && pt.x <= b.x + b.w + 8 && pt.y >= b.y - 8 && pt.y <= b.y + b.h + 8;
+      const inInner = pt.x > b.x + 10 && pt.x < b.x + b.w - 10 && pt.y > b.y + 10 && pt.y < b.y + b.h - 10;
+      if (inTitle || (inOuter && !inInner)) return el;
+      continue;
+    }
     if (pt.x >= b.x - 6 && pt.x <= b.x + b.w + 6 && pt.y >= b.y - 6 && pt.y <= b.y + b.h + 6) return el;
   }
   return null;
@@ -370,7 +377,8 @@ export function renderElements(
   hoverChartTitleId: string | null,
   editingChartTitleId: string | null,
   redraw: () => void,
-  guides: { x?: number; y?: number } = {}
+  guides: { x?: number; y?: number } = {},
+  snapPorts: { x: number; y: number; active?: boolean }[] = []
 ) {
   const { width: W, height: H } = ctx.canvas;
   const theme = PAPER_COLORS[paper];
@@ -519,6 +527,34 @@ export function renderElements(
         if (img.complete && img.naturalWidth) ctx.drawImage(img, x, y, w || img.naturalWidth, h || img.naturalHeight);
       } else if (w || h) {
         ctx.beginPath();
+        if (el.type === 'frame') {
+          const [fx, fy, fw, fh] = [Math.min(x, x + w), Math.min(y, y + h), Math.abs(w), Math.abs(h)];
+          ctx.save();
+          ctx.fillStyle = paper === 'dark' || paper === 'blueprint' ? 'rgba(255,255,255,0.035)' : 'rgba(255,255,255,0.55)';
+          ctx.beginPath(); ctx.roundRect(fx, fy, fw, fh, 12); ctx.fill();
+          ctx.strokeStyle = el.color || '#64748b';
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([6, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          const label = el.text || 'Frame';
+          ctx.font = '600 12px Inter, system-ui, sans-serif';
+          const pillW = Math.min(Math.max(76, ctx.measureText(label).width + 20), Math.max(76, fw));
+          ctx.fillStyle = el.color || '#475569';
+          ctx.beginPath(); ctx.roundRect(fx, fy - 24, pillW, 22, [7, 7, 0, 0]); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.fillText(label, fx + 10, fy - 13, pillW - 16);
+          ctx.restore();
+          if (selectedIds.includes(el.id)) {
+            const b = rawBounds;
+            ctx.strokeStyle = '#2563eb';
+            ctx.lineWidth = 1.5 / camera.zoom;
+            ctx.strokeRect(b.x, b.y, b.w, b.h);
+          }
+          ctx.restore();
+          continue;
+        }
         if (el.type === 'rect') ctx.roundRect(x, y, w, h, 8);
         else if (el.type === 'circle') ctx.ellipse(x + w / 2, y + h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, 0, Math.PI * 2);
         else if (el.type === 'diamond') { ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w, y + h / 2); ctx.lineTo(x + w / 2, y + h); ctx.lineTo(x, y + h / 2); ctx.closePath(); }
@@ -554,7 +590,7 @@ export function renderElements(
 
       if (selectedIds.includes(el.id)) {
         const b = rawBounds;
-        const isSlideBox = ['text', 'math', 'image', 'sticky', 'table', 'chart', 'rect', 'circle', 'diamond', 'triangle', 'star'].includes(el.type);
+        const isSlideBox = ['text', 'math', 'image', 'sticky', 'table', 'chart', 'rect', 'circle', 'diamond', 'triangle', 'star', 'frame'].includes(el.type);
         const accent = isSlideBox ? '#2563eb' : '#d97757';
         ctx.strokeStyle = accent;
         ctx.lineWidth = 1.5 / camera.zoom;
@@ -601,6 +637,17 @@ export function renderElements(
     ctx.setLineDash([4 / camera.zoom, 4 / camera.zoom]);
     if (guides.x !== undefined) { ctx.beginPath(); ctx.moveTo(guides.x, -50000); ctx.lineTo(guides.x, 50000); ctx.stroke(); }
     if (guides.y !== undefined) { ctx.beginPath(); ctx.moveTo(-50000, guides.y); ctx.lineTo(50000, guides.y); ctx.stroke(); }
+    ctx.restore();
+  }
+  if (snapPorts.length) {
+    ctx.save();
+    for (const p of snapPorts) {
+      const rad = (p.active ? 6.5 : 4.5) / camera.zoom;
+      ctx.fillStyle = p.active ? '#2563eb' : '#ffffff';
+      ctx.strokeStyle = '#2563eb';
+      ctx.lineWidth = 2 / camera.zoom;
+      ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
     ctx.restore();
   }
   if (marquee) {

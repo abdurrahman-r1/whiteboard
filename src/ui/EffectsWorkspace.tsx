@@ -78,7 +78,7 @@ export const EffectsWorkspace: React.FC<{
 
   return (
     <div className="grid grid-cols-12 gap-2.5 h-full">
-      <div className="col-span-8 bg-[#101217] border border-[#252934] rounded relative overflow-hidden">
+      <div className="col-span-8 bg-[#101217] border border-[#22252e] rounded relative overflow-hidden">
         <div className="absolute top-2 left-2 z-10 flex gap-1 flex-wrap">
           <button onClick={() => addNode('chroma-key', 'Chroma Keyer')} className="px-2 py-0.5 rounded bg-[#1d2028] hover:bg-[#282c37] border border-[#2f3441] text-[10px] flex items-center gap-1"><Plus className="w-3 h-3" /> Keyer</button>
           <button onClick={() => addNode('roto-mask', 'Bezier Roto')} className="px-2 py-0.5 rounded bg-[#1d2028] hover:bg-[#282c37] border border-[#2f3441] text-[10px] flex items-center gap-1"><Plus className="w-3 h-3" /> Roto</button>
@@ -101,23 +101,23 @@ export const EffectsWorkspace: React.FC<{
             key={n.id}
             onPointerDown={(e) => startDrag(n.id, e)}
             style={{ left: n.x + 'px', top: n.y + 'px' }}
-            className={n.id === selectedId ? 'absolute w-28 h-8 rounded bg-slate-700 border border-stone-200 px-2 flex items-center justify-between text-[11px] cursor-grab shadow' : 'absolute w-28 h-8 rounded bg-[#1d2028] border border-[#343946] px-2 flex items-center justify-between text-[11px] cursor-grab'}
+            className={n.id === selectedId ? 'absolute w-28 h-8 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 border border-stone-200 px-2 flex items-center justify-between text-[11px] cursor-grab shadow' : 'absolute w-28 h-8 rounded bg-[#1d2028] border border-[#343946] px-2 flex items-center justify-between text-[11px] cursor-grab'}
           >
             <span className="truncate">{n.label}</span>
           </div>
         ))}
       </div>
 
-      <div className="col-span-4 bg-[#191c23] border border-[#272b36] rounded p-2.5 flex flex-col justify-between text-xs">
+      <div className="col-span-4 bg-[#14161c] border border-[#22252e] rounded p-2.5 flex flex-col justify-between text-xs">
         <div>
-          <div className="flex justify-between items-center font-semibold text-stone-300 pb-1 mb-1.5 border-b border-[#252934]">
+          <div className="flex justify-between items-center font-semibold text-zinc-300 pb-1 mb-1.5 border-b border-[#22252e]">
             <span>{selected?.label || 'Node Inspector'}</span>
             {selected && selected.id !== 'n-in' && selected.id !== 'n-out' && (
               <button onClick={() => removeNode(selected.id)} className="text-rose-400 hover:text-rose-300"><Trash2 className="w-3.5 h-3.5" /></button>
             )}
           </div>
           {selected && Object.entries(selected.params).map(([k, v]) => (
-            <label key={k} className="flex justify-between items-center mb-1 text-[11px] text-stone-400">
+            <label key={k} className="flex justify-between items-center mb-1 text-[11px] text-zinc-400">
               <span className="capitalize">{k}</span>
               <input
                 type="number"
@@ -127,17 +127,17 @@ export const EffectsWorkspace: React.FC<{
                   const val = parseFloat(e.target.value) || 0;
                   onChangeNodes(nodes.map((n) => (n.id === selected.id ? { ...n, params: { ...n.params, [k]: val } } : n)));
                 }}
-                className="w-16 bg-[#101216] text-stone-200 font-mono text-center rounded py-0.5"
+                className="w-16 bg-[#0a0b0e] text-zinc-200 font-mono tabular-nums text-center rounded py-0.5"
               />
             </label>
           ))}
         </div>
 
-        <div className="pt-1.5 border-t border-[#252934] space-y-1 text-[10px]">
-          <div className="text-stone-400 font-medium">JS Parameter Expression (f=15 → {exprPreview})</div>
+        <div className="pt-1.5 border-t border-[#22252e] space-y-1 text-[10px]">
+          <div className="text-zinc-400 font-medium">JS Parameter Expression (f=15 → {exprPreview})</div>
           <div className="flex gap-1">
-            <input value={exprInput} onChange={(e) => setExprInput(e.target.value)} className="flex-1 bg-[#101216] border border-[#282c37] rounded px-1.5 py-0.5 font-mono text-stone-200" />
-            <button onClick={evalSandboxedExpr} className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600">Eval</button>
+            <input value={exprInput} onChange={(e) => setExprInput(e.target.value)} className="flex-1 bg-[#0a0b0e] border border-[#282c37] rounded px-1.5 py-0.5 font-mono tabular-nums text-zinc-200" />
+            <button onClick={evalSandboxedExpr} className="px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold">Eval</button>
           </div>
         </div>
       </div>

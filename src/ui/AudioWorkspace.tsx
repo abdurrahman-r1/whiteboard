@@ -65,23 +65,23 @@ export const AudioWorkspace: React.FC<{
           const db = faders[tr.id] ?? 0;
           const pan = pans[tr.id] ?? 0;
           return (
-            <div key={tr.id} className="w-36 shrink-0 bg-[#191c23] border border-[#272b36] rounded p-2 flex flex-col justify-between">
-              <div className="flex items-center justify-between font-semibold text-stone-200">
+            <div key={tr.id} className="w-36 shrink-0 bg-[#14161c] border border-[#22252e] rounded p-2 flex flex-col justify-between">
+              <div className="flex items-center justify-between font-semibold text-zinc-200">
                 <span>{tr.name}</span>
                 <div className="flex gap-1 text-[10px]">
-                  <button onClick={() => onToggleTrackFlag(tr.id, 'muted')} className={tr.muted ? 'px-1.5 rounded bg-rose-800 text-white' : 'px-1.5 rounded bg-[#101216] text-stone-400'}>M</button>
-                  <button onClick={() => onToggleTrackFlag(tr.id, 'solo')} className={tr.solo ? 'px-1.5 rounded bg-amber-700 text-white' : 'px-1.5 rounded bg-[#101216] text-stone-400'}>S</button>
-                  <button onClick={() => onToggleTrackFlag(tr.id, 'armed')} className={tr.armed ? 'px-1.5 rounded bg-emerald-800 text-white' : 'px-1.5 rounded bg-[#101216] text-stone-400'}>R</button>
+                  <button onClick={() => onToggleTrackFlag(tr.id, 'muted')} className={tr.muted ? 'px-1.5 rounded bg-rose-800 text-white' : 'px-1.5 rounded bg-[#0a0b0e] text-zinc-400'}>M</button>
+                  <button onClick={() => onToggleTrackFlag(tr.id, 'solo')} className={tr.solo ? 'px-1.5 rounded bg-amber-700 text-white' : 'px-1.5 rounded bg-[#0a0b0e] text-zinc-400'}>S</button>
+                  <button onClick={() => onToggleTrackFlag(tr.id, 'armed')} className={tr.armed ? 'px-1.5 rounded bg-emerald-800 text-white' : 'px-1.5 rounded bg-[#0a0b0e] text-zinc-400'}>R</button>
                 </div>
               </div>
 
-              <label className="text-[10px] text-stone-400 flex flex-col gap-0.5">
-                <div className="flex justify-between"><span>Pan</span><span className="font-mono">{pan === 0 ? 'C' : pan < 0 ? 'L' + Math.abs(pan) : 'R' + pan}</span></div>
+              <label className="text-[10px] text-zinc-400 flex flex-col gap-0.5">
+                <div className="flex justify-between"><span>Pan</span><span className="font-mono tabular-nums">{pan === 0 ? 'C' : pan < 0 ? 'L' + Math.abs(pan) : 'R' + pan}</span></div>
                 <input type="range" min="-100" max="100" value={pan} onChange={(e) => { const val = +e.target.value; openReelAudio.setPan(val / 100); setPans({ ...pans, [tr.id]: val }); }} className="accent-stone-400" />
               </label>
 
-              <label className="text-[10px] text-stone-400 flex flex-col gap-0.5">
-                <div className="flex justify-between"><span>Fader</span><span className="font-mono">{db.toFixed(1)} dB</span></div>
+              <label className="text-[10px] text-zinc-400 flex flex-col gap-0.5">
+                <div className="flex justify-between"><span>Fader</span><span className="font-mono tabular-nums">{db.toFixed(1)} dB</span></div>
                 <input type="range" min="-36" max="12" step="0.5" value={db} onChange={(e) => { const val = +e.target.value; openReelAudio.setMasterGainDb(val); setFaders({ ...faders, [tr.id]: val }); }} className="accent-slate-400" />
               </label>
             </div>
@@ -89,34 +89,34 @@ export const AudioWorkspace: React.FC<{
         })}
       </div>
 
-      <div className="col-span-4 bg-[#191c23] border border-[#272b36] rounded p-2 flex flex-col justify-between">
-        <div className="font-semibold text-stone-300">6-Band Parametric EQ & Foley Pads</div>
+      <div className="col-span-4 bg-[#14161c] border border-[#22252e] rounded p-2 flex flex-col justify-between">
+        <div className="font-semibold text-zinc-300">6-Band Parametric EQ & Foley Pads</div>
         <div className="grid grid-cols-6 gap-1 items-end py-1">
           {EQ_BANDS.map((band, idx) => (
             <div key={band} className="flex flex-col items-center gap-0.5">
-              <span className="text-[9px] font-mono text-stone-400">{eqGains[idx]}</span>
+              <span className="text-[9px] font-mono tabular-nums text-zinc-400">{eqGains[idx]}</span>
               <input type="range" min="-12" max="12" step="1" value={eqGains[idx]} onChange={(e) => { const val = +e.target.value; openReelAudio.setEQBand(idx, val); setEqGains(eqGains.map((v, i) => (i === idx ? val : v))); }} className="w-10 accent-stone-300" />
-              <span className="text-[9px] text-stone-400">{band}</span>
+              <span className="text-[9px] text-zinc-400">{band}</span>
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-4 gap-1 pt-1 border-t border-[#252832]">
+        <div className="grid grid-cols-4 gap-1 pt-1 border-t border-[#22252e]">
           {FOLEY_PADS.map((p) => (
-            <button key={p.name} onClick={() => triggerFoley(p.freq)} className="py-1 rounded bg-[#232732] hover:bg-[#2f3442] text-[10px] font-mono">
+            <button key={p.name} onClick={() => triggerFoley(p.freq)} className="py-1 rounded bg-[#1c2029] hover:bg-[#2f3442] text-[10px] font-mono tabular-nums">
               {p.name}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="col-span-3 bg-[#191c23] border border-[#272b36] rounded p-2 flex flex-col justify-between">
+      <div className="col-span-3 bg-[#14161c] border border-[#22252e] rounded p-2 flex flex-col justify-between">
         <div>
-          <div className="font-semibold text-stone-300">Master Bus & Loudness</div>
-          <div className="mt-1 font-mono text-emerald-400 text-[11px]">{lufs.toFixed(1)} LUFS (BS.1770)</div>
+          <div className="font-semibold text-zinc-300">Master Bus & Loudness</div>
+          <div className="mt-1 font-mono tabular-nums text-emerald-400 text-[11px]">{lufs.toFixed(1)} LUFS (BS.1770)</div>
           {loopDetected && <div className="text-[10px] text-rose-400">Routing loop blocked</div>}
         </div>
         <div className="space-y-1">
-          <button onClick={bounceNormalizedWav} className="w-full py-1 rounded bg-slate-700 hover:bg-slate-600 text-[10px] font-medium">
+          <button onClick={bounceNormalizedWav} className="w-full py-1 rounded bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-[10px] font-medium">
             Bounce Normalized .WAV (-1 dBFS)
           </button>
           <AudioPluginRack />

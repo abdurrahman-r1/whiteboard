@@ -41,17 +41,17 @@ export const LibraryPhotoAIWorkspace: React.FC<{
 
   return (
     <div className="grid grid-cols-12 gap-2.5 h-full text-xs">
-      <div className="col-span-8 bg-[#191c23] border border-[#272b36] rounded p-2.5 flex flex-col gap-2">
+      <div className="col-span-8 bg-[#14161c] border border-[#22252e] rounded p-2.5 flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-stone-300 uppercase">{mode === 'photo' ? 'Photo Albums & Stills' : 'Smart Bins & Slate'}</span>
+            <span className="font-semibold text-zinc-300 uppercase">{mode === 'photo' ? 'Photo Albums & Stills' : 'Smart Bins & Slate'}</span>
             {(['all', 'picked', 'rated'] as const).map((f) => (
-              <button key={f} onClick={() => setSmartFilter(f)} className={smartFilter === f ? 'px-2 py-0.5 rounded bg-slate-700 capitalize text-[11px]' : 'px-2 py-0.5 rounded bg-[#101216] text-stone-400 capitalize text-[11px]'}>
+              <button key={f} onClick={() => setSmartFilter(f)} className={smartFilter === f ? 'px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 capitalize text-[11px]' : 'px-2 py-0.5 rounded bg-[#0a0b0e] text-zinc-400 capitalize text-[11px]'}>
                 {f}
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-1.5 text-[11px] text-stone-400">
+          <label className="flex items-center gap-1.5 text-[11px] text-zinc-400">
             <input type="checkbox" checked={project.useProxies} onChange={(e) => onUpdateProject('Toggle Proxy', (p) => ({ ...p, useProxies: e.target.checked }))} />
             Use Proxy Media
           </label>
@@ -62,13 +62,13 @@ export const LibraryPhotoAIWorkspace: React.FC<{
             <div
               key={m.id}
               onClick={() => onSelectMedia(m.id)}
-              className={m.id === selectedMedia?.id ? 'p-2 rounded bg-[#252934] border border-stone-300 cursor-pointer flex flex-col justify-between' : 'p-2 rounded bg-[#12141a] border border-[#262a35] cursor-pointer flex flex-col justify-between'}
+              className={m.id === selectedMedia?.id ? 'p-2 rounded bg-[#1f2430] border border-stone-300 cursor-pointer flex flex-col justify-between' : 'p-2 rounded bg-[#0e1015] border border-[#22252e] cursor-pointer flex flex-col justify-between'}
             >
               <div>
-                <div className="font-medium truncate text-stone-200">{m.name}</div>
-                <div className="text-[10px] font-mono text-stone-400">{m.width}x{m.height} • TC {m.timecodeStart}</div>
+                <div className="font-medium truncate text-zinc-200">{m.name}</div>
+                <div className="text-[10px] font-mono tabular-nums text-zinc-400">{m.width}x{m.height} • TC {m.timecodeStart}</div>
               </div>
-              <div className="flex items-center justify-between mt-2 pt-1 border-t border-[#262a35]">
+              <div className="flex items-center justify-between mt-2 pt-1 border-t border-[#22252e]">
                 <div className="flex gap-0.5">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
@@ -81,7 +81,7 @@ export const LibraryPhotoAIWorkspace: React.FC<{
                         }));
                       }}
                     >
-                      <Star className={m.rating >= star ? 'w-3 h-3 text-amber-400 fill-amber-400' : 'w-3 h-3 text-stone-600'} />
+                      <Star className={m.rating >= star ? 'w-3 h-3 text-amber-400 fill-amber-400' : 'w-3 h-3 text-zinc-600'} />
                     </button>
                   ))}
                 </div>
@@ -94,7 +94,7 @@ export const LibraryPhotoAIWorkspace: React.FC<{
                     }));
                   }}
                 >
-                  <Flag className={m.flag === 'pick' ? 'w-3 h-3 text-emerald-400' : 'w-3 h-3 text-stone-600'} />
+                  <Flag className={m.flag === 'pick' ? 'w-3 h-3 text-emerald-400' : 'w-3 h-3 text-zinc-600'} />
                 </button>
               </div>
             </div>
@@ -103,14 +103,14 @@ export const LibraryPhotoAIWorkspace: React.FC<{
         <CameraCardAndVRPanel />
       </div>
 
-      <div className="col-span-4 bg-[#191c23] border border-[#272b36] rounded p-2.5 flex flex-col justify-between">
+      <div className="col-span-4 bg-[#14161c] border border-[#22252e] rounded p-2.5 flex flex-col justify-between">
         <div>
-          <div className="flex items-center justify-between font-semibold text-stone-300 pb-1.5 mb-2 border-b border-[#252934]">
+          <div className="flex items-center justify-between font-semibold text-zinc-300 pb-1.5 mb-2 border-b border-[#22252e]">
             <span>Local AI Transcript Cut</span>
             {aiPct !== null ? (
               <button onClick={() => abortRef.current?.abort()} className="px-2 py-0.5 rounded bg-rose-800 text-white text-[10px] flex items-center gap-1"><Square className="w-2.5 h-2.5" /> Cancel ({aiPct}%)</button>
             ) : (
-              <button onClick={runTranscribe} disabled={!selectedMedia} className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-[10px] flex items-center gap-1"><Wand2 className="w-3 h-3" /> Transcribe</button>
+              <button onClick={runTranscribe} disabled={!selectedMedia} className="px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold disabled:opacity-40 text-[10px] flex items-center gap-1"><Wand2 className="w-3 h-3" /> Transcribe</button>
             )}
           </div>
           <div className="flex flex-wrap gap-1 max-h-28 overflow-y-auto">
@@ -118,18 +118,18 @@ export const LibraryPhotoAIWorkspace: React.FC<{
               <button
                 key={seg.id}
                 onClick={() => setTranscript(transcript.map((s) => (s.id === seg.id ? { ...s, deleted: !s.deleted } : s)))}
-                className={seg.deleted ? 'px-1.5 py-0.5 rounded bg-rose-950/60 text-rose-400 line-through text-[11px]' : 'px-1.5 py-0.5 rounded bg-[#101216] text-stone-200 text-[11px]'}
+                className={seg.deleted ? 'px-1.5 py-0.5 rounded bg-rose-950/60 text-rose-400 line-through text-[11px]' : 'px-1.5 py-0.5 rounded bg-[#0a0b0e] text-zinc-200 text-[11px]'}
               >
                 {seg.text}
               </button>
             ))}
           </div>
         </div>
-        <div className="flex items-center justify-between pt-2 border-t border-[#252934]">
+        <div className="flex items-center justify-between pt-2 border-t border-[#22252e]">
           <button
             onClick={() => onAssembleFromTranscript(transcript.filter((s) => !s.deleted))}
             disabled={!transcript.length}
-            className="px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-[11px] flex items-center gap-1"
+            className="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold disabled:opacity-40 text-[11px] flex items-center gap-1"
           >
             <Scissors className="w-3 h-3" /> Assemble Script Cut
           </button>

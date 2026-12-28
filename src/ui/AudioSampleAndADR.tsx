@@ -24,11 +24,11 @@ export const AudioSampleAndADR: React.FC = () => {
   };
 
   return (
-    <div className="grid grid-cols-12 gap-2.5 pt-2 mt-2 border-t border-[#252832] text-[11px]">
-      <div className="col-span-6 bg-[#13151b] border border-[#252832] rounded p-2">
-        <div className="flex justify-between text-stone-400 mb-1">
+    <div className="grid grid-cols-12 gap-2.5 pt-2 mt-2 border-t border-[#22252e] text-[11px]">
+      <div className="col-span-6 bg-[#13151b] border border-[#22252e] rounded p-2">
+        <div className="flex justify-between text-zinc-400 mb-1">
           <span>Single-Sample Pencil Redraw (48 samples)</span>
-          <button onClick={() => setSamples(samples.map(() => 0))} className="text-[10px] hover:text-stone-200">Zero</button>
+          <button onClick={() => setSamples(samples.map(() => 0))} className="text-[10px] hover:text-zinc-200">Zero</button>
         </div>
         <svg viewBox="0 0 240 48" onClick={handleSampleDraw} className="w-full h-12 bg-[#0b0d11] rounded cursor-crosshair block">
           <line x1="0" y1="24" x2="240" y2="24" stroke="rgba(255,255,255,0.1)" />
@@ -41,19 +41,19 @@ export const AudioSampleAndADR: React.FC = () => {
         </svg>
       </div>
 
-      <div className="col-span-6 bg-[#13151b] border border-[#252832] rounded p-2 flex flex-col justify-between">
+      <div className="col-span-6 bg-[#13151b] border border-[#22252e] rounded p-2 flex flex-col justify-between">
         <div className="flex items-center justify-between gap-1 mb-1">
-          <span className="text-stone-400 font-medium">ADR Dialogue Cue List ({cues.length})</span>
+          <span className="text-zinc-400 font-medium">ADR Dialogue Cue List ({cues.length})</span>
           <div className="flex gap-1">
             <input value={cueText} onChange={(e) => setCueText(e.target.value)} placeholder="Cue line..." className="bg-[#0b0d11] border border-[#282c37] rounded px-1.5 py-0.5 text-[10px] w-32" />
-            <button onClick={addCue} className="px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-[10px] flex items-center"><Plus className="w-3 h-3" /></button>
+            <button onClick={addCue} className="px-1.5 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-[10px] flex items-center"><Plus className="w-3 h-3" /></button>
           </div>
         </div>
         <div className="space-y-1 max-h-12 overflow-y-auto">
           {cues.map((c) => (
-            <div key={c.id} className="flex justify-between text-[10px] font-mono text-stone-300 bg-[#0e1014] px-1.5 py-0.5 rounded">
+            <div key={c.id} className="flex justify-between text-[10px] font-mono tabular-nums text-zinc-300 bg-[#0e1014] px-1.5 py-0.5 rounded">
               <span className="truncate">{c.line}</span>
-              <span className="text-stone-500">{c.tc}</span>
+              <span className="text-zinc-500">{c.tc}</span>
             </div>
           ))}
         </div>

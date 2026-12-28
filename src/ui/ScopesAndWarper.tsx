@@ -15,9 +15,9 @@ export const ProScopesViewer: React.FC<{
 
   return (
     <div className="bg-[#16181e]/95 border border-[#2a2e3a] rounded-lg p-2.5 flex flex-col justify-between shadow-inner">
-      <div className="flex justify-between items-center text-[11px] font-medium text-stone-300 mb-1">
+      <div className="flex justify-between items-center text-[11px] font-medium text-zinc-300 mb-1">
         <span>Scopes</span>
-        <div className="flex gap-1 bg-[#0e1014] p-0.5 rounded border border-[#252934]">
+        <div className="flex gap-1 bg-[#0e1014] p-0.5 rounded border border-[#22252e]">
           {([
             ['parade', 'Parade'],
             ['vectorscope', 'Vector'],
@@ -27,7 +27,7 @@ export const ProScopesViewer: React.FC<{
             <button
               key={id}
               onClick={() => setMode(id)}
-              className={mode === id ? 'px-1.5 py-0.5 rounded bg-slate-700 text-stone-100 text-[10px]' : 'px-1.5 py-0.5 rounded text-stone-400 hover:text-stone-200 text-[10px]'}
+              className={mode === id ? 'px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-medium text-[10px]' : 'px-1.5 py-0.5 rounded text-zinc-400 hover:text-zinc-200 text-[10px]'}
             >
               {lbl}
             </button>

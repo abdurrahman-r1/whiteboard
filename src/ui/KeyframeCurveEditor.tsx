@@ -38,10 +38,10 @@ export const KeyframeCurveEditor: React.FC<{
   const poly = pts.map((p) => p.x + ',' + p.y).join(' ');
 
   return (
-    <div className="bg-[#111318] border border-[#262a35] rounded p-1.5 space-y-1">
-      <div className="flex items-center justify-between text-[10px] text-stone-400">
+    <div className="bg-[#111318] border border-[#22252e] rounded p-1.5 space-y-1">
+      <div className="flex items-center justify-between text-[10px] text-zinc-400">
         <span>Spline Curve ({list.length})</span>
-        <select value={easing} onChange={(e) => setEasing(e.target.value as any)} className="bg-[#191c24] text-stone-200 rounded px-1">
+        <select value={easing} onChange={(e) => setEasing(e.target.value as any)} className="bg-[#191c24] text-zinc-200 rounded px-1">
           <option value="linear">Linear</option>
           <option value="ease">Ease</option>
           <option value="bezier">Bezier</option>

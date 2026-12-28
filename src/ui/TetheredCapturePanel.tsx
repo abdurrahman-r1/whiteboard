@@ -92,23 +92,23 @@ export const TetheredCapturePanel: React.FC<{
   };
 
   return (
-    <div className="bg-[#13151b] border border-[#262a35] rounded p-2 space-y-1.5 text-[10px]">
+    <div className="bg-[#13151b] border border-[#22252e] rounded p-2 space-y-1.5 text-[10px]">
       <div className="flex items-center justify-between">
-        <span className="font-semibold text-stone-200 flex items-center gap-1"><Camera className="w-3 h-3 text-amber-400" /> Tethered Capture ({status})</span>
+        <span className="font-semibold text-zinc-200 flex items-center gap-1"><Camera className="w-3 h-3 text-amber-400" /> Tethered Capture ({status})</span>
         <div className="flex gap-1">
-          <button onClick={toggleCamera} className="px-2 py-0.5 rounded bg-[#21242c] hover:bg-[#2c303b] text-stone-200 flex items-center gap-1">
+          <button onClick={toggleCamera} className="px-2 py-0.5 rounded bg-[#21242c] hover:bg-[#2c303b] text-zinc-200 flex items-center gap-1">
             {live ? <><VideoOff className="w-2.5 h-2.5" /> Stop</> : 'Connect Cam'}
           </button>
-          <button onClick={captureStill} className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-stone-100 flex items-center gap-1">
+          <button onClick={captureStill} className="px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-zinc-100 flex items-center gap-1">
             <CircleDot className="w-2.5 h-2.5 text-rose-400" /> Snap
           </button>
         </div>
       </div>
       <video ref={videoRef} className={live ? 'w-full h-20 object-cover rounded bg-black' : 'hidden'} muted playsInline />
-      <div className="grid grid-cols-3 gap-1 text-stone-400">
-        <label>ISO <input type="number" step="100" value={iso} onChange={(e) => setIso(+e.target.value)} className="w-full bg-[#0b0d11] text-stone-200 font-mono text-center rounded mt-0.5" /></label>
-        <label>Shutter <input value={shutter} onChange={(e) => setShutter(e.target.value)} className="w-full bg-[#0b0d11] text-stone-200 font-mono text-center rounded mt-0.5" /></label>
-        <label>WB (K) <input type="number" step="100" value={wbKelvin} onChange={(e) => setWbKelvin(+e.target.value)} className="w-full bg-[#0b0d11] text-stone-200 font-mono text-center rounded mt-0.5" /></label>
+      <div className="grid grid-cols-3 gap-1 text-zinc-400">
+        <label>ISO <input type="number" step="100" value={iso} onChange={(e) => setIso(+e.target.value)} className="w-full bg-[#0b0d11] text-zinc-200 font-mono tabular-nums text-center rounded mt-0.5" /></label>
+        <label>Shutter <input value={shutter} onChange={(e) => setShutter(e.target.value)} className="w-full bg-[#0b0d11] text-zinc-200 font-mono tabular-nums text-center rounded mt-0.5" /></label>
+        <label>WB (K) <input type="number" step="100" value={wbKelvin} onChange={(e) => setWbKelvin(+e.target.value)} className="w-full bg-[#0b0d11] text-zinc-200 font-mono tabular-nums text-center rounded mt-0.5" /></label>
       </div>
     </div>
   );

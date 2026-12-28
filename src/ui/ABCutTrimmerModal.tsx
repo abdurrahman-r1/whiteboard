@@ -13,21 +13,21 @@ export const ABCutTrimmerModal: React.FC<{
   return (
     <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center text-xs">
       <div className="w-[560px] bg-[#181b22] border border-[#2d3240] rounded-lg p-4 space-y-3 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#262a35] pb-2">
-          <span className="font-semibold text-stone-200">A/B Cut Trimmer (Roll Edit)</span>
-          <button onClick={onClose} className="p-1 rounded bg-[#232732] hover:bg-[#2f3442]"><X className="w-3.5 h-3.5" /></button>
+        <div className="flex items-center justify-between border-b border-[#22252e] pb-2">
+          <span className="font-semibold text-zinc-200">A/B Cut Trimmer (Roll Edit)</span>
+          <button onClick={onClose} className="p-1 rounded bg-[#1c2029] hover:bg-[#2f3442]"><X className="w-3.5 h-3.5" /></button>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div className="bg-[#101217] border border-[#262a35] rounded p-3 space-y-1">
-            <div className="text-[11px] font-semibold text-stone-300">Outgoing A: {leftClip.id}</div>
-            <div className="h-20 bg-[#181b23] rounded flex items-center justify-center font-mono text-stone-400">
+          <div className="bg-[#101217] border border-[#22252e] rounded p-3 space-y-1">
+            <div className="text-[11px] font-semibold text-zinc-300">Outgoing A: {leftClip.id}</div>
+            <div className="h-20 bg-[#181b23] rounded flex items-center justify-center font-mono tabular-nums text-zinc-400">
               OUT {formatTimecode(leftClip.sourceOut, rate)}
             </div>
           </div>
-          <div className="bg-[#101217] border border-[#262a35] rounded p-3 space-y-1">
-            <div className="text-[11px] font-semibold text-stone-300">Incoming B: {rightClip.id}</div>
-            <div className="h-20 bg-[#181b23] rounded flex items-center justify-center font-mono text-stone-400">
+          <div className="bg-[#101217] border border-[#22252e] rounded p-3 space-y-1">
+            <div className="text-[11px] font-semibold text-zinc-300">Incoming B: {rightClip.id}</div>
+            <div className="h-20 bg-[#181b23] rounded flex items-center justify-center font-mono tabular-nums text-zinc-400">
               IN {formatTimecode(rightClip.sourceIn, rate)}
             </div>
           </div>
@@ -38,7 +38,7 @@ export const ABCutTrimmerModal: React.FC<{
             <button
               key={d}
               onClick={() => onNudgeCut(d)}
-              className="px-3 py-1 rounded bg-[#232732] hover:bg-[#2f3442] font-mono text-stone-200 flex items-center gap-1"
+              className="px-3 py-1 rounded bg-[#1c2029] hover:bg-[#2f3442] font-mono tabular-nums text-zinc-200 flex items-center gap-1"
             >
               {d < 0 && <ChevronLeft className="w-3 h-3" />}
               <span>{d > 0 ? '+' + d + 'f' : d + 'f'}</span>

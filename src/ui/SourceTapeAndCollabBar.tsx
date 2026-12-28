@@ -35,27 +35,27 @@ export const SourceTapeAndCollabBar: React.FC<{
   const diffs = compareTimelines(baseTl, activeTimeline);
 
   return (
-    <div className="bg-[#13151b] border border-[#252832] rounded p-1.5 space-y-1.5 text-[11px]">
+    <div className="bg-[#13151b] border border-[#22252e] rounded p-1.5 space-y-1.5 text-[11px]">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-stone-400 font-medium flex items-center gap-1">
+        <span className="text-zinc-400 font-medium flex items-center gap-1">
           <Film className="w-3 h-3 text-slate-400" /> Source Tape ({media.length} clips • {tapePos}f)
         </span>
         <div className="flex items-center gap-1.5">
           <button onClick={() => setCompareOpen((v) => !v)} className="px-2 py-0.5 rounded bg-[#21242c] hover:bg-[#2c303b] flex items-center gap-1 text-[10px]">
             <GitCompare className="w-3 h-3" /> Compare ({diffs.length})
           </button>
-          <span className="text-stone-500 text-[10px] flex items-center gap-1">
+          <span className="text-zinc-500 text-[10px] flex items-center gap-1">
             <MessageSquare className="w-3 h-3" /> {chatNotes.length} notes
           </span>
         </div>
       </div>
 
-      <div onClick={scrubSourceTape} className="h-4 bg-[#0b0d11] rounded border border-[#262a35] flex overflow-hidden cursor-ew-resize relative">
+      <div onClick={scrubSourceTape} className="h-4 bg-[#0b0d11] rounded border border-[#22252e] flex overflow-hidden cursor-ew-resize relative">
         {media.map((m, idx) => (
           <div
             key={m.id}
             style={{ width: ((m.durationFrames / totalTapeFrames) * 100) + '%' }}
-            className={idx % 2 === 0 ? 'h-full bg-slate-700/70 border-r border-black/50 px-1 truncate text-[9px] text-stone-300' : 'h-full bg-zinc-700/70 border-r border-black/50 px-1 truncate text-[9px] text-stone-300'}
+            className={idx % 2 === 0 ? 'h-full bg-amber-500/20 text-amber-300 border border-amber-500/40/70 border-r border-black/50 px-1 truncate text-[9px] text-zinc-300' : 'h-full bg-zinc-700/70 border-r border-black/50 px-1 truncate text-[9px] text-zinc-300'}
           >
             {m.name}
           </div>
@@ -66,17 +66,17 @@ export const SourceTapeAndCollabBar: React.FC<{
       {compareOpen && (
         <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#242832] text-[10px]">
           <div className="space-y-0.5">
-            <div className="text-stone-400 font-semibold">Timeline Diff vs {baseTl.name}</div>
-            {diffs.length === 0 ? <div className="text-stone-500">No clip changes</div> : diffs.map((d) => (
-              <div key={d.clipId} className="font-mono text-stone-300">{d.status.toUpperCase()}: {d.clipId} ({d.deltaFrames}f)</div>
+            <div className="text-zinc-400 font-semibold">Timeline Diff vs {baseTl.name}</div>
+            {diffs.length === 0 ? <div className="text-zinc-500">No clip changes</div> : diffs.map((d) => (
+              <div key={d.clipId} className="font-mono tabular-nums text-zinc-300">{d.status.toUpperCase()}: {d.clipId} ({d.deltaFrames}f)</div>
             ))}
           </div>
           <div className="space-y-1">
             <div className="flex gap-1">
               <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Add review note..." className="flex-1 bg-[#0b0d11] border border-[#282c37] rounded px-1.5 py-0.5" />
-              <button onClick={() => { if (chatInput.trim()) { setChatNotes([...chatNotes, chatInput.trim()]); setChatInput(''); } }} className="px-2 py-0.5 rounded bg-slate-700">Post</button>
+              <button onClick={() => { if (chatInput.trim()) { setChatNotes([...chatNotes, chatInput.trim()]); setChatInput(''); } }} className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">Post</button>
             </div>
-            <div className="max-h-10 overflow-y-auto text-stone-400">{chatNotes[chatNotes.length - 1]}</div>
+            <div className="max-h-10 overflow-y-auto text-zinc-400">{chatNotes[chatNotes.length - 1]}</div>
           </div>
         </div>
       )}

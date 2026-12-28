@@ -47,9 +47,9 @@ export const ColourAdvancedTools: React.FC<{
   };
 
   return (
-    <div className="bg-[#191c23] border border-[#272b36] rounded p-2 flex flex-col justify-between text-[11px] space-y-1.5">
+    <div className="bg-[#14161c] border border-[#22252e] rounded p-2 flex flex-col justify-between text-[11px] space-y-1.5">
       <div className="flex items-center justify-between gap-1">
-        <select value={curveKey} onChange={(e) => setCurveKey(e.target.value as any)} className="bg-[#101216] text-stone-200 rounded px-1 py-0.5 text-[10px]">
+        <select value={curveKey} onChange={(e) => setCurveKey(e.target.value as any)} className="bg-[#0a0b0e] text-zinc-200 rounded px-1 py-0.5 text-[10px]">
           <option value="curvesY">Custom Y</option>
           <option value="hueVsHue">Hue vs Hue</option>
           <option value="hueVsSat">Hue vs Sat</option>
@@ -57,7 +57,7 @@ export const ColourAdvancedTools: React.FC<{
           <option value="lumVsSat">Lum vs Sat</option>
           <option value="satVsSat">Sat vs Sat</option>
         </select>
-        <select value={windowShape} onChange={(e) => setWindowShape(e.target.value as any)} className="bg-[#101216] text-stone-200 rounded px-1 py-0.5 text-[10px]">
+        <select value={windowShape} onChange={(e) => setWindowShape(e.target.value as any)} className="bg-[#0a0b0e] text-zinc-200 rounded px-1 py-0.5 text-[10px]">
           <option value="none">Win: Off</option>
           <option value="circle">Circle</option>
           <option value="rectangle">Rect</option>
@@ -71,13 +71,13 @@ export const ColourAdvancedTools: React.FC<{
       </svg>
 
       <div className="flex items-center justify-between gap-1 text-[10px]">
-        <button onClick={() => onChange({ contrast: 1.08, saturation: 1.1, colorBoost: 0.12 })} className="px-1.5 py-0.5 rounded bg-[#232732] hover:bg-[#2d3240]">Auto Balance</button>
-        <button onClick={() => setStills([...stills, { id: 'st-' + Date.now(), name: 'Still ' + (stills.length + 1), grade }])} className="px-1.5 py-0.5 rounded bg-[#232732]">Still ({stills.length})</button>
-        {stills.length > 0 && <button onClick={() => onChange(stills[stills.length - 1].grade)} className="px-1.5 py-0.5 rounded bg-[#232732]">Apply</button>}
+        <button onClick={() => onChange({ contrast: 1.08, saturation: 1.1, colorBoost: 0.12 })} className="px-1.5 py-0.5 rounded bg-[#1c2029] hover:bg-[#2d3240]">Auto Balance</button>
+        <button onClick={() => setStills([...stills, { id: 'st-' + Date.now(), name: 'Still ' + (stills.length + 1), grade }])} className="px-1.5 py-0.5 rounded bg-[#1c2029]">Still ({stills.length})</button>
+        {stills.length > 0 && <button onClick={() => onChange(stills[stills.length - 1].grade)} className="px-1.5 py-0.5 rounded bg-[#1c2029]">Apply</button>}
       </div>
 
-      <div className="flex items-center justify-between gap-1 pt-1 border-t border-[#252832] text-[10px]">
-        <label className="px-1.5 py-0.5 rounded bg-[#232732] hover:bg-[#2d3240] cursor-pointer truncate">
+      <div className="flex items-center justify-between gap-1 pt-1 border-t border-[#22252e] text-[10px]">
+        <label className="px-1.5 py-0.5 rounded bg-[#1c2029] hover:bg-[#2d3240] cursor-pointer truncate">
           {lutName || 'Load .CUBE'}
           <input type="file" accept=".cube" className="hidden" onChange={(e) => handleCubeImport(e.target.files?.[0])} />
         </label>
@@ -88,7 +88,7 @@ export const ColourAdvancedTools: React.FC<{
             a.download = 'openreel-grade.cube';
             a.click();
           }}
-          className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 shrink-0"
+          className="px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold shrink-0"
         >
           Export .CUBE
         </button>

@@ -526,6 +526,18 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
           <button onClick={() => setProject((p) => historyRef.current.undo(p))} disabled={!historyRef.current.canUndo()} className="p-1 bg-[#1a1d24] border border-[#252832] disabled:opacity-35" title="Undo (Ctrl+Z)"><Undo2 className="w-3.5 h-3.5" /></button>
           <button onClick={() => setProject((p) => historyRef.current.redo(p))} disabled={!historyRef.current.canRedo()} className="p-1 bg-[#1a1d24] border border-[#252832] disabled:opacity-35" title="Redo (Ctrl+Shift+Z)"><Redo2 className="w-3.5 h-3.5" /></button>
           <button onClick={() => saveProjectSnapshot(project)} className="px-2 py-1 bg-[#1a1d24] hover:bg-[#232731] border border-[#252832] text-zinc-300">Save</button>
+          <button onClick={() => {
+            const fresh = createInitialProject();
+            runCommand("Reset All Edits", (p) => ({
+              ...p,
+              timelines: fresh.timelines,
+              activeTimelineId: fresh.activeTimelineId,
+              grades: { default: { ...DEFAULT_GRADE } },
+              compNodes: fresh.compNodes,
+            }));
+            setPlayhead(0);
+            setShuttleSpeed(0);
+          }} className="px-2 py-1 bg-[#1a1d24] hover:bg-rose-950/60 border border-[#252832] hover:border-rose-700/60 text-zinc-300 hover:text-rose-200" title="Reset Timeline, Color Grade & Effects (keeps imported Media Pool)">Reset</button>
           <button onClick={() => setShortcutsOpen((v) => !v)} className="px-2 py-1 bg-[#1a1d24] hover:bg-[#232731] border border-[#252832] text-zinc-300">Keys</button>
           <button onClick={() => setWorkspace('export')} className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold">Deliver</button>
         </div>

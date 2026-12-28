@@ -9,7 +9,7 @@ const Canvas = lazy(() =>
 );
 
 export function App() {
-  const [mode, setMode] = useState<'studio' | 'whiteboard'>('studio');
+  const [mode, setMode] = useState<'studio' | 'whiteboard'>('whiteboard');
 
   return (
     <div className="relative w-screen h-screen overflow-hidden">

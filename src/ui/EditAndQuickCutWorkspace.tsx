@@ -1093,6 +1093,19 @@ export const EditAndQuickCutWorkspace: React.FC<{
         </div>
         {selectedClip ? (
           <>
+            {selectedClip.mediaId === 'subtitle' && (
+              <div className="space-y-1 pb-1.5 border-b border-white/10">
+                <div className="text-[10px] font-mono uppercase text-indigo-300">Caption / Title Text</div>
+                <textarea
+                  rows={2}
+                  value={selectedClip.titleText || ''}
+                  onChange={(e) => updateSelectedClip({ titleText: e.target.value })}
+                  className={`w-full ${theme.input} px-2 py-1 text-xs resize-none`}
+                  placeholder="Edit subtitle or lower-third text..."
+                />
+              </div>
+            )}
+          <>
             <div className="grid grid-cols-2 gap-1.5 text-[11px]">
               <label className="text-zinc-400">Pos X <input type="number" step="5" value={selectedClip.transform.x} onChange={(e) => updateSelectedClip({ transform: { ...selectedClip.transform, x: +e.target.value } })} className="w-full ${theme.input} font-mono tabular-nums px-1.5 py-0.5 mt-0.5" /></label>
               <label className="text-zinc-400">Pos Y <input type="number" step="5" value={selectedClip.transform.y} onChange={(e) => updateSelectedClip({ transform: { ...selectedClip.transform, y: +e.target.value } })} className="w-full ${theme.input} font-mono tabular-nums px-1.5 py-0.5 mt-0.5" /></label>
@@ -1363,6 +1376,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
             </div>
             <KeyframeCurveEditor keyframes={selectedClip.keyframes} startFrame={selectedClip.timelineStart} durationFrames={clipDuration(selectedClip)} onChange={(keyframes) => updateSelectedClip({ keyframes })} />
             <StabilizeAndLookPanel />
+          </>
           </>
         ) : (
           <div className="text-stone-500 text-[11px]">Select a clip on the timeline to inspect transform, retime &amp; keyframes.</div>

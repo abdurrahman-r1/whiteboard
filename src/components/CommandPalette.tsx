@@ -55,6 +55,9 @@ export const CommandPalette: React.FC<{
       { id: 'wb-grp', label: 'Whiteboard: Group Selected Elements (Ctrl+G)', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.groupSelected(); } },
       { id: 'wb-ungrp', label: 'Whiteboard: Ungroup Selected Elements (Ctrl+Shift+G)', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.ungroupSelected(); } },
       { id: 'wb-clear', label: 'Whiteboard: Clear Canvas', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.clearBoard(); } },
+      { id: 'wb-dup', label: 'Whiteboard: Duplicate Selected (Ctrl+D)', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.duplicateSelected(); } },
+      { id: 'wb-rot', label: 'Whiteboard: Rotate Selected +90°', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.rotateSelected(90); } },
+      { id: 'wb-flipx', label: 'Whiteboard: Flip Selected Horizontal', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.flipSelected('x'); } },
     ];
   }, [mode, onSwitchMode, setThemeId]);
 

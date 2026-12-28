@@ -40,6 +40,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const [showTransformBox, setShowTransformBox] = useState(true);
   const [autoKey, setAutoKey] = useState(false);
   const [viewerZoom, setViewerZoom] = useState(1);
+  const [loopPlayback, setLoopPlayback] = useState(true);
   const [viewerGuides, setViewerGuides] = useState<{ x?: number; y?: number }>({});
   const [dualViewer, setDualViewer] = useState(false);
   const [renderTick, setRenderTick] = useState(0);
@@ -120,7 +121,10 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
         accumulator -= frameSteps * frameDuration;
         setPlayhead((f) => {
           const next = Math.max(0, Math.round(f + shuttleSpeed * frameSteps));
-          if (activeTimeline.outFrame !== null && next > activeTimeline.outFrame && shuttleSpeed > 0) return activeTimeline.inFrame ?? 0;
+          if (activeTimeline.outFrame !== null && next > activeTimeline.outFrame && shuttleSpeed > 0) {
+            if (!loopPlayback) { setShuttleSpeed(0); return activeTimeline.outFrame; }
+            return activeTimeline.inFrame ?? 0;
+          }
           return next;
         });
       }
@@ -184,6 +188,15 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
       ctx.translate(canvas.width / 2 + posX * (canvas.width / 1920), canvas.height / 2 + posY * (canvas.height / 1080));
       if (activeClip.transform.rotation) ctx.rotate((activeClip.transform.rotation * Math.PI) / 180);
       ctx.scale(scX, scY);
+      const cL = ((activeClip.transform.cropLeft || 0) / 100) * canvas.width;
+      const cR = ((activeClip.transform.cropRight || 0) / 100) * canvas.width;
+      const cT = ((activeClip.transform.cropTop || 0) / 100) * canvas.height;
+      const cB = ((activeClip.transform.cropBottom || 0) / 100) * canvas.height;
+      if (cL > 0 || cR > 0 || cT > 0 || cB > 0) {
+        ctx.beginPath();
+        ctx.rect(-canvas.width / 2 + cL, -canvas.height / 2 + cT, Math.max(4, canvas.width - cL - cR), Math.max(4, canvas.height - cT - cB));
+        ctx.clip();
+      }
 
       const activeTr = tr.transitions.find((t) => Math.abs(playhead - t.cutFrame) <= t.durationFrames / 2);
       if (activeTr) {
@@ -994,6 +1007,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
               <button onClick={() => setShuttleSpeed((sp) => (sp <= 0 ? 1 : Math.min(4, sp * 2)))} className={`${theme.btn} font-mono text-[10px]`}>L</button>
               <button onClick={() => runCommand('Mark In', (p) => ({ ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, inFrame: playhead } : t) }))} className={`${theme.btn} ${theme.accentText} font-mono text-[10px]`}>I</button>
               <button onClick={() => runCommand('Mark Out', (p) => ({ ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, outFrame: playhead } : t) }))} className={`${theme.btn} ${theme.accentText} font-mono text-[10px]`}>O</button>
+              <button onClick={() => setLoopPlayback((v) => !v)} className={loopPlayback ? `${theme.btnActive} font-mono text-[10px]` : `${theme.btn} font-mono text-[10px]`} title="Toggle Loop Playback">Loop</button>
             </div>
             <div className={`flex items-center gap-1 ${theme.pillGroup}`}>
               <button onClick={() => performEdit('insert')} className={`px-2.5 py-0.5 ${theme.radiusSm} hover:bg-white/[0.08] text-zinc-200 text-[10px] font-medium transition-colors`}>Insert</button>

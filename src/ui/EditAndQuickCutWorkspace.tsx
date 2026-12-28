@@ -805,7 +805,9 @@ export const EditAndQuickCutWorkspace: React.FC<{
               <label className="text-zinc-400">Pos X <input type="number" step="5" value={selectedClip.transform.x} onChange={(e) => updateSelectedClip({ transform: { ...selectedClip.transform, x: +e.target.value } })} className="w-full ${theme.input} font-mono tabular-nums px-1.5 py-0.5 mt-0.5" /></label>
               <label className="text-zinc-400">Pos Y <input type="number" step="5" value={selectedClip.transform.y} onChange={(e) => updateSelectedClip({ transform: { ...selectedClip.transform, y: +e.target.value } })} className="w-full ${theme.input} font-mono tabular-nums px-1.5 py-0.5 mt-0.5" /></label>
               <label className="text-zinc-400">Scale <input type="number" step="0.05" value={selectedClip.transform.scaleX} onChange={(e) => updateSelectedClip({ transform: { ...selectedClip.transform, scaleX: +e.target.value, scaleY: +e.target.value } })} className="w-full ${theme.input} font-mono tabular-nums px-1.5 py-0.5 mt-0.5" /></label>
-              <label className="text-stone-400">Opacity <input type="number" step="0.05" min="0" max="1" value={selectedClip.opacity} onChange={(e) => updateSelectedClip({ opacity: +e.target.value })} className="w-full bg-[#101216] text-stone-200 font-mono rounded px-1 py-0.5 mt-0.5" /></label>
+              <label className="text-stone-400">Opacity ({Math.round(selectedClip.opacity * 100)}%)
+                <input type="range" step="0.01" min="0" max="1" value={selectedClip.opacity} onChange={(e) => updateSelectedClip({ opacity: +e.target.value })} className="w-full accent-sky-400 mt-1.5" />
+              </label>
               <label className="text-stone-400">Speed <input type="number" step="0.1" min="0.1" max="8" value={selectedClip.speed} onChange={(e) => updateSelectedClip({ speed: +e.target.value })} className="w-full bg-[#101216] text-stone-200 font-mono rounded px-1 py-0.5 mt-0.5" /></label>
               <label className="text-stone-400">Retime
                 <select value={selectedClip.retimeMode} onChange={(e) => updateSelectedClip({ retimeMode: e.target.value as any })} className="w-full bg-[#101216] text-stone-200 rounded px-1 py-0.5 mt-0.5">
@@ -824,6 +826,34 @@ export const EditAndQuickCutWorkspace: React.FC<{
                   <option value="darken">Darken</option>
                 </select>
               </label>
+              <div className="col-span-2 grid grid-cols-4 gap-1 pt-0.5">
+                {([
+                  ['cropLeft', 'Crop L'],
+                  ['cropRight', 'Crop R'],
+                  ['cropTop', 'Crop T'],
+                  ['cropBottom', 'Crop B'],
+                ] as const).map(([ck, clbl]) => (
+                  <label key={ck} className="text-[10px] text-zinc-400">
+                    {clbl}
+                    <input
+                      type="number"
+                      min="0"
+                      max="45"
+                      step="1"
+                      value={selectedClip.transform[ck] || 0}
+                      onChange={(e) =>
+                        updateSelectedClip({
+                          transform: {
+                            ...selectedClip.transform,
+                            [ck]: Math.max(0, Math.min(45, +e.target.value)),
+                          },
+                        })
+                      }
+                      className={`w-full ${theme.input} px-1 py-0.5 mt-0.5 font-mono text-center`}
+                    />
+                  </label>
+                ))}
+              </div>
             </div>
             <div className="space-y-1">
               <div className="text-[10px] font-mono uppercase text-zinc-500">Keyframes @ f{playhead} ({selectedClip.keyframes.length})</div>

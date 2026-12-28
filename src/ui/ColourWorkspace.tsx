@@ -1,3 +1,4 @@
+import { STUDIO_THEMES, type StudioThemeTokens } from './studioThemes';
 import { ProScopesViewer } from "./ScopesAndWarper";
 import React, { useRef, useState } from 'react';
 import { RotateCcw, Eye, EyeOff, Pipette, SplitSquareHorizontal } from 'lucide-react';
@@ -161,8 +162,9 @@ export const ColourWorkspace: React.FC<{
   scopes: { paradeR: number[]; paradeG: number[]; paradeB: number[]; lumaHist: number[] };
   splitScreen?: boolean;
   onToggleSplitScreen?: () => void;
+  theme?: StudioThemeTokens;
   onChange: (patch: Partial<ClipGrade>) => void;
-}> = ({ grade, scopes, splitScreen = false, onToggleSplitScreen, onChange }) => {
+}> = ({ grade, scopes, splitScreen = false, onToggleSplitScreen, theme = STUDIO_THEMES.resolve, onChange }) => {
   const [tab, setTab] = useState<'wheels' | 'bars' | 'log' | 'curves'>('wheels');
   const [curveKey, setCurveKey] = useState<'curvesY' | 'curvesR' | 'curvesG' | 'curvesB' | 'hueVsHue' | 'hueVsSat' | 'hueVsLum' | 'lumVsSat' | 'satVsSat'>('curvesY');
   const [logShadows, setLogShadows] = useState<RGBChannels>({ m: 0, r: 0, g: 0, b: 0 });
@@ -319,7 +321,7 @@ export const ColourWorkspace: React.FC<{
               <RadialGradingWheel title="Shadows" value={logShadows} neutral={0} onChange={(v) => { setLogShadows(v); onChange({ lift: v }); }} onReset={() => setLogShadows({ m: 0, r: 0, g: 0, b: 0 })} />
               <RadialGradingWheel title="Midtones" value={logMidtones} neutral={0} onChange={(v) => { setLogMidtones(v); onChange({ offset: v }); }} onReset={() => setLogMidtones({ m: 0, r: 0, g: 0, b: 0 })} />
               <RadialGradingWheel title="Highlights" value={logHighlights} neutral={1} onChange={(v) => { setLogHighlights(v); onChange({ gain: v }); }} onReset={() => setLogHighlights({ m: 1, r: 1, g: 1, b: 1 })} />
-              <div className="bg-[#151820] border border-[#22252e] rounded-md p-3 flex flex-col justify-center space-y-3">
+              <div className={`${theme.subPanel} p-3 flex flex-col justify-center space-y-3`}>
                 <div className="font-medium text-zinc-300">Log Tonal Ranges</div>
                 <label className="space-y-1 text-[11px] text-zinc-400">
                   <div className="flex justify-between"><span>Low Range</span><span className="font-mono tabular-nums">{logLowRange.toFixed(3)}</span></div>
@@ -335,7 +337,7 @@ export const ColourWorkspace: React.FC<{
 
           {tab === 'curves' && (
             <div className="grid grid-cols-12 gap-2.5 h-full">
-              <div className="col-span-7 bg-[#151820] border border-[#22252e] rounded-md p-2 flex flex-col justify-between">
+              <div className={`col-span-7 ${theme.subPanel} p-2 flex flex-col justify-between`}>
                 <div className="flex items-center gap-1 flex-wrap">
                   {([
                     ['curvesY', 'Custom Y'],
@@ -370,7 +372,7 @@ export const ColourWorkspace: React.FC<{
                 </svg>
               </div>
 
-              <div className="col-span-5 bg-[#151820] border border-[#22252e] rounded-md p-2.5 flex flex-col justify-between">
+              <div className={`col-span-5 ${theme.subPanel} p-2.5 flex flex-col justify-between`}>
                 <div className="space-y-1.5">
                   <div className="font-medium text-zinc-300">HSL Qualifier &amp; .CUBE LUT</div>
                   <div className="h-3 rounded" style={{ background: 'linear-gradient(to right, #ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)' }} />

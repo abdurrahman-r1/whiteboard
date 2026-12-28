@@ -1,3 +1,4 @@
+import { STUDIO_THEMES, type StudioThemeTokens } from './studioThemes';
 import { TetheredCapturePanel } from "./TetheredCapturePanel";
 import { CameraCardAndVRPanel } from "./CameraCardAndVRPanel";
 import React, { useState, useRef } from 'react';
@@ -11,8 +12,9 @@ export const LibraryPhotoAIWorkspace: React.FC<{
   selectedMedia: MediaItem | null;
   onSelectMedia: (id: string) => void;
   onUpdateProject: (label: string, fn: (p: Project) => Project) => void;
+  theme?: StudioThemeTokens;
   onAssembleFromTranscript: (segments: TranscriptSegment[]) => void;
-}> = ({ mode, project, selectedMedia, onSelectMedia, onUpdateProject, onAssembleFromTranscript }) => {
+}> = ({ mode, project, selectedMedia, onSelectMedia, onUpdateProject, theme = STUDIO_THEMES.resolve, onAssembleFromTranscript }) => {
   const [smartFilter, setSmartFilter] = useState<'all' | 'picked' | 'rated'>('all');
   const [transcript, setTranscript] = useState<TranscriptSegment[]>([]);
   const [aiPct, setAiPct] = useState<number | null>(null);
@@ -41,7 +43,7 @@ export const LibraryPhotoAIWorkspace: React.FC<{
 
   return (
     <div className="grid grid-cols-12 gap-2.5 h-full text-xs">
-      <div className="col-span-8 bg-[#14161c] border border-[#22252e] rounded p-2.5 flex flex-col gap-2">
+      <div className={`col-span-8 ${theme.subPanel} p-2.5 flex flex-col gap-2`}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <span className="font-semibold text-zinc-300 uppercase">{mode === 'photo' ? 'Photo Albums & Stills' : 'Smart Bins & Slate'}</span>
@@ -103,7 +105,7 @@ export const LibraryPhotoAIWorkspace: React.FC<{
         <CameraCardAndVRPanel />
       </div>
 
-      <div className="col-span-4 bg-[#14161c] border border-[#22252e] rounded p-2.5 flex flex-col justify-between">
+      <div className={`col-span-4 ${theme.subPanel} p-2.5 flex flex-col justify-between`}>
         <div>
           <div className="flex items-center justify-between font-semibold text-zinc-300 pb-1.5 mb-2 border-b border-[#22252e]">
             <span>Local AI Transcript Cut</span>

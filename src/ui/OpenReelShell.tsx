@@ -667,7 +667,43 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                   }}
                   className="flex-1 bg-black/95 flex items-center justify-center overflow-hidden relative p-2"
                 >
-                  <canvas ref={canvasRef} width={640} height={360} className={`max-h-full max-w-full aspect-video border ${theme.border} ${theme.radiusSm}`} />
+                  <canvas
+                    ref={canvasRef}
+                    width={640}
+                    height={360}
+                    title="Drag on preview to reposition active clip"
+                    onPointerDown={(e) => {
+                      if (annotateMode) return;
+                      const activeTr = activeTimeline.tracks.find((t) => t.type === 'video' && !t.muted && t.clips.some((c) => playhead >= c.timelineStart && playhead < c.timelineStart + clipDuration(c)));
+                      const activeClip = activeTr?.clips.find((c) => playhead >= c.timelineStart && playhead < c.timelineStart + clipDuration(c));
+                      if (!activeTr || !activeClip) return;
+                      const startX = e.clientX;
+                      const startY = e.clientY;
+                      const origX = activeClip.transform.x;
+                      const origY = activeClip.transform.y;
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const scaleXRatio = 1920 / Math.max(1, rect.width);
+                      const scaleYRatio = 1080 / Math.max(1, rect.height);
+                      const onMove = (ev: PointerEvent) => {
+                        const nx = Math.round(origX + (ev.clientX - startX) * scaleXRatio);
+                        const ny = Math.round(origY + (ev.clientY - startY) * scaleYRatio);
+                        setProject((p) => ({
+                          ...p,
+                          timelines: p.timelines.map((tl) => tl.id !== activeTimeline.id ? tl : {
+                            ...tl,
+                            tracks: tl.tracks.map((tr) => tr.id !== activeTr.id ? tr : {
+                              ...tr,
+                              clips: tr.clips.map((c) => c.id !== activeClip.id ? c : { ...c, transform: { ...c.transform, x: nx, y: ny } }),
+                            }),
+                          }),
+                        }));
+                      };
+                      const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+                      window.addEventListener('pointermove', onMove);
+                      window.addEventListener('pointerup', onUp);
+                    }}
+                    className={`max-h-full max-w-full aspect-video border ${theme.border} ${theme.radiusSm} ${annotateMode ? 'cursor-crosshair' : 'cursor-move'}`}
+                  />
                   {safeGuides && (
                     <div className="pointer-events-none absolute inset-6 border border-dashed border-sky-400/35 flex items-center justify-center">
                       <div className="w-[82%] h-[82%] border border-sky-400/25" />
@@ -748,6 +784,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                 project={project}
                 selectedMedia={selectedMedia}
                 onSelectMedia={setSelectedMediaId}
+                theme={theme}
                 onUpdateProject={runCommand}
                 onAssembleFromTranscript={(segs) => {
                   if (!selectedMedia || !segs.length) return;
@@ -796,13 +833,14 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                 onUpdateTimeline={(lbl, fn) => runCommand(lbl, (p) => ({ ...p, timelines: p.timelines.map((tl) => tl.id === activeTimeline.id ? fn(tl) : tl) }))}
               />
             )}
-            {workspace === 'colour' && <ColourWorkspace grade={activeGrade} scopes={scopes} splitScreen={splitScreen} onToggleSplitScreen={() => setSplitScreen((s) => !s)} onChange={(patch) => runCommand('Grade', (p) => ({ ...p, grades: { ...p.grades, default: { ...activeGrade, ...patch } } }))} />}
-            {workspace === 'effects' && <EffectsWorkspace nodes={project.compNodes} onChangeNodes={(compNodes) => runCommand('Nodes', (p) => ({ ...p, compNodes }))} />}
+            {workspace === 'colour' && <ColourWorkspace theme={theme} grade={activeGrade} scopes={scopes} splitScreen={splitScreen} onToggleSplitScreen={() => setSplitScreen((s) => !s)} onChange={(patch) => runCommand('Grade', (p) => ({ ...p, grades: { ...p.grades, default: { ...activeGrade, ...patch } } }))} />}
+            {workspace === 'effects' && <EffectsWorkspace theme={theme} nodes={project.compNodes} onChangeNodes={(compNodes) => runCommand('Nodes', (p) => ({ ...p, compNodes }))} />}
             {workspace === 'audio' && (
               <AudioWorkspace
                 tracks={activeTimeline.tracks}
                 buses={activeTimeline.buses}
                 lufs={lufs}
+                theme={theme}
                 onToggleTrackFlag={(tid, flag) => runCommand('Track Flag', (p) => ({ ...p, timelines: p.timelines.map((tl) => tl.id === activeTimeline.id ? { ...tl, tracks: tl.tracks.map((tr) => tr.id === tid ? { ...tr, [flag]: !tr[flag] } : tr) } : tl) }))}
               />
             )}

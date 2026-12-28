@@ -25,24 +25,23 @@ export const DEFAULT_SHORTCUTS: Record<string, ShortcutConfig> = {
   sticky: { key: 's', enabled: true, label: 'Sticky Note' },
   text: { key: 't', enabled: true, label: 'Body Text' },
   eyedropper: { key: 'i', enabled: true, label: 'Eyedropper' },
-  titleBig: { key: '1', enabled: true, label: 'Big Title' },
-  titleMed: { key: '2', enabled: true, label: 'Medium Title' },
-  textBody: { key: '3', enabled: true, label: 'Normal Text Preset' },
-  table: { key: 'b', enabled: true, label: 'Insert Table' },
-  chart: { key: 'n', enabled: true, label: 'Insert Chart' },
-  gallery: { key: 'g', enabled: true, label: 'Saved Canvases Gallery' },
-  video: { key: 'm', enabled: true, label: 'Timeline Studio' },
-  layers: { key: 'y', enabled: true, label: 'Toggle Layers Drawer' },
-  ai: { key: 'a', enabled: true, label: 'Toggle AI Copilot' },
   snap: { key: 'x', enabled: true, label: 'Toggle Snap to Grid' },
-  grid: { key: 'q', enabled: true, label: 'Cycle Grid Mode' },
-  paper: { key: 'd', enabled: true, label: 'Cycle Paper Theme' },
-  rotateCw: { key: 'r', enabled: true, label: 'Rotate +90°' },
-  rotateCcw: { key: 'w', enabled: true, label: 'Rotate -90°' },
-  flipH: { key: 'o', enabled: true, label: 'Flip Horizontal' },
-  flipV: { key: 'u', enabled: true, label: 'Flip Vertical' },
-  undo: { key: 'z', enabled: true, label: 'Undo' },
-  saveJson: { key: 'j', enabled: true, label: 'Save Project (.json)' },
+  paper: { key: 'alt+b', enabled: true, label: 'Change Background Colour' },
+  grid: { key: 'alt+g', enabled: true, label: 'Cycle Grid Mode' },
+  table: { key: 'alt+t', enabled: true, label: 'Insert Table' },
+  chart: { key: 'alt+c', enabled: true, label: 'Insert Chart' },
+  layers: { key: 'alt+l', enabled: true, label: 'Toggle Layers Drawer' },
+  ai: { key: 'alt+a', enabled: true, label: 'Toggle AI Copilot' },
+  gallery: { key: 'alt+s', enabled: true, label: 'Saved Canvases Gallery' },
+  video: { key: 'alt+v', enabled: true, label: 'Open Video Studio' },
+  titleBig: { key: 'alt+1', enabled: true, label: 'Big Title' },
+  titleMed: { key: 'alt+2', enabled: true, label: 'Medium Title' },
+  textBody: { key: 'alt+3', enabled: true, label: 'Normal Text Preset' },
+  rotateCw: { key: 'alt+r', enabled: true, label: 'Rotate +90°' },
+  rotateCcw: { key: 'alt+q', enabled: true, label: 'Rotate -90°' },
+  flipH: { key: 'alt+h', enabled: true, label: 'Flip Horizontal' },
+  flipV: { key: 'alt+u', enabled: true, label: 'Flip Vertical' },
+  saveJson: { key: 'ctrl+s', enabled: true, label: 'Save Project (.json)' },
 };
 
 export const UI_THEMES: Record<PaperTheme, { panel: string; card: string; sub: string; text: string; muted: string; border: string }> = {
@@ -52,7 +51,7 @@ export const UI_THEMES: Record<PaperTheme, { panel: string; card: string; sub: s
   dark: { panel: 'bg-[#161618]/95 shadow-[0_10px_34px_rgba(0,0,0,0.55)]', card: 'bg-[#202024]', sub: 'bg-[#101012]', text: 'text-[#f4f4f6]', muted: 'text-[#9898a2]', border: 'border-[#2c2c32]' },
 };
 
-const KEYS_STORAGE = 'whiteboard-keys-v5';
+const KEYS_STORAGE = 'whiteboard-keys-v6';
 const loadKeys = (): Record<string, ShortcutConfig> => {
   try {
     const raw = JSON.parse(localStorage.getItem(KEYS_STORAGE) || 'null');
@@ -61,7 +60,7 @@ const loadKeys = (): Record<string, ShortcutConfig> => {
     const used = new Set<string>();
     for (const k of Object.keys(DEFAULT_SHORTCUTS)) {
       const candidate = { ...DEFAULT_SHORTCUTS[k], ...(raw[k] || {}) };
-      const norm = String(candidate.key || DEFAULT_SHORTCUTS[k].key).trim().toLowerCase().slice(0, 1);
+      const norm = String(candidate.key || DEFAULT_SHORTCUTS[k].key).trim().toLowerCase().slice(0, 16);
       if (!norm || used.has(norm)) {
         out[k] = { ...DEFAULT_SHORTCUTS[k] };
         used.add(DEFAULT_SHORTCUTS[k].key);
@@ -285,7 +284,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     return { tool: 'text', font: 'sans', fontSize: 20, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.35 };
   }),
   setShortcutKey: (tool, key) => {
-    const k = key.trim().toLowerCase().slice(0, 1);
+    const k = key.trim().toLowerCase().slice(0, 16);
     if (!k) return false;
     const current = get().shortcuts;
     if (Object.entries(current).some(([id, cfg]) => id !== tool && cfg.key.trim().toLowerCase() === k)) return false;

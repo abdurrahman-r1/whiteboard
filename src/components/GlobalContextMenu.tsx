@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useBoardStore } from '../store/useBoardStore';
+import { useStudioTheme } from '../ui/studioThemes';
 import { resolveContextMenu, type ContextMenuItem, type ContextMenuPayload } from '../utils/contextMenuBus';
 
 export const GlobalContextMenu: React.FC<{
@@ -7,6 +8,7 @@ export const GlobalContextMenu: React.FC<{
   onSwitchMode: (next: 'studio' | 'whiteboard') => void;
 }> = ({ mode, onSwitchMode }) => {
   const [menu, setMenu] = useState<ContextMenuPayload | null>(null);
+  const { theme } = useStudioTheme();
 
   useEffect(() => {
     const onContextMenu = (e: MouseEvent) => {
@@ -143,9 +145,9 @@ export const GlobalContextMenu: React.FC<{
       style={{ left, top }}
       onPointerDown={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
-      className="fixed z-[100] w-54 bg-[#14161c]/98 text-zinc-200 border border-[#2a2f3d] shadow-[0_14px_38px_rgba(0,0,0,0.65)] backdrop-blur-xl py-1 text-[11px] select-none"
+      className={`fixed z-[100] w-56 ${theme.wbDock} border backdrop-blur-xl py-1 text-[11px] select-none`}
     >
-      <div className="px-3 py-1 text-[9px] font-mono uppercase tracking-wider text-amber-400/90 border-b border-[#22252e] mb-0.5">
+      <div className={`px-3 py-1 text-[9px] font-mono uppercase tracking-wider ${theme.accentText} border-b ${theme.border} mb-0.5`}>
         {menu.title}
       </div>
       {menu.items.map((item) => (

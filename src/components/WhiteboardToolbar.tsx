@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   ArrowRight, Circle, Diamond, Eraser, FolderKanban, Frame, Hand,
-  Grid3X3, Highlighter, Keyboard, Layers, Minus, MousePointer2,
+  Grid3X3, Magnet, Highlighter, Keyboard, Layers, Minus, MousePointer2,
   PaintBucket, PenTool, Plus, Redo2, Sparkles, Square, Star,
   Pipette, StickyNote, Triangle, Type, Undo2, Video, PanelLeft, PanelBottom, Compass
 } from 'lucide-react';
@@ -196,9 +196,9 @@ export const WhiteboardToolbar: React.FC<{
         <input type="range" min={1} max={24} value={s.strokeWidth} onChange={(e) => s.set({ strokeWidth: Number(e.target.value) })} title="Stroke width" className="w-16 accent-[#d97757]" />
         <div className={`h-5 border-l ${th.border}`} />
 
-        <div className="flex items-center gap-1" title="Canvas Background Colour">
+        <div className="flex items-center gap-1" title={`Canvas Background (${s.shortcuts.paper?.key || 'Alt+B'})`}>
           {PAPER_SWATCHES.map((sw) => (
-            <button key={sw.id} onClick={() => s.set({ paper: sw.id })} title={'Background: ' + sw.label} style={{ backgroundColor: sw.bg }} className={`w-4 h-4 rounded-full border ${s.paper === sw.id ? 'ring-2 ring-sky-400 border-white' : 'border-stone-400/50'}`} />
+            <button key={sw.id} onClick={() => s.set({ paper: sw.id })} title={`${sw.label} (${s.shortcuts.paper?.key || 'Alt+B'})`} style={{ backgroundColor: sw.bg }} className={`w-4 h-4 rounded-full border ${s.paper === sw.id ? 'ring-2 ring-sky-400 border-white' : 'border-stone-400/50'}`} />
           ))}
         </div>
 
@@ -207,6 +207,7 @@ export const WhiteboardToolbar: React.FC<{
         <button onClick={() => s.set({ camera: { x: 0, y: 0, zoom: 1 } })} className="w-10 text-center text-[10px] font-mono">{Math.round(s.camera.zoom * 100)}%</button>
         <TipBtn label="Zoom in" onClick={() => setZoom(1.25)} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Plus size={14} /></TipBtn>
         <TipBtn label="Cycle grid" onClick={s.cycleGrid} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Grid3X3 size={14} /></TipBtn>
+        <TipBtn label="Snap to grid" shortcut={s.shortcuts.snap?.key} onClick={() => s.set({ snapToGrid: !s.snapToGrid })} className={`p-1.5 rounded-lg transition-colors ${s.snapToGrid ? st.wbActive : st.wbBtn}`}><Magnet size={14} /></TipBtn>
         <TipBtn label="Insert table" onClick={() => s.set({ insertModal: 'table' })} className={`px-1.5 py-1 rounded-lg ${st.wbBtn} text-[11px]`}>Table</TipBtn>
         <TipBtn label="Insert chart" onClick={() => s.set({ insertModal: 'chart' })} className={`px-1.5 py-1 rounded-lg ${st.wbBtn} text-[11px]`}>Chart</TipBtn>
       </div>

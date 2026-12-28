@@ -318,8 +318,10 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
       else if (e.shiftKey && e.code === 'Digit1') { e.preventDefault(); zoomToFit(); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && st.selectedIds.length) { e.preventDefault(); st.removeElements(st.selectedIds); }
       else if (e.code === 'Space' && !e.repeat) setSpace(true);
-      else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
-        const match = Object.entries(st.shortcuts).find(([, cfg]) => cfg.enabled && cfg.key.toLowerCase() === k);
+      else if (!['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) {
+        const mods = [e.ctrlKey || e.metaKey ? 'ctrl' : '', e.altKey ? 'alt' : '', e.shiftKey ? 'shift' : ''].filter(Boolean);
+        const combo = [...mods, k].join('+');
+        const match = Object.entries(st.shortcuts).find(([, cfg]) => cfg.enabled && cfg.key.toLowerCase() === combo);
         if (!match) return;
         e.preventDefault();
         const id = match[0];
@@ -328,6 +330,12 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
         else if (id === 'paper') st.cyclePaper();
         else if (id === 'layers') st.set({ layersOpen: !st.layersOpen });
         else if (id === 'ai') st.set({ aiOpen: !st.aiOpen });
+        else if (id === 'gallery') st.set({ galleryOpen: !st.galleryOpen });
+        else if (id === 'video') onSwitchToStudio?.();
+        else if (id === 'rotateCw') st.rotateSelected(90);
+        else if (id === 'rotateCcw') st.rotateSelected(-90);
+        else if (id === 'flipH') st.flipSelected('x');
+        else if (id === 'flipV') st.flipSelected('y');
         else if (id === 'table') st.set({ insertModal: st.insertModal === 'table' ? 'none' : 'table' });
         else if (id === 'chart') st.set({ insertModal: st.insertModal === 'chart' ? 'none' : 'chart' });
         else if (id === 'titleBig') st.applyTextPreset('big');
@@ -753,7 +761,7 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
         if (pred.shape !== 'none' && pred.confidence >= 0.72) {
           const b = getBounds(last);
           const tidied = pred.shape === 'arrow'
-            ? { ...last, type: 'arrow' as const, x: last.points[0][0], y: last.points[0][1], width: last.points[last.points.length - 1][0] - last.points[0][0], height: last.points[last.points.length - 1][1] - last.points[0][1], points: undefined }
+            ? { ...last, isStraightLine: true, points: [last.points[0], last.points[last.points.length - 1]] }
             : { ...last, type: pred.shape, x: b.x + 6, y: b.y + 6, width: Math.max(18, b.w - 12), height: Math.max(18, b.h - 12), points: undefined };
           getStrokeBackpropNet().train(last.points, pred.shape, 0.025);
           s.updateLast(() => tidied);

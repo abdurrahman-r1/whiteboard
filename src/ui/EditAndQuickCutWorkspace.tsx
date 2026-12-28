@@ -351,13 +351,35 @@ export const EditAndQuickCutWorkspace: React.FC<{
         )}
 
         <div
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            const px = Math.max(0, e.clientX - r.left - 80);
-            onSeek(Math.round(px / timelineScale));
+          onPointerDown={(e) => {
+            const el = e.currentTarget;
+            const updateSeek = (ev: PointerEvent | React.PointerEvent) => {
+              const r = el.getBoundingClientRect();
+              const px = Math.max(0, ev.clientX - r.left - 80);
+              onSeek(Math.round(px / timelineScale));
+            };
+            updateSeek(e);
+            const onMove = (ev: PointerEvent) => updateSeek(ev);
+            const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
           }}
-          className="h-6 bg-[#0d0e12] border border-[#22252e] flex items-center cursor-ew-resize relative overflow-hidden"
+          className={`h-6 bg-black/50 border ${theme.border} ${theme.radiusSm} flex items-center cursor-ew-resize relative overflow-hidden select-none`}
         >
+          <div className="w-20 shrink-0 px-2 text-[9px] font-mono text-zinc-500 border-r border-white/10">TIMECODE</div>
+          <div className="flex-1 h-full relative">
+            {Array.from({ length: 36 }).map((_, idx) => {
+              const frameTick = idx * 30;
+              return (
+                <div key={idx} style={{ left: frameTick * timelineScale }} className="absolute top-0 bottom-0 border-l border-white/10 pl-1 flex items-center text-[9px] font-mono text-zinc-500 pointer-events-none">
+                  {idx % 2 === 0 ? `${idx}s` : ''}
+                </div>
+              );
+            })}
+            <div style={{ left: playhead * timelineScale }} className={`absolute top-0 bottom-0 w-0.5 ${theme.playhead} ${theme.playheadGlow} pointer-events-none`}>
+              <div className={`-ml-1.5 w-3.5 h-2 ${theme.playhead} rounded-b-sm`} />
+            </div>
+          </div>
           <div className="w-20 px-2 font-mono text-[10px] text-stone-400 border-r border-[#252832]">{formatTimecode(playhead, project.settings.frameRate)}</div>
           <div className="flex-1 h-full relative">
             {timeline.markers.map((m) => (

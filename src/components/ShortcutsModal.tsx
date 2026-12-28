@@ -28,9 +28,11 @@ export const ShortcutsModal: React.FC = () => {
         return;
       }
 
-      if (listening && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (listening && !['Control', 'Shift', 'Alt', 'Meta'].includes(e.key) && e.key.length === 1) {
+        const mods = [e.ctrlKey || e.metaKey ? 'ctrl' : '', e.altKey ? 'alt' : '', e.shiftKey ? 'shift' : ''].filter(Boolean);
+        const combo = [...mods, e.key.trim().toLowerCase()].join('+');
         e.preventDefault();
-        const k = e.key.trim().toLowerCase();
+        const k = combo;
         if (!k) return;
         const ok = s.setShortcutKey(listening, k);
         if (!ok) {
@@ -90,7 +92,7 @@ export const ShortcutsModal: React.FC = () => {
                       isRebinding ? 'bg-[#d97757] text-white border-[#d97757] animate-pulse' : `${th.sub} ${th.text} ${th.border}`
                     }`}
                   >
-                    {isRebinding ? '...' : cfg.key}
+                    {isRebinding ? '...' : cfg.key.replace(/\+/g, ' + ')}
                   </button>
                   <button
                     type="button"

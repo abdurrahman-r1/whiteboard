@@ -1,11 +1,13 @@
+import { STUDIO_THEMES, type StudioThemeTokens } from './studioThemes';
 import React, { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { type CompNode } from '../core/types';
 
 export const EffectsWorkspace: React.FC<{
   nodes: CompNode[];
+  theme?: StudioThemeTokens;
   onChangeNodes: (next: CompNode[]) => void;
-}> = ({ nodes, onChangeNodes }) => {
+}> = ({ nodes, theme = STUDIO_THEMES.resolve, onChangeNodes }) => {
   const [selectedId, setSelectedId] = useState<string>(nodes[0]?.id || 'n-in');
   const [exprInput, setExprInput] = useState('Math.sin(frame * 0.1) * 10');
   const [exprPreview, setExprPreview] = useState<string>('0.00');
@@ -108,7 +110,7 @@ export const EffectsWorkspace: React.FC<{
         ))}
       </div>
 
-      <div className="col-span-4 bg-[#14161c] border border-[#22252e] rounded p-2.5 flex flex-col justify-between text-xs">
+      <div className={`col-span-4 ${theme.subPanel} p-2.5 flex flex-col justify-between text-xs`}>
         <div>
           <div className="flex justify-between items-center font-semibold text-zinc-300 pb-1 mb-1.5 border-b border-[#22252e]">
             <span>{selected?.label || 'Node Inspector'}</span>

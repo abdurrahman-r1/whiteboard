@@ -1,3 +1,4 @@
+import { STUDIO_THEMES, type StudioThemeTokens } from './studioThemes';
 import { AudioPluginRack } from "./AudioPluginRack";
 import { SurroundAndParticlesPanel } from "./SurroundAndParticlesPanel";
 import { AudioSampleAndADR } from "./AudioSampleAndADR";
@@ -19,8 +20,9 @@ export const AudioWorkspace: React.FC<{
   tracks: Track[];
   buses: AudioBus[];
   lufs: number;
+  theme?: StudioThemeTokens;
   onToggleTrackFlag: (trackId: string, flag: 'muted' | 'solo' | 'armed') => void;
-}> = ({ tracks, buses, lufs, onToggleTrackFlag }) => {
+}> = ({ tracks, buses, lufs, theme = STUDIO_THEMES.resolve, onToggleTrackFlag }) => {
   const [eqGains, setEqGains] = useState<number[]>([0, 0, 0, 0, 0, 0]);
   const [faders, setFaders] = useState<Record<string, number>>({});
   const [pans, setPans] = useState<Record<string, number>>({});
@@ -89,7 +91,7 @@ export const AudioWorkspace: React.FC<{
         })}
       </div>
 
-      <div className="col-span-4 bg-[#14161c] border border-[#22252e] rounded p-2 flex flex-col justify-between">
+      <div className={`col-span-4 ${theme.subPanel} p-2 flex flex-col justify-between`}>
         <div className="font-semibold text-zinc-300">6-Band Parametric EQ & Foley Pads</div>
         <div className="grid grid-cols-6 gap-1 items-end py-1">
           {EQ_BANDS.map((band, idx) => (
@@ -109,7 +111,7 @@ export const AudioWorkspace: React.FC<{
         </div>
       </div>
 
-      <div className="col-span-3 bg-[#14161c] border border-[#22252e] rounded p-2 flex flex-col justify-between">
+      <div className={`col-span-3 ${theme.subPanel} p-2 flex flex-col justify-between`}>
         <div>
           <div className="font-semibold text-zinc-300">Master Bus & Loudness</div>
           <div className="mt-1 font-mono tabular-nums text-emerald-400 text-[11px]">{lufs.toFixed(1)} LUFS (BS.1770)</div>

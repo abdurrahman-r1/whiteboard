@@ -31,7 +31,7 @@ export const LayersPanel: React.FC = () => {
   const keyCap = (id: string) => (s.shortcuts[id]?.enabled ? s.shortcuts[id].key : undefined);
 
   return (
-    <div className="fixed top-4 right-4 z-20 flex flex-col items-end gap-2">
+    <div className="fixed top-4 right-3 z-30 flex flex-col items-end gap-2">
       <div className="flex items-center gap-1.5">
         <div className="relative group/tip inline-flex">
           <button

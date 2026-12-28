@@ -586,14 +586,14 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const meterFillPct = Math.min(100, Math.max(4, ((lufs + 60) / 60) * 100));
 
   return (
-    <div className={`w-full min-h-[100dvh] h-[100dvh] flex flex-col ${theme.appBg} font-sans select-none overflow-hidden`}>
+    <div className={`w-full min-h-[100dvh] lg:h-[100dvh] flex flex-col ${theme.appBg} font-sans select-none overflow-y-auto lg:overflow-hidden`}>
       <video ref={videoRef} onLoadedData={() => setRenderTick((t) => t + 1)} onSeeked={() => setRenderTick((t) => t + 1)} className="hidden" playsInline />
 
-      <header className={`${theme.header} flex items-center justify-between gap-2 text-[11px] shrink-0 overflow-x-auto no-scrollbar`}>
+      <header className={`${theme.header} flex items-center flex-wrap justify-between gap-1.5 px-2.5 py-1.5 text-[11px] shrink-0`}>
         <div className="flex items-center gap-2.5">
           <button
             onClick={() => setMobileMediaOpen((v) => !v)}
-            className={`lg:hidden ${theme.btn} flex items-center gap-1 shrink-0`}
+            className={`xl:hidden ${theme.btn} flex items-center gap-1 shrink-0`}
             title="Toggle Media Pool Drawer"
           >
             <FolderOpen className={`w-3.5 h-3.5 ${theme.accentText}`} />
@@ -685,7 +685,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
       )}
 
       <div className={`flex-1 flex min-h-0 overflow-hidden ${theme.bodyGap}`}>
-        <aside className={`${mobileMediaOpen ? 'fixed inset-y-9 left-0 z-40 w-64 shadow-2xl' : 'hidden'} lg:static lg:flex lg:w-60 ${theme.panel} border-r flex-col text-xs shrink-0 overflow-hidden`}>
+        <aside className={`${mobileMediaOpen ? 'fixed inset-y-9 left-0 z-40 w-64 shadow-2xl' : 'hidden'} xl:static xl:flex xl:w-60 ${theme.panel} border-r flex-col text-xs shrink-0 overflow-hidden`}>
           <div className={`${theme.panelHeader} flex items-center justify-between`}>
             <span className="font-semibold tracking-wider uppercase text-[10px] text-zinc-300 flex items-center gap-1.5"><FolderOpen className={`w-3 h-3 ${theme.accentText}`} /> Media Pool</span>
             <label className={`${theme.btn} text-[10px] font-medium cursor-pointer`}>
@@ -709,7 +709,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
         </aside>
         <section className={`flex-1 flex flex-col min-w-0 ${themeId === 'capcut' ? 'gap-1.5' : ''}`}>
           <div className={`flex-1 flex min-h-0 overflow-hidden ${themeId === 'capcut' ? theme.panel : 'bg-[#08090c]'}`}>
-            <div className={dualViewer ? `flex-1 grid grid-cols-1 lg:grid-cols-2 divide-x ${themeId === 'capcut' ? 'divide-white/[0.07]' : 'divide-[#22252d]'} min-h-0` : 'flex-1 flex flex-col min-h-0'}>
+            <div className={dualViewer ? `flex-1 grid grid-cols-1 xl:grid-cols-2 divide-y xl:divide-y-0 xl:divide-x ${themeId === 'capcut' ? 'divide-white/[0.07]' : 'divide-[#22252d]'} min-h-0` : 'flex-1 flex flex-col min-h-0'}>
               {dualViewer && (
               <div className="flex flex-col min-h-0">
                 <div className={`${theme.panelHeader} flex justify-between items-center text-[10px] font-mono text-zinc-400`}>

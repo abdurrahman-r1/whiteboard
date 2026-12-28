@@ -24,7 +24,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
   onUpdateTimeline: (label: string, updater: (tl: Timeline) => Timeline) => void;
 }> = ({ project, timeline, playhead, trimMode, isQuickCut, theme = STUDIO_THEMES.resolve, onSeek, onUpdateTimeline }) => {
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
-  const [inspectorOpen, setInspectorOpen] = useState(() => typeof window !== 'undefined' ? window.innerWidth >= 1024 : true);
+  const [inspectorOpen, setInspectorOpen] = useState(() => typeof window !== 'undefined' ? window.innerWidth >= 1280 : true);
   const [maxShotFrames, setMaxShotFrames] = useState(180);
   const [minJumpFrames, setMinJumpFrames] = useState(18);
   const [multicamOpen, setMulticamOpen] = useState(false);
@@ -374,8 +374,8 @@ export const EditAndQuickCutWorkspace: React.FC<{
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 h-full text-xs">
-      <div data-ctx-zone="timeline-area" className="${inspectorOpen ? '${inspectorOpen ? 'lg:col-span-9' : 'lg:col-span-12'}' : 'lg:col-span-12'} flex flex-col gap-1.5 min-h-[210px]">
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-2 h-full min-h-0 text-xs overflow-y-auto xl:overflow-hidden">
+      <div data-ctx-zone="timeline-area" className={`${inspectorOpen ? "xl:col-span-9" : "xl:col-span-12"} flex flex-col gap-1.5 min-h-[240px] min-w-0`}>
         <div className={`flex flex-wrap items-center justify-between gap-2 ${theme.subPanel} px-2.5 py-1.5`}>
           <div className="flex items-center gap-1.5">
             <button onClick={() => onUpdateTimeline("Blade Split", (tl) => ({
@@ -1146,7 +1146,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
       </div>
 
       {inspectorOpen && (
-      <div className={`lg:col-span-3 ${theme.subPanel} p-2.5 overflow-y-auto space-y-2.5`}>
+      <div className={`xl:col-span-3 ${theme.subPanel} p-2.5 overflow-y-auto space-y-2.5 max-h-[42dvh] xl:max-h-none min-w-0`}>
         <div className="font-semibold text-stone-300 border-b border-[#252934] pb-1 flex items-center justify-between">
           <span className="uppercase tracking-wider text-[10px] ${theme.accentText}">Inspector</span>
           <Sparkles className="w-3.5 h-3.5 ${theme.accentText}" />

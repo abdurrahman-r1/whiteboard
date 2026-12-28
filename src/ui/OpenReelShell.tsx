@@ -17,6 +17,7 @@ import { renderTimelineToWebM } from '../engine/videoExporter';
 import { defaultLocalAIService } from '../ai/aiPipeline';
 import { EditAndQuickCutWorkspace } from './EditAndQuickCutWorkspace';
 import { registerContextMenuResolver } from '../utils/contextMenuBus';
+import { useStudioTheme } from './studioThemes';
 
 const ColourWorkspace = React.lazy(() => import('./ColourWorkspace').then((m) => ({ default: m.ColourWorkspace })));
 const EffectsWorkspace = React.lazy(() => import('./EffectsWorkspace').then((m) => ({ default: m.EffectsWorkspace })));
@@ -25,6 +26,7 @@ const LibraryPhotoAIWorkspace = React.lazy(() => import('./LibraryPhotoAIWorkspa
 
 export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({ onSwitchToWhiteboard }) => {
   const historyRef = useRef(new CommandHistory());
+  const { themeId, toggleTheme, theme } = useStudioTheme();
   const [project, setProject] = useState<Project>(() => loadProjectSnapshot() || createInitialProject());
   const [workspace, setWorkspace] = useState<WorkspaceId>('edit');
   const [playhead, setPlayhead] = useState(0);
@@ -517,41 +519,45 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const meterFillPct = Math.min(100, Math.max(4, ((lufs + 60) / 60) * 100));
 
   return (
-    <div className="min-w-[1280px] h-screen flex flex-col bg-[#0c0d10] text-zinc-200 font-sans select-none overflow-hidden">
+    <div className={`min-w-[1280px] h-screen flex flex-col ${theme.appBg} font-sans select-none overflow-hidden`}>
       <video ref={videoRef} onLoadedData={() => setRenderTick((t) => t + 1)} onSeeked={() => setRenderTick((t) => t + 1)} className="hidden" playsInline />
 
-      <header className="h-10 px-3.5 bg-[#12141a] border-b border-[#22252e] flex items-center justify-between text-[11px] shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 pr-3 border-r border-[#22252e]">
-            <span className="w-2 h-2 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)]" />
+      <header className={`${theme.header} flex items-center justify-between text-[11px] shrink-0`}>
+        <div className="flex items-center gap-2.5">
+          <div className={`flex items-center gap-2 pr-2.5 border-r ${theme.border}`}>
+            <span className={`w-2 h-2 rounded-full ${themeId === 'capcut' ? 'bg-[#00e5ff] shadow-[0_0_8px_rgba(0,229,255,0.7)]' : 'bg-sky-400'}`} />
             <span className="font-semibold tracking-[0.14em] text-zinc-100">OPENREEL</span>
-            <span className="text-[10px] font-mono text-zinc-500">PRO</span>
+            <span className={`text-[9px] font-mono px-1 py-0.2 ${theme.radiusSm} bg-white/[0.05] text-zinc-400`}>STUDIO</span>
           </div>
-          <div className="flex items-center gap-0.5 bg-[#0a0b0e] p-0.5 rounded-md border border-[#22252e]">
+          <div className={`flex items-center gap-0.5 ${theme.pillGroup}`}>
             {project.timelines.map((tl) => (
-              <button key={tl.id} onClick={() => setProject({ ...project, activeTimelineId: tl.id })} className={tl.id === activeTimeline.id ? 'px-2.5 py-0.5 rounded bg-[#1e222d] text-amber-400 font-medium transition-colors' : 'px-2.5 py-0.5 rounded text-zinc-400 hover:text-zinc-200 transition-colors'}>{tl.name}</button>
+              <button key={tl.id} onClick={() => setProject({ ...project, activeTimelineId: tl.id })} className={tl.id === activeTimeline.id ? `px-2.5 py-0.5 ${theme.radiusSm} bg-white/[0.08] ${theme.accentText} font-medium transition-colors` : `px-2.5 py-0.5 ${theme.radiusSm} text-zinc-400 hover:text-zinc-200 transition-colors`}>{tl.name}</button>
             ))}
             <button onClick={() => {
               const nid = 'tl-' + Date.now();
               const clone = { ...activeTimeline, id: nid, name: 'Sequence ' + (project.timelines.length + 1), tracks: activeTimeline.tracks.map(t => ({ ...t, clips: [] })) };
               runCommand('New Timeline', (p) => ({ ...p, timelines: [...p.timelines, clone], activeTimelineId: nid }));
-            }} className="px-2 py-0.5 rounded text-zinc-400 hover:text-zinc-100 transition-colors" title="New Sequence">+</button>
+            }} className={`px-2 py-0.5 ${theme.radiusSm} text-zinc-400 hover:text-zinc-100 transition-colors`} title="New Sequence">+</button>
           </div>
-          <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#0a0b0e] border border-[#22252e] font-mono tabular-nums">
-            <span className="text-amber-400 font-semibold tracking-tight">{formatTimecode(playhead, project.settings.frameRate)}</span>
-            <span className="text-zinc-700">/</span>
-            <span className="text-zinc-400 text-[10px]">{shuttleSpeed === 0 ? 'PAUSED' : `${shuttleSpeed}x`}</span>
+          <div className={`flex items-center gap-2 px-2.5 py-0.5 ${theme.pillGroup} font-mono tabular-nums`}>
+            <span className={`${theme.accentText} font-semibold tracking-tight`}>{formatTimecode(playhead, project.settings.frameRate)}</span>
+            <span className="text-zinc-700">|</span>
+            <span className="text-zinc-400 text-[10px]">{shuttleSpeed === 0 ? 'STOP' : `${shuttleSpeed}x`}</span>
           </div>
         </div>
         <div className="flex items-center gap-1.5">
-          <button onClick={() => setDualViewer((v) => !v)} className={dualViewer ? 'px-2.5 py-1 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30 transition-colors' : 'px-2.5 py-1 rounded-md bg-[#1a1d24] hover:bg-[#232731] text-zinc-300 transition-colors'} title="Toggle Source + Program Dual Viewers">
-            {dualViewer ? '2-Up View' : '1-Up View'}
-          </button>
-          <div className="flex items-center bg-[#1a1d24] rounded-md p-0.5">
-            <button onClick={() => setProject((p) => historyRef.current.undo(p))} disabled={!historyRef.current.canUndo()} className="p-1 rounded hover:bg-[#262b36] disabled:opacity-30 transition-colors" title="Undo (Ctrl+Z)"><Undo2 className="w-3.5 h-3.5" /></button>
-            <button onClick={() => setProject((p) => historyRef.current.redo(p))} disabled={!historyRef.current.canRedo()} className="p-1 rounded hover:bg-[#262b36] disabled:opacity-30 transition-colors" title="Redo (Ctrl+Shift+Z)"><Redo2 className="w-3.5 h-3.5" /></button>
+          <div className={`flex items-center ${theme.pillGroup}`} title="Switch Studio UI Theme">
+            <button onClick={() => themeId !== 'resolve' && toggleTheme()} className={themeId === 'resolve' ? `px-2 py-0.5 ${theme.radiusSm} bg-sky-500/20 text-sky-300 font-medium text-[10px]` : `px-2 py-0.5 ${theme.radiusSm} text-zinc-500 hover:text-zinc-300 text-[10px]`}>Resolve</button>
+            <button onClick={() => themeId !== 'capcut' && toggleTheme()} className={themeId === 'capcut' ? `px-2 py-0.5 ${theme.radiusSm} bg-[#00e5ff]/20 text-[#00e5ff] font-medium text-[10px]` : `px-2 py-0.5 ${theme.radiusSm} text-zinc-500 hover:text-zinc-300 text-[10px]`}>CapCut</button>
           </div>
-          <button onClick={() => saveProjectSnapshot(project)} className="px-2.5 py-1 rounded-md bg-[#1a1d24] hover:bg-[#232731] text-zinc-300 transition-colors">Save</button>
+          <button onClick={() => setDualViewer((v) => !v)} className={dualViewer ? theme.btnActive : theme.btn} title="Toggle Source + Program Dual Viewers">
+            {dualViewer ? '2-Up' : '1-Up'}
+          </button>
+          <div className={`flex items-center ${theme.pillGroup}`}>
+            <button onClick={() => setProject((p) => historyRef.current.undo(p))} disabled={!historyRef.current.canUndo()} className={`p-1 ${theme.radiusSm} hover:bg-white/[0.08] disabled:opacity-30 transition-colors`} title="Undo (Ctrl+Z)"><Undo2 className="w-3.5 h-3.5" /></button>
+            <button onClick={() => setProject((p) => historyRef.current.redo(p))} disabled={!historyRef.current.canRedo()} className={`p-1 ${theme.radiusSm} hover:bg-white/[0.08] disabled:opacity-30 transition-colors`} title="Redo (Ctrl+Shift+Z)"><Redo2 className="w-3.5 h-3.5" /></button>
+          </div>
+          <button onClick={() => saveProjectSnapshot(project)} className={theme.btn}>Save</button>
           <button onClick={() => {
             const fresh = createInitialProject();
             runCommand("Reset All Edits", (p) => ({
@@ -563,12 +569,12 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
             }));
             setPlayhead(0);
             setShuttleSpeed(0);
-          }} className="px-2.5 py-1 rounded-md bg-[#1a1d24] hover:bg-rose-950/60 text-zinc-300 hover:text-rose-300 transition-colors" title="Reset Edits (keeps Media Pool)">Reset</button>
-          <button onClick={() => setShortcutsOpen((v) => !v)} className="px-2.5 py-1 rounded-md bg-[#1a1d24] hover:bg-[#232731] text-zinc-300 transition-colors">Keys</button>
+          }} className={`${theme.btn} hover:text-rose-300`} title="Reset Edits (keeps Media Pool)">Reset</button>
+          <button onClick={() => setShortcutsOpen((v) => !v)} className={theme.btn}>Keys</button>
           {onSwitchToWhiteboard && (
-            <button onClick={onSwitchToWhiteboard} className="px-2.5 py-1 rounded-md bg-[#1e222b] hover:bg-[#282d38] text-zinc-200 transition-colors">Whiteboard</button>
+            <button onClick={onSwitchToWhiteboard} className={theme.btn}>Whiteboard</button>
           )}
-          <button onClick={() => setWorkspace('export')} className="px-3 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold shadow-sm transition-colors">Deliver</button>
+          <button onClick={() => setWorkspace('export')} className={theme.primaryBtn}>Export</button>
         </div>
       </header>
       {shortcutsOpen && (
@@ -592,66 +598,65 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
         </div>
       )}
 
-      <div className="flex-1 flex min-h-0 overflow-hidden">
-        <aside className="w-60 bg-[#121419] border-r border-[#22252e] flex flex-col text-xs shrink-0">
-          <div className="h-7 px-2.5 bg-[#161920] border-b border-[#22252e] flex items-center justify-between">
-            <span className="font-semibold tracking-wider uppercase text-[10px] text-zinc-300 flex items-center gap-1.5"><FolderOpen className="w-3 h-3 text-amber-400" /> Media Pool</span>
-            <label className="px-2 py-0.5 bg-[#232733] hover:bg-[#2d3240] text-zinc-200 text-[10px] font-medium cursor-pointer">
+      <div className={`flex-1 flex min-h-0 overflow-hidden ${theme.bodyGap}`}>
+        <aside className={`w-60 ${theme.panel} border-r flex flex-col text-xs shrink-0 overflow-hidden`}>
+          <div className={`${theme.panelHeader} flex items-center justify-between`}>
+            <span className="font-semibold tracking-wider uppercase text-[10px] text-zinc-300 flex items-center gap-1.5"><FolderOpen className={`w-3 h-3 ${theme.accentText}`} /> Media Pool</span>
+            <label className={`${theme.btn} text-[10px] font-medium cursor-pointer`}>
               + Import <input type="file" multiple className="hidden" onChange={(e) => handleFileImport(e.target.files)} />
             </label>
           </div>
-          <div className="p-2 border-b border-[#1e212a]">
-            <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Filter clips, tags, codec..." className="w-full bg-[#0b0c0f] border border-[#242833] px-2 py-1 text-[11px] outline-none focus:border-amber-500/60" />
+          <div className={`p-2 border-b ${theme.border}`}>
+            <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Filter clips, tags, codec..." className={`w-full ${theme.input} px-2 py-1 text-[11px]`} />
           </div>
           <div className="flex-1 overflow-y-auto p-1.5 space-y-1">
             {filteredMedia.map((m) => (
-              <div key={m.id} data-ctx-zone="media-clip" data-ctx-id={m.id} onClick={() => setSelectedMediaId(m.id)} className={m.id === selectedMedia?.id ? 'px-2 py-1.5 bg-[#1f2430] border-l-2 border-amber-400 cursor-pointer' : 'px-2 py-1.5 bg-[#161920] hover:bg-[#1b1f28] border-l-2 border-transparent cursor-pointer'}>
+              <div key={m.id} data-ctx-zone="media-clip" data-ctx-id={m.id} onClick={() => setSelectedMediaId(m.id)} className={m.id === selectedMedia?.id ? `px-2 py-1.5 ${theme.radiusSm} bg-white/[0.07] border-l-2 ${theme.accentBorder} cursor-pointer` : `px-2 py-1.5 ${theme.radiusSm} bg-white/[0.02] hover:bg-white/[0.05] border-l-2 border-transparent cursor-pointer`}>
                 <div className="truncate font-medium text-zinc-100 text-[11px]">{m.name}</div>
                 <div className="flex justify-between text-[10px] text-zinc-500 font-mono tabular-nums mt-0.5">
-                  <span>{m.width}x{m.height}</span>
+                  <span>{m.width}×{m.height}</span>
                   <span>{m.durationFrames}f</span>
                 </div>
               </div>
             ))}
           </div>
         </aside>
-        <section className="flex-1 flex flex-col min-w-0">
-          <div className="flex-1 bg-[#090a0d] flex min-h-0">
-            <div className={dualViewer ? 'flex-1 grid grid-cols-1 lg:grid-cols-2 divide-x divide-[#22252e] min-h-0' : 'flex-1 flex flex-col min-h-0'}>
+        <section className={`flex-1 flex flex-col min-w-0 ${themeId === 'capcut' ? 'gap-1.5' : ''}`}>
+          <div className={`flex-1 flex min-h-0 overflow-hidden ${themeId === 'capcut' ? theme.panel : 'bg-[#08090c]'}`}>
+            <div className={dualViewer ? `flex-1 grid grid-cols-1 lg:grid-cols-2 divide-x ${themeId === 'capcut' ? 'divide-white/[0.07]' : 'divide-[#22252d]'} min-h-0` : 'flex-1 flex flex-col min-h-0'}>
               {dualViewer && (
               <div className="flex flex-col min-h-0">
-                <div className="h-7 px-3 bg-[#12141a] border-b border-[#22252e] flex justify-between items-center text-[10px] font-mono text-zinc-400">
-                  <span className="truncate"><strong className="text-sky-400">SOURCE</strong> · {selectedMedia ? selectedMedia.name : 'NO CLIP'}</span>
+                <div className={`${theme.panelHeader} flex justify-between items-center text-[10px] font-mono text-zinc-400`}>
+                  <span className="truncate"><strong className={theme.accentText}>SOURCE</strong> · {selectedMedia ? selectedMedia.name : 'NO CLIP'}</span>
                   <span className="tabular-nums text-zinc-500">{selectedMedia ? `${selectedMedia.width}×${selectedMedia.height}` : '1920×1080'}</span>
                 </div>
-                <div className="flex-1 bg-black flex items-center justify-center overflow-hidden p-2">
+                <div className="flex-1 bg-black/90 flex items-center justify-center overflow-hidden p-2">
                   {selectedMedia?.objectUrl && selectedMedia.type === 'video' ? (
-                    <video src={selectedMedia.objectUrl} controls className="max-h-full max-w-full aspect-video border border-[#1d2029]" />
+                    <video src={selectedMedia.objectUrl} controls className={`max-h-full max-w-full aspect-video border ${theme.border} ${theme.radiusSm}`} />
                   ) : selectedMedia?.objectUrl && selectedMedia.type === 'image' ? (
-                    <img src={selectedMedia.objectUrl} alt={selectedMedia.name} className="max-h-full max-w-full object-contain border border-[#1d2029]" />
+                    <img src={selectedMedia.objectUrl} alt={selectedMedia.name} className={`max-h-full max-w-full object-contain border ${theme.border} ${theme.radiusSm}`} />
                   ) : (
-                    <span className="text-[11px] font-mono text-zinc-600">SELECT SOURCE CLIP FROM MEDIA POOL</span>
+                    <span className="text-[11px] font-mono text-zinc-600">SELECT SOURCE CLIP</span>
                   )}
                 </div>
-                <div className="h-6 px-2.5 bg-[#111318] border-t border-[#22252e] flex items-center justify-between text-[10px] font-mono tabular-nums text-zinc-400">
+                <div className={`h-6 px-2.5 bg-black/30 border-t ${theme.border} flex items-center justify-between text-[10px] font-mono tabular-nums text-zinc-400`}>
                   <div className="flex items-center gap-2">
-                    <span>IN <input type="number" min={0} value={srcIn} onChange={(e) => setSrcIn(Math.max(0, +e.target.value))} className="w-12 bg-[#0a0b0e] border border-[#22252e] text-sky-300 text-center" /></span>
-                    <span>OUT <input type="number" min={1} value={srcOut ?? (selectedMedia?.durationFrames || 120)} onChange={(e) => setSrcOut(Math.max(1, +e.target.value))} className="w-12 bg-[#0a0b0e] border border-[#22252e] text-sky-300 text-center" /></span>
+                    <span>IN <input type="number" min={0} value={srcIn} onChange={(e) => setSrcIn(Math.max(0, +e.target.value))} className={`w-12 ${theme.input} ${theme.accentText} text-center`} /></span>
+                    <span>OUT <input type="number" min={1} value={srcOut ?? (selectedMedia?.durationFrames || 120)} onChange={(e) => setSrcOut(Math.max(1, +e.target.value))} className={`w-12 ${theme.input} ${theme.accentText} text-center`} /></span>
                   </div>
                   <button onClick={() => { setSrcIn(0); setSrcOut(null); }} className="text-zinc-500 hover:text-zinc-200">Reset I/O</button>
                 </div>
               </div>
               )}
-
               <div data-ctx-zone="program-monitor" className="flex flex-col min-h-0 relative">
-                <div className="h-6 px-2.5 bg-[#14161c] border-b border-[#22252e] flex justify-between items-center text-[10px] font-mono text-zinc-300">
-                  <span className="truncate"><strong className="text-amber-400">PROGRAM</strong> · {activeTimeline.name}</span>
+                <div className={`${theme.panelHeader} flex justify-between items-center text-[10px] font-mono text-zinc-300`}>
+                  <span className="truncate"><strong className={theme.accentText}>PROGRAM</strong> · {activeTimeline.name}</span>
                   <div className="flex items-center gap-2">
-                    <button onClick={() => setSafeGuides((v) => !v)} className={safeGuides ? 'px-1.5 py-0.2 bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'px-1.5 py-0.2 bg-[#1c1f27] text-zinc-500'}>Safe</button>
-                    <button onClick={() => { setAnnotateMode((v) => !v); if (annotateMode) setAnnotations([]); }} className={annotateMode ? 'px-1.5 py-0.2 bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'px-1.5 py-0.2 bg-[#1c1f27] text-zinc-500'}>
+                    <button onClick={() => setSafeGuides((v) => !v)} className={safeGuides ? theme.btnActive : theme.btn}>Safe</button>
+                    <button onClick={() => { setAnnotateMode((v) => !v); if (annotateMode) setAnnotations([]); }} className={annotateMode ? theme.btnActive : theme.btn}>
                       {annotateMode ? 'Clear' : 'Draw'}
                     </button>
-                    <span className="tabular-nums text-amber-400">{formatTimecode(playhead, project.settings.frameRate)}</span>
+                    <span className={`tabular-nums ${theme.accentText}`}>{formatTimecode(playhead, project.settings.frameRate)}</span>
                   </div>
                 </div>
                 <div
@@ -660,9 +665,9 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                     const r = e.currentTarget.getBoundingClientRect();
                     setAnnotations((prev) => [...prev, { x: e.clientX - r.left, y: e.clientY - r.top }]);
                   }}
-                  className="flex-1 bg-black flex items-center justify-center overflow-hidden relative p-2"
+                  className="flex-1 bg-black/95 flex items-center justify-center overflow-hidden relative p-2"
                 >
-                  <canvas ref={canvasRef} width={640} height={360} className="max-h-full max-w-full aspect-video border border-[#1d2029]" />
+                  <canvas ref={canvasRef} width={640} height={360} className={`max-h-full max-w-full aspect-video border ${theme.border} ${theme.radiusSm}`} />
                   {safeGuides && (
                     <div className="pointer-events-none absolute inset-6 border border-dashed border-sky-400/35 flex items-center justify-center">
                       <div className="w-[82%] h-[82%] border border-sky-400/25" />
@@ -670,7 +675,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                   )}
                   {annotations.length > 1 && (
                     <svg className="absolute inset-0 w-full h-full pointer-events-none">
-                      <polyline fill="none" stroke="#f59e0b" strokeWidth="2.5" points={annotations.map((pt) => pt.x + ',' + pt.y).join(' ')} />
+                      <polyline fill="none" stroke={themeId === 'capcut' ? '#00e5ff' : '#38bdf8'} strokeWidth="2.5" points={annotations.map((pt) => pt.x + ',' + pt.y).join(' ')} />
                     </svg>
                   )}
                 </div>
@@ -680,43 +685,43 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
                     setPlayhead(Math.round(ratio * (Math.max(300, ...activeTimeline.tracks.flatMap((t) => t.clips.map((c) => clipTimelineEnd(c)))))));
                   }}
-                  className="h-6 px-2.5 bg-[#111318] border-t border-[#22252e] flex items-center gap-2 cursor-ew-resize"
+                  className={`h-6 px-2.5 bg-black/35 border-t ${theme.border} flex items-center gap-2 cursor-ew-resize`}
                 >
-                  <div className="flex-1 h-1.5 bg-[#0a0b0e] border border-[#22252e] relative">
-                    <div style={{ width: Math.min(100, (playhead / (Math.max(300, ...activeTimeline.tracks.flatMap((t) => t.clips.map((c) => clipTimelineEnd(c)))))) * 100) + "%" }} className="h-full bg-amber-400" />
+                  <div className={`flex-1 h-1.5 bg-black/70 border ${theme.border} ${theme.radiusSm} relative overflow-hidden`}>
+                    <div style={{ width: Math.min(100, (playhead / (Math.max(300, ...activeTimeline.tracks.flatMap((t) => t.clips.map((c) => clipTimelineEnd(c)))))) * 100) + "%" }} className={`h-full ${theme.playhead}`} />
                   </div>
                   <span className="text-[10px] font-mono tabular-nums text-zinc-400">I:{activeTimeline.inFrame ?? 0} O:{activeTimeline.outFrame ?? "--"}</span>
                 </div>
               </div>
             </div>
 
-            <div className="w-8 bg-[#121419] border-l border-[#22252e] flex flex-col items-center justify-between py-2 shrink-0" title={`Integrated Loudness: ${lufs.toFixed(1)} LUFS`}>
+            <div className={`w-7 bg-black/30 border-l ${theme.border} flex flex-col items-center justify-between py-2 shrink-0`} title={`Integrated Loudness: ${lufs.toFixed(1)} LUFS`}>
               <span className="text-[8px] font-mono text-zinc-500">dB</span>
-              <div className="flex-1 w-2.5 my-1.5 bg-[#090a0d] border border-[#232732] flex flex-col justify-end overflow-hidden">
-                <div style={{ height: `${meterFillPct}%` }} className="w-full bg-gradient-to-t from-emerald-500 via-amber-400 to-rose-500 transition-all duration-75" />
+              <div className={`flex-1 w-2 my-1.5 bg-black/80 border ${theme.border} ${theme.radiusSm} flex flex-col justify-end overflow-hidden`}>
+                <div style={{ height: `${meterFillPct}%` }} className="w-full bg-gradient-to-t from-emerald-500 via-sky-400 to-rose-500 transition-all duration-75" />
               </div>
               <span className="text-[8px] font-mono tabular-nums text-zinc-400">{Math.round(lufs)}</span>
             </div>
           </div>
 
-          <div className="h-8 px-2.5 bg-[#15181f] border-y border-[#23262f] flex items-center justify-between text-[11px] shrink-0">
+          <div className={`h-8 px-2.5 ${themeId === 'capcut' ? theme.panel : 'bg-[#14161d] border-y border-[#22252d]'} flex items-center justify-between text-[11px] shrink-0`}>
             <div className="flex items-center gap-1">
-              <button onClick={() => { setShuttleSpeed(0); setPlayhead(0); }} className="p-1 bg-[#1e222b] hover:bg-[#282d38] border border-[#2a2f3c]" title="Home"><SkipBack className="w-3.5 h-3.5" /></button>
-              <button onClick={() => setShuttleSpeed((sp) => (sp >= 0 ? -1 : Math.max(-4, sp * 2)))} className="px-1.5 py-0.5 bg-[#1e222b] hover:bg-[#282d38] border border-[#2a2f3c] font-mono text-[10px]">J</button>
-              <button onClick={() => setPlayhead((f) => Math.max(0, f - 1))} className="px-1.5 py-0.5 bg-[#1e222b] hover:bg-[#282d38] border border-[#2a2f3c] font-mono text-[10px]">-1f</button>
-              <button onClick={() => setShuttleSpeed((sp) => (sp === 0 ? 1 : 0))} className="px-2.5 py-0.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold flex items-center gap-1">
+              <button onClick={() => { setShuttleSpeed(0); setPlayhead(0); }} className={theme.btn} title="Home"><SkipBack className="w-3.5 h-3.5" /></button>
+              <button onClick={() => setShuttleSpeed((sp) => (sp >= 0 ? -1 : Math.max(-4, sp * 2)))} className={`${theme.btn} font-mono text-[10px]`}>J</button>
+              <button onClick={() => setPlayhead((f) => Math.max(0, f - 1))} className={`${theme.btn} font-mono text-[10px]`}>-1f</button>
+              <button onClick={() => setShuttleSpeed((sp) => (sp === 0 ? 1 : 0))} className={`${theme.primaryBtn} flex items-center gap-1`}>
                 {shuttleSpeed !== 0 ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
                 <span>{shuttleSpeed !== 0 ? 'Pause' : 'Play'}</span>
               </button>
-              <button onClick={() => setPlayhead((f) => f + 1)} className="px-1.5 py-0.5 bg-[#1e222b] hover:bg-[#282d38] border border-[#2a2f3c] font-mono text-[10px]">+1f</button>
-              <button onClick={() => setShuttleSpeed((sp) => (sp <= 0 ? 1 : Math.min(4, sp * 2)))} className="px-1.5 py-0.5 bg-[#1e222b] hover:bg-[#282d38] border border-[#2a2f3c] font-mono text-[10px]">L</button>
-              <button onClick={() => runCommand('Mark In', (p) => ({ ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, inFrame: playhead } : t) }))} className="px-1.5 py-0.5 bg-[#1e222b] hover:bg-[#282d38] border border-[#2a2f3c] text-sky-300 font-mono text-[10px]">I</button>
-              <button onClick={() => runCommand('Mark Out', (p) => ({ ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, outFrame: playhead } : t) }))} className="px-1.5 py-0.5 bg-[#1e222b] hover:bg-[#282d38] border border-[#2a2f3c] text-sky-300 font-mono text-[10px]">O</button>
+              <button onClick={() => setPlayhead((f) => f + 1)} className={`${theme.btn} font-mono text-[10px]`}>+1f</button>
+              <button onClick={() => setShuttleSpeed((sp) => (sp <= 0 ? 1 : Math.min(4, sp * 2)))} className={`${theme.btn} font-mono text-[10px]`}>L</button>
+              <button onClick={() => runCommand('Mark In', (p) => ({ ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, inFrame: playhead } : t) }))} className={`${theme.btn} ${theme.accentText} font-mono text-[10px]`}>I</button>
+              <button onClick={() => runCommand('Mark Out', (p) => ({ ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, outFrame: playhead } : t) }))} className={`${theme.btn} ${theme.accentText} font-mono text-[10px]`}>O</button>
             </div>
-            <div className="flex items-center gap-1 bg-[#0a0b0e] p-0.5 rounded-md border border-[#22252e]">
-              <button onClick={() => performEdit('insert')} className="px-2.5 py-0.5 rounded hover:bg-[#1e222b] text-zinc-200 text-[10px] font-medium transition-colors">Insert</button>
-              <button onClick={() => performEdit('overwrite')} className="px-2.5 py-0.5 rounded hover:bg-[#1e222b] text-zinc-200 text-[10px] font-medium transition-colors">Overwrite</button>
-              <button onClick={() => performEdit('place-on-top')} className="px-2.5 py-0.5 rounded hover:bg-[#1e222b] text-sky-300 text-[10px] font-medium transition-colors">Overlay V2</button>
+            <div className={`flex items-center gap-1 ${theme.pillGroup}`}>
+              <button onClick={() => performEdit('insert')} className={`px-2.5 py-0.5 ${theme.radiusSm} hover:bg-white/[0.08] text-zinc-200 text-[10px] font-medium transition-colors`}>Insert</button>
+              <button onClick={() => performEdit('overwrite')} className={`px-2.5 py-0.5 ${theme.radiusSm} hover:bg-white/[0.08] text-zinc-200 text-[10px] font-medium transition-colors`}>Overwrite</button>
+              <button onClick={() => performEdit('place-on-top')} className={`px-2.5 py-0.5 ${theme.radiusSm} hover:bg-white/[0.08] ${theme.accentText} text-[10px] font-medium transition-colors`}>Overlay V2</button>
               <select
                 value=""
                 onChange={(e) => { if (e.target.value) performEdit(e.target.value as EditType); }}
@@ -729,13 +734,13 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                 <option value="ripple-overwrite" className="bg-[#14161c]">Ripple Overwrite</option>
               </select>
             </div>
-            <div className="flex items-center gap-0.5 bg-[#0e1014] p-0.5 border border-[#22252e]">
+            <div className={`flex items-center gap-0.5 ${theme.pillGroup}`}>
               {(['ripple', 'roll', 'slip', 'slide'] as TrimMode[]).map((tm) => (
-                <button key={tm} onClick={() => setTrimMode(tm)} className={trimMode === tm ? 'px-2 py-0.5 bg-sky-500/20 text-sky-300 border border-sky-500/40 capitalize text-[10px] font-medium' : 'px-2 py-0.5 text-zinc-500 hover:text-zinc-300 capitalize text-[10px]'}>{tm}</button>
+                <button key={tm} onClick={() => setTrimMode(tm)} className={trimMode === tm ? theme.btnActive + ' capitalize text-[10px]' : `px-2 py-0.5 ${theme.radiusSm} text-zinc-500 hover:text-zinc-300 capitalize text-[10px]`}>{tm}</button>
               ))}
             </div>
           </div>
-          <div className={workspace === 'colour' ? 'h-[420px] bg-[#101217] p-2.5 overflow-y-auto text-xs' : 'h-[43%] min-h-[260px] bg-[#101217] p-2.5 overflow-y-auto text-xs'}>
+          <div className={workspace === 'colour' ? `h-[420px] ${themeId === 'capcut' ? theme.panel : 'bg-[#0f1116]'} p-2.5 overflow-y-auto text-xs` : `h-[43%] min-h-[260px] ${themeId === 'capcut' ? theme.panel : 'bg-[#0f1116]'} p-2.5 overflow-y-auto text-xs`}>
             <Suspense fallback={<div className="text-zinc-500 text-[11px] font-mono">Loading page…</div>}>
             {(workspace === 'library' || workspace === 'photo') && (
               <LibraryPhotoAIWorkspace
@@ -786,6 +791,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                 playhead={playhead}
                 trimMode={trimMode}
                 isQuickCut={workspace === 'quick-cut'}
+                theme={theme}
                 onSeek={setPlayhead}
                 onUpdateTimeline={(lbl, fn) => runCommand(lbl, (p) => ({ ...p, timelines: p.timelines.map((tl) => tl.id === activeTimeline.id ? fn(tl) : tl) }))}
               />
@@ -834,7 +840,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
         </section>
       </div>
 
-      <footer className="h-8 bg-[#14161b] border-t border-[#23262f] flex items-center justify-center gap-0.5 text-[11px] shrink-0">
+      <footer className={`${theme.footer} flex items-center justify-center gap-1 shrink-0`}>
         {([
           ['library', 'Media'],
           ['photo', 'Photo'],
@@ -845,7 +851,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
           ['audio', 'Audio'],
           ['export', 'Deliver'],
         ] as [WorkspaceId, string][]).map(([id, label]) => (
-          <button key={id} onClick={() => setWorkspace(id)} className={workspace === id ? 'h-full px-4 bg-[#1e222c] text-amber-400 border-t-2 border-amber-400 font-semibold tracking-wide' : 'h-full px-4 text-zinc-400 hover:text-zinc-200 hover:bg-[#191c24] border-t-2 border-transparent'}>
+          <button key={id} onClick={() => setWorkspace(id)} className={workspace === id ? theme.tabActive : theme.tabInactive}>
             {label}
           </button>
         ))}

@@ -10,6 +10,7 @@ import { clipDuration, formatTimecode, fpsFloat } from '../core/frameMath';
 import { detectBeatFramesFromMedia } from '../engine/audioSync';
 import { registerContextMenuResolver } from '../utils/contextMenuBus';
 import { applyTrimToTrack, type TrimMode } from '../core/timelineOps';
+import { STUDIO_THEMES, type StudioThemeTokens } from './studioThemes';
 
 export const EditAndQuickCutWorkspace: React.FC<{
   project: Project;
@@ -17,9 +18,10 @@ export const EditAndQuickCutWorkspace: React.FC<{
   playhead: number;
   trimMode: TrimMode;
   isQuickCut: boolean;
+  theme?: StudioThemeTokens;
   onSeek: (frame: number) => void;
   onUpdateTimeline: (label: string, updater: (tl: Timeline) => Timeline) => void;
-}> = ({ project, timeline, playhead, trimMode, isQuickCut, onSeek, onUpdateTimeline }) => {
+}> = ({ project, timeline, playhead, trimMode, isQuickCut, theme = STUDIO_THEMES.resolve, onSeek, onUpdateTimeline }) => {
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
   const [maxShotFrames, setMaxShotFrames] = useState(180);
   const [minJumpFrames, setMinJumpFrames] = useState(18);
@@ -207,7 +209,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
   return (
     <div className="grid grid-cols-12 gap-2.5 h-full text-xs">
       <div data-ctx-zone="timeline-area" className="col-span-9 flex flex-col gap-1.5 min-h-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#14171f] border border-[#22252e] rounded-md px-2.5 py-1.5">
+        <div className={`flex flex-wrap items-center justify-between gap-2 ${theme.subPanel} px-2.5 py-1.5`}>
           <div className="flex items-center gap-1.5">
             <button onClick={() => onUpdateTimeline("Blade Split", (tl) => ({
               ...tl,
@@ -228,7 +230,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
                 return { ...tr, clips: sortAndValidateTrackClips(next) };
               }),
             }))} className="px-2 py-0.5 rounded bg-[#232732] hover:bg-[#2d3240] flex items-center gap-1 text-[11px]" title="Split Clips at Playhead (B)">
-              <Scissors className="w-3 h-3 text-amber-400" /> Split
+              <Scissors className="w-3 h-3 ${theme.accentText}" /> Split
             </button>
             <button onClick={addMarkerAtPlayhead} className="px-2 py-0.5 bg-[#1c2029] hover:bg-[#252a36] border border-[#282d3a] flex items-center gap-1 text-[11px]">
               <Flag className="w-3 h-3 text-sky-400" /> Marker
@@ -252,7 +254,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
                   })),
                 ],
               }));
-            }} className="px-2 py-0.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-[11px]" title="Detect Audio Transients & Drop Beat Markers">
+            }} className="px-2 py-0.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 ${theme.accentText} text-[11px]" title="Detect Audio Transients & Drop Beat Markers">
               Auto-Beats
             </button>
             <button onClick={() => setMulticamOpen((v) => !v)} className={multicamOpen ? 'px-2 py-0.5 rounded bg-slate-700 text-stone-100 flex items-center gap-1 text-[11px]' : 'px-2 py-0.5 rounded bg-[#232732] text-stone-300 flex items-center gap-1 text-[11px]'}>
@@ -372,7 +374,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
                 <span>{tr.name}</span>
                 <div className="flex gap-1">
                   <button onClick={() => onUpdateTimeline('Lock Track', (tl) => ({ ...tl, tracks: tl.tracks.map((t) => t.id === tr.id ? { ...t, locked: !t.locked } : t) }))}>
-                    {tr.locked ? <Lock className="w-3 h-3 text-amber-400" /> : <Unlock className="w-3 h-3" />}
+                    {tr.locked ? <Lock className="w-3 h-3 ${theme.accentText}" /> : <Unlock className="w-3 h-3" />}
                   </button>
                   <button onClick={() => onUpdateTimeline('Mute Track', (tl) => ({ ...tl, tracks: tl.tracks.map((t) => t.id === tr.id ? { ...t, muted: !t.muted } : t) }))}>
                     {tr.muted ? <VolumeX className="w-3 h-3 text-rose-400" /> : <Volume2 className="w-3 h-3" />}
@@ -504,17 +506,17 @@ export const EditAndQuickCutWorkspace: React.FC<{
         </div>
       </div>
 
-      <div className="col-span-3 bg-[#14171f] border border-[#22252e] rounded-md p-2.5 overflow-y-auto space-y-2.5">
+      <div className={`col-span-3 ${theme.subPanel} p-2.5 overflow-y-auto space-y-2.5`}>
         <div className="font-semibold text-stone-300 border-b border-[#252934] pb-1 flex items-center justify-between">
-          <span className="uppercase tracking-wider text-[10px] text-amber-400">Inspector</span>
-          <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+          <span className="uppercase tracking-wider text-[10px] ${theme.accentText}">Inspector</span>
+          <Sparkles className="w-3.5 h-3.5 ${theme.accentText}" />
         </div>
         {selectedClip ? (
           <>
             <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-              <label className="text-zinc-400">Pos X <input type="number" step="5" value={selectedClip.transform.x} onChange={(e) => updateSelectedClip({ transform: { ...selectedClip.transform, x: +e.target.value } })} className="w-full bg-[#0b0c0f] border border-[#22252e] text-zinc-200 font-mono tabular-nums px-1.5 py-0.5 mt-0.5" /></label>
-              <label className="text-zinc-400">Pos Y <input type="number" step="5" value={selectedClip.transform.y} onChange={(e) => updateSelectedClip({ transform: { ...selectedClip.transform, y: +e.target.value } })} className="w-full bg-[#0b0c0f] border border-[#22252e] text-zinc-200 font-mono tabular-nums px-1.5 py-0.5 mt-0.5" /></label>
-              <label className="text-zinc-400">Scale <input type="number" step="0.05" value={selectedClip.transform.scaleX} onChange={(e) => updateSelectedClip({ transform: { ...selectedClip.transform, scaleX: +e.target.value, scaleY: +e.target.value } })} className="w-full bg-[#0b0c0f] border border-[#22252e] text-zinc-200 font-mono tabular-nums px-1.5 py-0.5 mt-0.5" /></label>
+              <label className="text-zinc-400">Pos X <input type="number" step="5" value={selectedClip.transform.x} onChange={(e) => updateSelectedClip({ transform: { ...selectedClip.transform, x: +e.target.value } })} className="w-full ${theme.input} font-mono tabular-nums px-1.5 py-0.5 mt-0.5" /></label>
+              <label className="text-zinc-400">Pos Y <input type="number" step="5" value={selectedClip.transform.y} onChange={(e) => updateSelectedClip({ transform: { ...selectedClip.transform, y: +e.target.value } })} className="w-full ${theme.input} font-mono tabular-nums px-1.5 py-0.5 mt-0.5" /></label>
+              <label className="text-zinc-400">Scale <input type="number" step="0.05" value={selectedClip.transform.scaleX} onChange={(e) => updateSelectedClip({ transform: { ...selectedClip.transform, scaleX: +e.target.value, scaleY: +e.target.value } })} className="w-full ${theme.input} font-mono tabular-nums px-1.5 py-0.5 mt-0.5" /></label>
               <label className="text-stone-400">Opacity <input type="number" step="0.05" min="0" max="1" value={selectedClip.opacity} onChange={(e) => updateSelectedClip({ opacity: +e.target.value })} className="w-full bg-[#101216] text-stone-200 font-mono rounded px-1 py-0.5 mt-0.5" /></label>
               <label className="text-stone-400">Speed <input type="number" step="0.1" min="0.1" max="8" value={selectedClip.speed} onChange={(e) => updateSelectedClip({ speed: +e.target.value })} className="w-full bg-[#101216] text-stone-200 font-mono rounded px-1 py-0.5 mt-0.5" /></label>
               <label className="text-stone-400">Retime
@@ -543,7 +545,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
                         ...(prop === 'scaleX' ? [{ id: 'kf-sy-' + Date.now(), property: 'scaleY' as const, frame: playhead, value: val, easing: 'ease' as const }] : []),
                       ],
                     })}
-                    className="py-1 bg-[#1c2029] hover:bg-[#262b38] border border-[#282d3a] text-[10px] text-amber-300 font-mono"
+                    className="py-1 ${theme.btn} text-[10px] ${theme.accentText} font-mono"
                     title={`Keyframe ${lbl} at frame ${playhead}`}
                   >
                     +{lbl}

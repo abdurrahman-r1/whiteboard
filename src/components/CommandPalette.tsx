@@ -1,0 +1,103 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Command, Search } from 'lucide-react';
+import { useBoardStore } from '../store/useBoardStore';
+import { useStudioTheme } from '../ui/studioThemes';
+
+export const CommandPalette: React.FC<{
+  mode: 'studio' | 'whiteboard';
+  onSwitchMode: (next: 'studio' | 'whiteboard') => void;
+}> = ({ mode, onSwitchMode }) => {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const { theme, setThemeId } = useStudioTheme();
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setOpen((v) => !v);
+        setQuery('');
+        setSelectedIdx(0);
+      } else if (e.key === 'Escape' && open) {
+        e.preventDefault();
+        setOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  const commands = useMemo(() => {
+    const wb = useBoardStore.getState();
+    return [
+      { id: 'th-prec', label: 'Theme: Switch to Precision Dark', group: 'Appearance', run: () => setThemeId('resolve') },
+      { id: 'th-mod', label: 'Theme: Switch to Modern Glass', group: 'Appearance', run: () => setThemeId('capcut') },
+      { id: 'sw-mode', label: mode === 'whiteboard' ? 'Workspace: Switch to OpenReel Video Studio' : 'Workspace: Switch to Infinite Whiteboard', group: 'Navigation', run: () => onSwitchMode(mode === 'whiteboard' ? 'studio' : 'whiteboard') },
+      { id: 'wb-bg', label: 'Whiteboard: Cycle Background Colour', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.cyclePaper(); } },
+      { id: 'wb-grid', label: 'Whiteboard: Cycle Grid Mode', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.cycleGrid(); } },
+      { id: 'wb-snap', label: 'Whiteboard: Toggle Snap to Grid (X)', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ snapToGrid: !wb.snapToGrid }); } },
+      { id: 'wb-tbl', label: 'Whiteboard: Insert Table', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ insertModal: 'table' }); } },
+      { id: 'wb-cht', label: 'Whiteboard: Insert Chart', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ insertModal: 'chart' }); } },
+      { id: 'wb-keys', label: 'Whiteboard: Open Keyboard Shortcuts', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ shortcutsOpen: true }); } },
+      { id: 'wb-ai', label: 'Whiteboard: Toggle AI Copilot', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ aiOpen: !wb.aiOpen }); } },
+    ];
+  }, [mode, onSwitchMode, setThemeId]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return commands;
+    return commands.filter((c) => c.label.toLowerCase().includes(q) || c.group.toLowerCase().includes(q));
+  }, [commands, query]);
+
+  if (!open) return null;
+
+  return (
+    <div onClick={() => setOpen(false)} className="fixed inset-0 z-[110] bg-black/45 backdrop-blur-xs flex items-start justify-center pt-24 p-4">
+      <div onClick={(e) => e.stopPropagation()} className={`w-full max-w-lg ${theme.wbDock} border overflow-hidden shadow-2xl`}>
+        <div className={`px-3 py-2.5 border-b ${theme.border} flex items-center gap-2`}>
+          <Search className={`w-4 h-4 ${theme.accentText}`} />
+          <input
+            autoFocus
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); setSelectedIdx(0); }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') { e.preventDefault(); setSelectedIdx((i) => Math.min(filtered.length - 1, i + 1)); }
+              else if (e.key === 'ArrowUp') { e.preventDefault(); setSelectedIdx((i) => Math.max(0, i - 1)); }
+              else if (e.key === 'Enter' && filtered[selectedIdx]) {
+                e.preventDefault();
+                filtered[selectedIdx].run();
+                setOpen(false);
+              }
+            }}
+            placeholder="Type a command, theme, or workspace action…"
+            className="flex-1 bg-transparent outline-none text-xs text-zinc-100 placeholder:text-zinc-500"
+          />
+          <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-zinc-400">ESC</kbd>
+        </div>
+        <div className="max-h-72 overflow-y-auto py-1">
+          {filtered.length === 0 ? (
+            <div className="px-4 py-6 text-center text-xs text-zinc-500">No matching commands</div>
+          ) : (
+            filtered.map((cmd, idx) => (
+              <button
+                key={cmd.id}
+                onMouseEnter={() => setSelectedIdx(idx)}
+                onClick={() => { cmd.run(); setOpen(false); }}
+                className={`w-full px-3.5 py-2 text-left flex items-center justify-between text-xs transition-colors ${
+                  idx === selectedIdx ? 'bg-white/10 text-white' : 'text-zinc-300 hover:bg-white/[0.05]'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <Command className={`w-3.5 h-3.5 ${idx === selectedIdx ? theme.accentText : 'text-zinc-500'}`} />
+                  <span>{cmd.label}</span>
+                </span>
+                <span className="text-[10px] font-mono text-zinc-500">{cmd.group}</span>
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

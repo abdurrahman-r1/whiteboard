@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { GlobalContextMenu } from './components/GlobalContextMenu';
+import { CommandPalette } from './components/CommandPalette';
 
 const OpenReelShell = lazy(() =>
   import('./ui/OpenReelShell').then((module) => ({ default: module.OpenReelShell }))
@@ -14,6 +15,7 @@ export function App() {
   return (
     <div className="relative w-screen h-screen overflow-hidden">
       <GlobalContextMenu mode={mode} onSwitchMode={setMode} />
+      <CommandPalette mode={mode} onSwitchMode={setMode} />
       {mode === 'whiteboard' ? (
         <Suspense fallback={<div className="w-screen h-screen bg-[#111317]" />}>
           <Canvas onSwitchToStudio={() => setMode('studio')} />

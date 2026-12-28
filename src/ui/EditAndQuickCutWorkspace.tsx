@@ -33,6 +33,27 @@ export const EditAndQuickCutWorkspace: React.FC<{
   const [timelineScale, setTimelineScale] = useState(2);
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [wavePeaks, setWavePeaks] = useState<Record<string, number[]>>({});
+  const lastScrubTsRef = React.useRef(0);
+  const playScrubBlip = (frame: number) => {
+    const now = performance.now();
+    if (now - lastScrubTsRef.current < 45) return;
+    lastScrubTsRef.current = now;
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.frequency.value = 340 + (frame % 12) * 28;
+      g.gain.setValueAtTime(0.035, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.025);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.03);
+      setTimeout(() => ctx.close(), 60);
+    } catch {}
+  };
 
   React.useEffect(() => {
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -423,7 +444,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
             const updateSeek = (ev: PointerEvent | React.PointerEvent) => {
               const r = el.getBoundingClientRect();
               const px = Math.max(0, ev.clientX - r.left - 80);
-              onSeek(Math.round(px / timelineScale));
+              const nextF = Math.round(px / timelineScale); playScrubBlip(nextF); onSeek(nextF);
             };
             updateSeek(e);
             const onMove = (ev: PointerEvent) => updateSeek(ev);
@@ -651,16 +672,42 @@ export const EditAndQuickCutWorkspace: React.FC<{
                   return (
                     <button
                       key={trans.id}
-                      onClick={(e) => {
+                      onPointerDown={(e) => {
+                        if (e.button !== 0) return;
                         e.stopPropagation();
-                        onUpdateTimeline('Cycle Transition', (tl) => ({
-                          ...tl,
-                          tracks: tl.tracks.map((t) =>
-                            t.id !== tr.id
-                              ? t
-                              : { ...t, transitions: t.transitions.map((x) => (x.id === trans.id ? { ...x, type: nextType } : x)) }
-                          ),
-                        }));
+                        const startX = e.clientX;
+                        const origDur = trans.durationFrames;
+                        let dragged = false;
+                        const onMove = (ev: PointerEvent) => {
+                          const dx = ev.clientX - startX;
+                          if (Math.abs(dx) > 3) dragged = true;
+                          if (!dragged) return;
+                          const nextDur = Math.max(6, Math.min(90, Math.round(origDur + (dx * 2) / timelineScale)));
+                          onUpdateTimeline('Resize Transition', (tl) => ({
+                            ...tl,
+                            tracks: tl.tracks.map((t) =>
+                              t.id !== tr.id
+                                ? t
+                                : { ...t, transitions: t.transitions.map((x) => (x.id === trans.id ? { ...x, durationFrames: nextDur } : x)) }
+                            ),
+                          }));
+                        };
+                        const onUp = () => {
+                          window.removeEventListener('pointermove', onMove);
+                          window.removeEventListener('pointerup', onUp);
+                          if (!dragged) {
+                            onUpdateTimeline('Cycle Transition', (tl) => ({
+                              ...tl,
+                              tracks: tl.tracks.map((t) =>
+                                t.id !== tr.id
+                                  ? t
+                                  : { ...t, transitions: t.transitions.map((x) => (x.id === trans.id ? { ...x, type: nextType } : x)) }
+                              ),
+                            }));
+                          }
+                        };
+                        window.addEventListener('pointermove', onMove);
+                        window.addEventListener('pointerup', onUp);
                       }}
                       onContextMenu={(e) => {
                         e.preventDefault();
@@ -672,7 +719,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
                           ),
                         }));
                       }}
-                      title={`Transition: ${trans.type} (${trans.durationFrames}f) — Click to cycle, Right-click to remove`}
+                      title={`Transition: ${trans.type} (${trans.durationFrames}f) — Click to cycle, Drag to stretch duration, Right-click to remove`}
                       style={{ left: Math.max(2, (trans.cutFrame - trans.durationFrames / 2) * timelineScale), width: Math.max(28, trans.durationFrames * timelineScale) }}
                       className={`absolute top-1/2 -translate-y-1/2 h-4 px-1 ${theme.radiusSm} bg-amber-400/90 text-zinc-950 font-mono text-[8px] font-bold uppercase tracking-tighter flex items-center justify-center shadow z-20 hover:bg-amber-300 truncate`}
                     >

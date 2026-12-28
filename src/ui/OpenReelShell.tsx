@@ -38,6 +38,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const [splitScreen, setSplitScreen] = useState(false);
   const [safeGuides, setSafeGuides] = useState(true);
   const [showTransformBox, setShowTransformBox] = useState(true);
+  const [viewerGuides, setViewerGuides] = useState<{ x?: number; y?: number }>({});
   const [dualViewer, setDualViewer] = useState(false);
   const [renderTick, setRenderTick] = useState(0);
   const [srcIn, setSrcIn] = useState<number>(0);
@@ -687,8 +688,18 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                       const scaleXRatio = 1920 / Math.max(1, rect.width);
                       const scaleYRatio = 1080 / Math.max(1, rect.height);
                       const onMove = (ev: PointerEvent) => {
-                        const nx = Math.round(origX + (ev.clientX - startX) * scaleXRatio);
-                        const ny = Math.round(origY + (ev.clientY - startY) * scaleYRatio);
+                        let nx = Math.round(origX + (ev.clientX - startX) * scaleXRatio);
+                        let ny = Math.round(origY + (ev.clientY - startY) * scaleYRatio);
+                        const guides: { x?: number; y?: number } = {};
+                        if (!ev.altKey) {
+                          for (const gx of [-320, 0, 320]) {
+                            if (Math.abs(nx - gx) < 22) { nx = gx; guides.x = 50 + (gx / 1920) * 68; break; }
+                          }
+                          for (const gy of [-180, 0, 180]) {
+                            if (Math.abs(ny - gy) < 22) { ny = gy; guides.y = 50 + (gy / 1080) * 68; break; }
+                          }
+                        }
+                        setViewerGuides(guides);
                         setProject((p) => ({
                           ...p,
                           timelines: p.timelines.map((tl) => tl.id !== activeTimeline.id ? tl : {
@@ -700,7 +711,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                           }),
                         }));
                       };
-                      const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+                      const onUp = () => { setViewerGuides({}); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
                       window.addEventListener('pointermove', onMove);
                       window.addEventListener('pointerup', onUp);
                     }}
@@ -710,6 +721,12 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                     <div className="pointer-events-none absolute inset-6 border border-dashed border-sky-400/35 flex items-center justify-center">
                       <div className="w-[82%] h-[82%] border border-sky-400/25" />
                     </div>
+                  )}
+                  {viewerGuides.x !== undefined && (
+                    <div style={{ left: `${viewerGuides.x}%` }} className="pointer-events-none absolute inset-y-2 w-[1px] bg-fuchsia-400/90 shadow-[0_0_6px_rgba(232,121,249,0.8)]" />
+                  )}
+                  {viewerGuides.y !== undefined && (
+                    <div style={{ top: `${viewerGuides.y}%` }} className="pointer-events-none absolute inset-x-2 h-[1px] bg-fuchsia-400/90 shadow-[0_0_6px_rgba(232,121,249,0.8)]" />
                   )}
                   {showTransformBox && !annotateMode && (() => {
                     const activeTr = activeTimeline.tracks.find((t) => t.type === 'video' && !t.muted && t.clips.some((c) => playhead >= c.timelineStart && playhead < c.timelineStart + clipDuration(c)));

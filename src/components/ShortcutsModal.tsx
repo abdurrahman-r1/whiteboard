@@ -5,6 +5,7 @@ import { UI_THEMES, useBoardStore } from '../store/useBoardStore';
 export const ShortcutsModal: React.FC = () => {
   const s = useBoardStore();
   const [listening, setListening] = useState<string | null>(null);
+  const [chordPrefix, setChordPrefix] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const th = UI_THEMES[s.paper];
 
@@ -29,11 +30,16 @@ export const ShortcutsModal: React.FC = () => {
       }
 
       if (listening && !['Control', 'Shift', 'Alt', 'Meta'].includes(e.key) && e.key.length === 1) {
-        const mods = [e.ctrlKey || e.metaKey ? 'ctrl' : '', e.altKey ? 'alt' : '', e.shiftKey ? 'shift' : ''].filter(Boolean);
-        const combo = [...mods, e.key.trim().toLowerCase()].join('+');
         e.preventDefault();
-        const k = combo;
-        if (!k) return;
+        const mods = [e.ctrlKey || e.metaKey ? 'ctrl' : '', e.altKey ? 'alt' : '', e.shiftKey ? 'shift' : ''].filter(Boolean);
+        const keyChar = e.key.trim().toLowerCase();
+        if (!keyChar) return;
+        if (!mods.length && !chordPrefix) {
+          setChordPrefix(keyChar);
+          return;
+        }
+        const k = chordPrefix && !mods.length ? `${chordPrefix}>${keyChar}` : [...mods, keyChar].join('+');
+        setChordPrefix(null);
         const ok = s.setShortcutKey(listening, k);
         if (!ok) {
           const taken = Object.entries(useBoardStore.getState().shortcuts).find(
@@ -84,15 +90,20 @@ export const ShortcutsModal: React.FC = () => {
             const isRebinding = listening === id;
             return (
               <div key={id} className={`flex items-center justify-between px-3 py-2 rounded-xl border ${th.border} text-xs transition-colors ${cfg.enabled ? th.card : `${th.sub} opacity-55`}`}>
-                <span className="font-medium">{cfg.label}</span>
+                <div className="flex items-center gap-2">
+                  <span className="font-medium">{cfg.label}</span>
+                  <span className={`text-[9px] font-mono uppercase px-1.5 py-0.2 rounded ${cfg.key.includes('>') ? 'bg-sky-500/15 text-sky-400' : cfg.key.includes('+') ? 'bg-amber-500/15 text-amber-400' : 'bg-white/[0.05] text-zinc-400'}`}>
+                    {cfg.key.includes('>') ? 'Chord' : cfg.key.includes('+') ? 'Combo' : 'Single'}
+                  </span>
+                </div>
                 <div className="flex items-center gap-2.5">
                   <button
-                    onClick={() => { setError(null); setListening(isRebinding ? null : id); }}
+                    onClick={() => { if (isRebinding && chordPrefix) { s.setShortcutKey(id, chordPrefix); setChordPrefix(null); setListening(null); return; } setError(null); setChordPrefix(null); setListening(isRebinding ? null : id); }}
                     className={`min-w-[34px] px-2 py-0.5 rounded-md font-mono text-[11px] uppercase border transition-all ${
                       isRebinding ? 'bg-[#d97757] text-white border-[#d97757] animate-pulse' : `${th.sub} ${th.text} ${th.border}`
                     }`}
                   >
-                    {isRebinding ? '...' : cfg.key.replace(/\+/g, ' + ')}
+                    {isRebinding ? (chordPrefix ? `${chordPrefix.toUpperCase()} > ?` : '...') : cfg.key.replace(/\+/g, ' + ').replace(/>/g, ' › ')}
                   </button>
                   <button
                     type="button"
@@ -110,7 +121,7 @@ export const ShortcutsModal: React.FC = () => {
         </div>
 
         <div className={`shrink-0 px-4 py-2.5 ${th.sub} border-t ${th.border} flex justify-between text-[11px] ${th.muted}`}>
-          <span>Click keycap (supports Alt+Key or G&gt;B chords)</span>
+          <span>Alt+Key for combo, or press 2 keys for a chord (or click again to save single)</span>
           <span>Toggle <kbd className="font-mono font-semibold">Alt + ?</kbd></span>
         </div>
       </div>

@@ -32,6 +32,42 @@ export const EditAndQuickCutWorkspace: React.FC<{
   const [copiedClip, setCopiedClip] = useState<Clip | null>(null);
   const [timelineScale, setTimelineScale] = useState(2);
   const [snapEnabled, setSnapEnabled] = useState(true);
+  const [wavePeaks, setWavePeaks] = useState<Record<string, number[]>>({});
+
+  React.useEffect(() => {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    for (const m of project.media) {
+      if (!m.objectUrl || wavePeaks[m.id]) continue;
+      fetch(m.objectUrl)
+        .then((r) => r.arrayBuffer())
+        .then((buf) => {
+          const ctx = new AudioCtx();
+          return ctx.decodeAudioData(buf).finally(() => ctx.close());
+        })
+        .then((audioBuf) => {
+          const ch = audioBuf.getChannelData(0);
+          const bins = 64;
+          const step = Math.max(1, Math.floor(ch.length / bins));
+          const peaks: number[] = [];
+          for (let i = 0; i < bins; i++) {
+            let max = 0;
+            for (let j = i * step; j < Math.min(ch.length, (i + 1) * step); j += 8) {
+              const v = Math.abs(ch[j]);
+              if (v > max) max = v;
+            }
+            peaks.push(Math.max(0.12, Math.min(1, max * 1.35)));
+          }
+          setWavePeaks((prev) => ({ ...prev, [m.id]: peaks }));
+        })
+        .catch(() => {
+          setWavePeaks((prev) => ({
+            ...prev,
+            [m.id]: Array.from({ length: 64 }, (_, i) => 0.25 + 0.65 * Math.abs(Math.sin(i * 0.55))),
+          }));
+        });
+    }
+  }, [project.media, wavePeaks]);
 
   const allClips = timeline.tracks.flatMap((t) => t.clips);
   const selectedClip = allClips.find((c) => c.id === selectedClipId) || allClips[0] || null;
@@ -420,36 +456,49 @@ export const EditAndQuickCutWorkspace: React.FC<{
                       data-ctx-id={c.id}
                       onClick={() => setSelectedClipId(c.id)}
                       onPointerDown={(e) => {
-                        if (tr.locked || (e.target as HTMLElement).tagName === "BUTTON") return;
+                        if (tr.locked || (e.target as HTMLElement).tagName === 'BUTTON') return;
+                        setSelectedClipId(c.id);
                         const startX = e.clientX;
                         const origStart = c.timelineStart;
+                        const durFrames = clipDuration(c);
+                        const snapTargets = [
+                          0,
+                          playhead,
+                          ...timeline.markers.map((m) => m.frame),
+                          ...timeline.tracks.flatMap((t) =>
+                            t.clips.filter((x) => x.id !== c.id).flatMap((x) => [x.timelineStart, clipTimelineEnd(x)])
+                          ),
+                        ];
                         const onMove = (ev: PointerEvent) => {
-                          const deltaFrames = Math.round((ev.clientX - startX) / timelineScale);
-                          let nextStart = Math.max(0, origStart + deltaFrames);
-                          if (snapEnabled) {
-                            const candidates = [
-                              0,
-                              ...timeline.markers.map((m) => m.frame),
-                              ...tr.clips.filter((x) => x.id !== c.id).flatMap((x) => [x.timelineStart, clipTimelineEnd(x)]),
-                            ];
-                            const nearest = candidates.reduce((best, candidate) =>
-                              Math.abs(candidate - nextStart) < Math.abs(best - nextStart) ? candidate : best
-                            , nextStart);
-                            if (Math.abs(nearest - nextStart) <= 8) nextStart = nearest;
+                          let nextStart = Math.max(0, Math.round(origStart + (ev.clientX - startX) / timelineScale));
+                          if (snapEnabled && !ev.altKey) {
+                            const tol = Math.max(3, Math.round(8 / timelineScale));
+                            for (const st of snapTargets) {
+                              if (Math.abs(nextStart - st) <= tol) { nextStart = st; break; }
+                              if (Math.abs(nextStart + durFrames - st) <= tol) { nextStart = Math.max(0, st - durFrames); break; }
+                            }
                           }
-                          onUpdateTimeline("Move Clip", (tl) => ({
+                          onUpdateTimeline('Move Clip', (tl) => ({
                             ...tl,
-                            tracks: tl.tracks.map((t) => t.id !== tr.id ? t : {
-                              ...t,
-                              clips: sortAndValidateTrackClips(t.clips.map((x) => x.id === c.id ? { ...x, timelineStart: nextStart } : x)),
-                            }),
+                            tracks: tl.tracks.map((t) =>
+                              t.id !== tr.id
+                                ? t
+                                : {
+                                    ...t,
+                                    clips: sortAndValidateTrackClips(
+                                      t.clips.map((x) => (x.id === c.id ? { ...x, timelineStart: nextStart } : x))
+                                    ),
+                                  }
+                            ),
                           }));
                         };
-                        const onUp = () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); };
-                        window.addEventListener("pointermove", onMove);
-                        window.addEventListener("pointerup", onUp);
-                      }} onDoubleClick={() => { const idx = tr.clips.findIndex(x => x.id === c.id); if (idx < tr.clips.length - 1) setAbCutIndex(idx); }}
-                      style={{ left: (c.timelineStart * timelineScale) + 'px', width: Math.max(28, dur * timelineScale) + 'px' }}
+                        const onUp = () => {
+                          window.removeEventListener('pointermove', onMove);
+                          window.removeEventListener('pointerup', onUp);
+                        };
+                        window.addEventListener('pointermove', onMove);
+                        window.addEventListener('pointerup', onUp);
+                      }}
                       className={'absolute top-0.5 bottom-0.5 border flex items-center justify-between px-1 text-[10px] font-medium cursor-pointer ' + pacingClass + (c.id === selectedClip?.id ? ' ring-1 ring-amber-400' : '')}
                     >
                       {tr.type === 'audio' && (() => {
@@ -500,12 +549,18 @@ export const EditAndQuickCutWorkspace: React.FC<{
                           {tr.type === 'video' && <span className="text-[8px] font-mono opacity-60 shrink-0">{dur}f</span>}
                         </div>
                         {tr.type === 'audio' ? (
-                          <div className="flex items-end gap-[1px] h-3 w-full opacity-75 overflow-hidden">
-                            {Array.from({ length: Math.min(48, Math.max(8, Math.floor((dur * timelineScale) / 4))) }).map((_, bi) => {
-                              const seed = ((c.id.charCodeAt(bi % c.id.length) + bi * 17) % 100) / 100;
-                              const hPct = Math.max(18, Math.round((0.25 + 0.75 * Math.abs(Math.sin(bi * 0.65 + seed * 3))) * 100));
-                              return <span key={bi} style={{ height: `${hPct}%` }} className="flex-1 bg-emerald-300/80 rounded-t-[1px]" />;
-                            })}
+                          <div className="flex items-end gap-[1px] h-3 w-full opacity-80 overflow-hidden">
+                            {(() => {
+                              const peaks = wavePeaks[c.mediaId];
+                              const count = Math.min(48, Math.max(8, Math.floor((dur * timelineScale) / 4)));
+                              return Array.from({ length: count }).map((_, bi) => {
+                                const pIdx = peaks ? Math.floor((bi / count) * peaks.length) : 0;
+                                const hPct = peaks
+                                  ? Math.round(peaks[pIdx] * 100)
+                                  : Math.max(18, Math.round((0.25 + 0.75 * Math.abs(Math.sin(bi * 0.65))) * 100));
+                                return <span key={bi} style={{ height: `${hPct}%` }} className="flex-1 bg-emerald-300/85 rounded-t-[1px]" />;
+                              });
+                            })()}
                           </div>
                         ) : (
                           <div className={`h-[2px] w-full rounded-full ${tr.type === 'video' ? 'bg-sky-400/55' : 'bg-indigo-400/55'}`} />

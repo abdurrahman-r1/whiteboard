@@ -42,6 +42,7 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
   const [mode, setMode] = useState<'none' | 'draw' | 'pan' | 'drag' | 'resize' | 'rotate' | 'marquee' | 'erase'>('none');
   const [resizeHandle, setResizeHandle] = useState<string>('se');
   const [space, setSpace] = useState(false);
+  const chordRef = useRef<{ key: string; ts: number } | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [lastPt, setLastPt] = useState({ x: 0, y: 0 });
   const [touchMid, setTouchMid] = useState<{ x: number; y: number; dist: number } | null>(null);
@@ -321,7 +322,24 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
       else if (!['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) {
         const mods = [e.ctrlKey || e.metaKey ? 'ctrl' : '', e.altKey ? 'alt' : '', e.shiftKey ? 'shift' : ''].filter(Boolean);
         const combo = [...mods, k].join('+');
-        const match = Object.entries(st.shortcuts).find(([, cfg]) => cfg.enabled && cfg.key.toLowerCase() === combo);
+        const now = performance.now();
+        const prevChord = chordRef.current && now - chordRef.current.ts < 850 ? chordRef.current.key : null;
+        const seqCombo = prevChord && !mods.length ? `${prevChord}>${k}` : null;
+        let match = seqCombo
+          ? Object.entries(st.shortcuts).find(([, cfg]) => cfg.enabled && cfg.key.toLowerCase().replace(/\s+/g, '') === seqCombo)
+          : undefined;
+        if (match) {
+          chordRef.current = null;
+        } else {
+          const isPrefix = !mods.length && Object.values(st.shortcuts).some((cfg) => cfg.enabled && cfg.key.toLowerCase().replace(/\s+/g, '').startsWith(`${k}>`));
+          if (isPrefix) {
+            chordRef.current = { key: k, ts: now };
+            e.preventDefault();
+            return;
+          }
+          chordRef.current = null;
+          match = Object.entries(st.shortcuts).find(([, cfg]) => cfg.enabled && cfg.key.toLowerCase().replace(/\s+/g, '') === combo);
+        }
         if (!match) return;
         e.preventDefault();
         const id = match[0];

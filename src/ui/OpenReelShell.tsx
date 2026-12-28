@@ -37,6 +37,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [splitScreen, setSplitScreen] = useState(false);
   const [safeGuides, setSafeGuides] = useState(true);
+  const [showTransformBox, setShowTransformBox] = useState(true);
   const [dualViewer, setDualViewer] = useState(false);
   const [renderTick, setRenderTick] = useState(0);
   const [srcIn, setSrcIn] = useState<number>(0);
@@ -652,6 +653,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                 <div className={`${theme.panelHeader} flex justify-between items-center text-[10px] font-mono text-zinc-300`}>
                   <span className="truncate"><strong className={theme.accentText}>PROGRAM</strong> · {activeTimeline.name}</span>
                   <div className="flex items-center gap-2">
+                    <button onClick={() => setShowTransformBox((v) => !v)} className={showTransformBox ? theme.btnActive : theme.btn} title="Toggle Interactive Scale & Rotate Handles">Box</button>
                     <button onClick={() => setSafeGuides((v) => !v)} className={safeGuides ? theme.btnActive : theme.btn}>Safe</button>
                     <button onClick={() => { setAnnotateMode((v) => !v); if (annotateMode) setAnnotations([]); }} className={annotateMode ? theme.btnActive : theme.btn}>
                       {annotateMode ? 'Clear' : 'Draw'}
@@ -709,6 +711,82 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                       <div className="w-[82%] h-[82%] border border-sky-400/25" />
                     </div>
                   )}
+                  {showTransformBox && !annotateMode && (() => {
+                    const activeTr = activeTimeline.tracks.find((t) => t.type === 'video' && !t.muted && t.clips.some((c) => playhead >= c.timelineStart && playhead < c.timelineStart + clipDuration(c)));
+                    const activeClip = activeTr?.clips.find((c) => playhead >= c.timelineStart && playhead < c.timelineStart + clipDuration(c));
+                    if (!activeTr || !activeClip || activeClip.isAdjustment) return null;
+                    const wPct = Math.min(96, Math.max(12, activeClip.transform.scaleX * 68));
+                    const hPct = Math.min(96, Math.max(12, activeClip.transform.scaleY * 68));
+                    const leftPct = 50 + (activeClip.transform.x / 1920) * 68 - wPct / 2;
+                    const topPct = 50 + (activeClip.transform.y / 1080) * 68 - hPct / 2;
+                    const updateClipTf = (patch: Partial<typeof activeClip.transform>) => {
+                      setProject((p) => ({
+                        ...p,
+                        timelines: p.timelines.map((tl) => tl.id !== activeTimeline.id ? tl : {
+                          ...tl,
+                          tracks: tl.tracks.map((tr) => tr.id !== activeTr.id ? tr : {
+                            ...tr,
+                            clips: tr.clips.map((c) => c.id !== activeClip.id ? c : { ...c, transform: { ...c.transform, ...patch } }),
+                          }),
+                        }),
+                      }));
+                    };
+                    return (
+                      <div
+                        style={{
+                          left: `${leftPct}%`,
+                          top: `${topPct}%`,
+                          width: `${wPct}%`,
+                          height: `${hPct}%`,
+                          transform: `rotate(${activeClip.transform.rotation || 0}deg)`,
+                        }}
+                        className={`pointer-events-none absolute border ${theme.accentBorder} shadow-[0_0_0_1px_rgba(0,0,0,0.5)]`}
+                      >
+                        <div
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            const box = e.currentTarget.parentElement!.getBoundingClientRect();
+                            const cx = box.left + box.width / 2;
+                            const cy = box.top + box.height / 2;
+                            const onMove = (ev: PointerEvent) => {
+                              const deg = Math.round((Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180) / Math.PI + 90);
+                              updateClipTf({ rotation: deg });
+                            };
+                            const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+                            window.addEventListener('pointermove', onMove);
+                            window.addEventListener('pointerup', onUp);
+                          }}
+                          title="Drag to rotate clip"
+                          className={`pointer-events-auto absolute -top-5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full ${theme.playhead} border border-white cursor-grab`}
+                        />
+                        {(['nw', 'ne', 'sw', 'se'] as const).map((corner) => (
+                          <div
+                            key={corner}
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              const startX = e.clientX;
+                              const origScale = activeClip.transform.scaleX;
+                              const sign = corner.includes('e') ? 1 : -1;
+                              const onMove = (ev: PointerEvent) => {
+                                const nextScale = +Math.max(0.1, Math.min(4, origScale + ((ev.clientX - startX) * sign) / 160)).toFixed(2);
+                                updateClipTf({ scaleX: nextScale, scaleY: nextScale });
+                              };
+                              const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+                              window.addEventListener('pointermove', onMove);
+                              window.addEventListener('pointerup', onUp);
+                            }}
+                            title="Drag corner to scale clip"
+                            className={`pointer-events-auto absolute w-2.5 h-2.5 bg-white border ${theme.accentBorder} ${
+                              corner === 'nw' ? '-top-1 -left-1 cursor-nwse-resize' :
+                              corner === 'ne' ? '-top-1 -right-1 cursor-nesw-resize' :
+                              corner === 'sw' ? '-bottom-1 -left-1 cursor-nesw-resize' :
+                              '-bottom-1 -right-1 cursor-nwse-resize'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    );
+                  })()}
                   {annotations.length > 1 && (
                     <svg className="absolute inset-0 w-full h-full pointer-events-none">
                       <polyline fill="none" stroke={themeId === 'capcut' ? '#00e5ff' : '#38bdf8'} strokeWidth="2.5" points={annotations.map((pt) => pt.x + ',' + pt.y).join(' ')} />

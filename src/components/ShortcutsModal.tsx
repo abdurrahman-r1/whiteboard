@@ -110,7 +110,7 @@ export const ShortcutsModal: React.FC = () => {
         </div>
 
         <div className={`shrink-0 px-4 py-2.5 ${th.sub} border-t ${th.border} flex justify-between text-[11px] ${th.muted}`}>
-          <span>Click any keycap to rebind</span>
+          <span>Click keycap (supports Alt+Key or G&gt;B chords)</span>
           <span>Toggle <kbd className="font-mono font-semibold">Alt + ?</kbd></span>
         </div>
       </div>

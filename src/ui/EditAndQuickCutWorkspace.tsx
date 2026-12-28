@@ -494,7 +494,23 @@ export const EditAndQuickCutWorkspace: React.FC<{
                         title={'Drag Trim In (' + trimMode + ')'}
                         className="w-1.5 h-full bg-white/25 hover:bg-amber-400 cursor-ew-resize z-10 shrink-0"
                       />
-                      <span className="truncate px-1 relative z-10">{c.titleText || c.id}</span>
+                      <div className="flex-1 min-w-0 h-full flex flex-col justify-between overflow-hidden relative z-10 px-1 py-0.5">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="truncate text-[10px] font-medium leading-none">{c.titleText || c.id}</span>
+                          {tr.type === 'video' && <span className="text-[8px] font-mono opacity-60 shrink-0">{dur}f</span>}
+                        </div>
+                        {tr.type === 'audio' ? (
+                          <div className="flex items-end gap-[1px] h-3 w-full opacity-75 overflow-hidden">
+                            {Array.from({ length: Math.min(48, Math.max(8, Math.floor((dur * timelineScale) / 4))) }).map((_, bi) => {
+                              const seed = ((c.id.charCodeAt(bi % c.id.length) + bi * 17) % 100) / 100;
+                              const hPct = Math.max(18, Math.round((0.25 + 0.75 * Math.abs(Math.sin(bi * 0.65 + seed * 3))) * 100));
+                              return <span key={bi} style={{ height: `${hPct}%` }} className="flex-1 bg-emerald-300/80 rounded-t-[1px]" />;
+                            })}
+                          </div>
+                        ) : (
+                          <div className={`h-[2px] w-full rounded-full ${tr.type === 'video' ? 'bg-sky-400/55' : 'bg-indigo-400/55'}`} />
+                        )}
+                      </div>
                       <button
                         onPointerDown={(e) => {
                           if (tr.locked) return;

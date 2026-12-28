@@ -41,6 +41,17 @@ export const CommandPalette: React.FC<{
       { id: 'wb-cht', label: 'Whiteboard: Insert Chart', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ insertModal: 'chart' }); } },
       { id: 'wb-keys', label: 'Whiteboard: Open Keyboard Shortcuts', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ shortcutsOpen: true }); } },
       { id: 'wb-ai', label: 'Whiteboard: Toggle AI Copilot', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ aiOpen: !wb.aiOpen }); } },
+      { id: 'wb-tidy', label: 'Whiteboard: Auto-Arrange Elements to Grid', group: 'Whiteboard', run: () => {
+        onSwitchMode('whiteboard');
+        const cols = Math.max(2, Math.ceil(Math.sqrt(wb.elements.length)));
+        wb.commitHistory();
+        wb.updateElements((el) => {
+          const idx = wb.elements.findIndex((x) => x.id === el.id);
+          if (idx < 0) return el;
+          return { ...el, x: 120 + (idx % cols) * 240, y: 120 + Math.floor(idx / cols) * 190 };
+        });
+      } },
+      { id: 'wb-clear', label: 'Whiteboard: Clear Canvas', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.clearBoard(); } },
     ];
   }, [mode, onSwitchMode, setThemeId]);
 

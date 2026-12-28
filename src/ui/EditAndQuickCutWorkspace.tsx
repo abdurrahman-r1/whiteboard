@@ -99,6 +99,21 @@ export const EditAndQuickCutWorkspace: React.FC<{
         e.preventDefault();
         const maxEnd = Math.max(120, ...timeline.tracks.flatMap((t) => t.clips.map((c) => clipTimelineEnd(c))));
         setTimelineScale(Math.max(0.35, Math.min(6, +(680 / maxEnd).toFixed(2))));
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedClip) {
+        e.preventDefault();
+        const delDur = clipDuration(selectedClip);
+        const delStart = selectedClip.timelineStart;
+        onUpdateTimeline('Ripple Delete Clip', (tl) => ({
+          ...tl,
+          tracks: tl.tracks.map((tr) => {
+            if (tr.locked || !tr.clips.some((c) => c.id === selectedClip.id)) return tr;
+            const remaining = tr.clips
+              .filter((c) => c.id !== selectedClip.id)
+              .map((c) => (e.shiftKey && c.timelineStart > delStart ? { ...c, timelineStart: Math.max(0, c.timelineStart - delDur) } : c));
+            return { ...tr, clips: sortAndValidateTrackClips(remaining) };
+          }),
+        }));
+        setSelectedClipId(null);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -826,9 +841,23 @@ export const EditAndQuickCutWorkspace: React.FC<{
                 ))}
               </div>
             </div>
+            <div className="space-y-1 pt-1">
+              <div className="text-[10px] font-mono uppercase text-zinc-500">Speed Presets</div>
+              <div className="grid grid-cols-5 gap-1">
+                {[0.25, 0.5, 1, 2, 4].map((spd) => (
+                  <button
+                    key={spd}
+                    onClick={() => updateSelectedClip({ speed: spd })}
+                    className={selectedClip.speed === spd ? `${theme.btnActive} text-[10px] font-mono` : `${theme.btn} text-[10px] font-mono`}
+                  >
+                    {spd}x
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-1 pt-1">
-              <button onClick={() => updateSelectedClip({ transform: { ...selectedClip.transform, x: 180, y: 100, scaleX: 0.35, scaleY: 0.35 } })} className="py-1 rounded bg-[#232732] hover:bg-[#2d3240] text-[10px]">PiP Corner</button>
-              <button onClick={() => updateSelectedClip({ transform: { ...selectedClip.transform, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 } })} className="py-1 rounded bg-[#232732] hover:bg-[#2d3240] text-[10px]">Reset Transform</button>
+              <button onClick={() => updateSelectedClip({ transform: { ...selectedClip.transform, x: 180, y: 100, scaleX: 0.35, scaleY: 0.35 } })} className={`py-1 ${theme.btn} text-[10px]`}>PiP Corner</button>
+              <button onClick={() => updateSelectedClip({ transform: { ...selectedClip.transform, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 } })} className={`py-1 ${theme.btn} text-[10px]`}>Reset Transform</button>
             </div>
             <KeyframeCurveEditor keyframes={selectedClip.keyframes} startFrame={selectedClip.timelineStart} durationFrames={clipDuration(selectedClip)} onChange={(keyframes) => updateSelectedClip({ keyframes })} />
             <StabilizeAndLookPanel />

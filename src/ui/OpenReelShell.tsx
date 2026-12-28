@@ -39,6 +39,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const [safeGuides, setSafeGuides] = useState(true);
   const [showTransformBox, setShowTransformBox] = useState(true);
   const [autoKey, setAutoKey] = useState(false);
+  const [viewerZoom, setViewerZoom] = useState(1);
   const [viewerGuides, setViewerGuides] = useState<{ x?: number; y?: number }>({});
   const [dualViewer, setDualViewer] = useState(false);
   const [renderTick, setRenderTick] = useState(0);
@@ -694,6 +695,13 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                     </button>
                     <button onClick={() => setShowTransformBox((v) => !v)} className={showTransformBox ? theme.btnActive : theme.btn} title="Toggle Interactive Scale & Rotate Handles">Box</button>
                     <button onClick={() => setSafeGuides((v) => !v)} className={safeGuides ? theme.btnActive : theme.btn}>Safe</button>
+                    <button
+                      onClick={() => setViewerZoom((z) => (z === 1 ? 1.5 : z === 1.5 ? 2 : 1))}
+                      className={viewerZoom > 1 ? theme.btnActive : theme.btn}
+                      title="Cycle Program Monitor Zoom (100% / 150% / 200%)"
+                    >
+                      {Math.round(viewerZoom * 100)}%
+                    </button>
                     <button onClick={() => { setAnnotateMode((v) => !v); if (annotateMode) setAnnotations([]); }} className={annotateMode ? theme.btnActive : theme.btn}>
                       {annotateMode ? 'Clear' : 'Draw'}
                     </button>
@@ -706,12 +714,13 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                     const r = e.currentTarget.getBoundingClientRect();
                     setAnnotations((prev) => [...prev, { x: e.clientX - r.left, y: e.clientY - r.top }]);
                   }}
-                  className="flex-1 bg-black/95 flex items-center justify-center overflow-hidden relative p-2"
+                  className="flex-1 bg-black/95 flex items-center justify-center overflow-auto relative p-2"
                 >
                   <canvas
                     ref={canvasRef}
                     width={640}
                     height={360}
+                    style={{ transform: `scale(${viewerZoom})`, transformOrigin: "center center" }}
                     title="Drag on preview to reposition active clip"
                     onPointerDown={(e) => {
                       if (annotateMode) return;

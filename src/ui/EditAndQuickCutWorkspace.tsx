@@ -894,7 +894,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
                           {tr.type === 'video' && <span className="text-[8px] font-mono opacity-60 shrink-0">{dur}f</span>}
                         </div>
                         {tr.type === 'audio' ? (
-                          <div className="flex items-end gap-[1px] h-3 w-full opacity-80 overflow-hidden">
+                          <div className="relative flex items-end gap-[1px] h-3.5 w-full opacity-85 overflow-hidden">
                             {(() => {
                               const peaks = wavePeaks[c.mediaId];
                               const count = Math.min(48, Math.max(8, Math.floor((dur * timelineScale) / 4)));
@@ -1200,6 +1200,51 @@ export const EditAndQuickCutWorkspace: React.FC<{
                   title="Add Smooth 1.0x -> 1.15x Ken Burns Slow Push-In"
                 >
                   Ken Burns
+                </button>
+                <button
+                  onClick={() => {
+                    const st = selectedClip.timelineStart;
+                    const end = clipTimelineEnd(selectedClip);
+                    const fadeLen = Math.min(30, Math.max(4, Math.floor((end - st) / 3)));
+                    updateSelectedClip({
+                      keyframes: [
+                        ...selectedClip.keyframes.filter((k) => k.property !== 'volumeDb'),
+                        { id: 'afade-0-' + Date.now(), property: 'volumeDb', frame: st, value: -36, easing: 'ease' },
+                        { id: 'afade-1-' + Date.now(), property: 'volumeDb', frame: st + fadeLen, value: selectedClip.volumeDb || 0, easing: 'ease' },
+                        { id: 'afade-2-' + Date.now(), property: 'volumeDb', frame: end - fadeLen, value: selectedClip.volumeDb || 0, easing: 'ease' },
+                        { id: 'afade-3-' + Date.now(), property: 'volumeDb', frame: end, value: -36, easing: 'ease' },
+                      ],
+                    });
+                  }}
+                  className={`${theme.btn} text-[10px] font-mono`}
+                  title="Add Smooth Audio Volume Fade-In & Fade-Out Keyframes"
+                >
+                  Audio Fade
+                </button>
+                <button
+                  onClick={() => {
+                    const centerX = Math.round(selectedClip.transform.x);
+                    const centerY = Math.round(selectedClip.transform.y);
+                    const baseS = selectedClip.transform.scaleX || 1;
+                    const st = selectedClip.timelineStart;
+                    updateSelectedClip({
+                      keyframes: [
+                        ...selectedClip.keyframes.filter((k) => !['x', 'y', 'scaleX', 'scaleY'].includes(k.property)),
+                        { id: 'pop-sx0-' + Date.now(), property: 'scaleX', frame: st, value: +(baseS * 0.86).toFixed(2), easing: 'ease' },
+                        { id: 'pop-sy0-' + Date.now(), property: 'scaleY', frame: st, value: +(baseS * 0.86).toFixed(2), easing: 'ease' },
+                        { id: 'pop-sx1-' + Date.now(), property: 'scaleX', frame: st + 6, value: +(baseS * 1.04).toFixed(2), easing: 'ease' },
+                        { id: 'pop-sy1-' + Date.now(), property: 'scaleY', frame: st + 6, value: +(baseS * 1.04).toFixed(2), easing: 'ease' },
+                        { id: 'pop-sx2-' + Date.now(), property: 'scaleX', frame: st + 10, value: baseS, easing: 'ease' },
+                        { id: 'pop-sy2-' + Date.now(), property: 'scaleY', frame: st + 10, value: baseS, easing: 'ease' },
+                        { id: 'pop-x-' + Date.now(), property: 'x', frame: st, value: centerX, easing: 'ease' },
+                        { id: 'pop-y-' + Date.now(), property: 'y', frame: st, value: centerY, easing: 'ease' },
+                      ],
+                    });
+                  }}
+                  className={`${theme.btn} text-[10px] font-mono`}
+                  title="Add 10-Frame Elastic Pop-In Entrance Keyframes"
+                >
+                  Pop-In
                 </button>
               </div>
             </div>

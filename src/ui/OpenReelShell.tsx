@@ -233,7 +233,8 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
           .filter((t) => t.type === 'audio' && !t.muted)
           .flatMap((t) => t.clips)
           .find((c) => playhead >= c.timelineStart && playhead < c.timelineStart + clipDuration(c));
-        const gainDb = activeAudioClip?.volumeDb ?? activeClip.volumeDb ?? 0;
+        const targetAudio = activeAudioClip || activeClip;
+        const gainDb = evaluateKeyframes(targetAudio.keyframes, 'volumeDb', playhead, targetAudio.volumeDb ?? 0);
         vid.volume = Math.max(0, Math.min(1, Math.pow(10, gainDb / 20)));
         const relF = Math.round((playhead - activeClip.timelineStart) * Math.abs(activeClip.speed));
         const frameOffset = activeClip.speed < 0

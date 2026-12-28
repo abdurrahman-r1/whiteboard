@@ -16,6 +16,7 @@ import { probeMediaFile, exportTimelineEDL, exportTimelineSRT, exportTimelineFCP
 import { renderTimelineToWebM } from '../engine/videoExporter';
 import { defaultLocalAIService } from '../ai/aiPipeline';
 import { EditAndQuickCutWorkspace } from './EditAndQuickCutWorkspace';
+import { registerContextMenuResolver } from '../utils/contextMenuBus';
 
 const ColourWorkspace = React.lazy(() => import('./ColourWorkspace').then((m) => ({ default: m.ColourWorkspace })));
 const EffectsWorkspace = React.lazy(() => import('./EffectsWorkspace').then((m) => ({ default: m.EffectsWorkspace })));
@@ -328,6 +329,84 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
       setExportPct(null);
     }
   };
+  useEffect(() => {
+    return registerContextMenuResolver((zone, targetId) => {
+      if (zone === 'media-clip' && targetId) {
+        const m = project.media.find((item) => item.id === targetId);
+        if (!m) return null;
+        setSelectedMediaId(m.id);
+        return {
+          title: `Media · ${m.name}`,
+          x: 0,
+          y: 0,
+          items: [
+            { id: 'ins', label: 'Insert at Playhead', shortcut: 'F9', action: () => performEdit('insert') },
+            { id: 'ovr', label: 'Overwrite at Playhead', shortcut: 'F10', action: () => performEdit('overwrite') },
+            { id: 'top', label: 'Place on Overlay (V2)', action: () => performEdit('place-on-top') },
+            {
+              id: 'pick',
+              label: m.flag === 'pick' ? 'Unmark Pick Flag' : 'Mark as Pick',
+              dividerBefore: true,
+              action: () => runCommand('Flag Media', (p) => ({
+                ...p,
+                media: p.media.map((it) => (it.id === m.id ? { ...it, flag: it.flag === 'pick' ? 'none' : 'pick' } : it)),
+              })),
+            },
+            {
+              id: 'del-m',
+              label: 'Remove from Media Pool',
+              danger: true,
+              dividerBefore: true,
+              action: () => runCommand('Remove Media', (p) => ({ ...p, media: p.media.filter((it) => it.id !== m.id) })),
+            },
+          ],
+        };
+      }
+      if (zone === 'program-monitor') {
+        return {
+          title: 'Program Monitor',
+          x: 0,
+          y: 0,
+          items: [
+            { id: 'play', label: shuttleSpeed === 0 ? 'Play' : 'Pause', shortcut: 'Space', action: () => setShuttleSpeed((sp) => (sp === 0 ? 1 : 0)) },
+            { id: 'safe', label: safeGuides ? 'Hide Safe Guides' : 'Show Safe Guides', action: () => setSafeGuides((v) => !v) },
+            { id: 'wipe', label: splitScreen ? 'Disable Split-Screen Wipe' : 'Enable Split-Screen Wipe', action: () => setSplitScreen((v) => !v) },
+            { id: 'draw', label: annotateMode ? 'Clear Pen Annotations' : 'Enable Pen Annotation', action: () => { setAnnotateMode((v) => !v); if (annotateMode) setAnnotations([]); } },
+            { id: 'in', label: 'Mark Timeline In', shortcut: 'I', dividerBefore: true, action: () => runCommand('Mark In', (p) => ({ ...p, timelines: p.timelines.map((t) => (t.id === activeTimeline.id ? { ...t, inFrame: playhead } : t)) })) },
+            { id: 'out', label: 'Mark Timeline Out', shortcut: 'O', action: () => runCommand('Mark Out', (p) => ({ ...p, timelines: p.timelines.map((t) => (t.id === activeTimeline.id ? { ...t, outFrame: playhead } : t)) })) },
+            {
+              id: 'grab',
+              label: 'Grab Still Frame (.png)',
+              dividerBefore: true,
+              action: () => {
+                if (!canvasRef.current) return;
+                const a = document.createElement('a');
+                a.href = canvasRef.current.toDataURL('image/png');
+                a.download = `openreel-frame-${playhead}.png`;
+                a.click();
+              },
+            },
+          ],
+        };
+      }
+      if (zone === 'studio-global') {
+        return {
+          title: 'OpenReel Studio',
+          x: 0,
+          y: 0,
+          items: [
+            { id: 'u', label: 'Undo', shortcut: 'Ctrl+Z', action: () => setProject((p) => historyRef.current.undo(p)) },
+            { id: 'r', label: 'Redo', shortcut: 'Ctrl+Shift+Z', action: () => setProject((p) => historyRef.current.redo(p)) },
+            { id: 'sv', label: 'Save Project Snapshot', dividerBefore: true, action: () => saveProjectSnapshot(project) },
+            { id: 'keys', label: 'Keyboard Shortcuts', action: () => setShortcutsOpen(true) },
+            ...(onSwitchToWhiteboard ? [{ id: 'wb', label: 'Switch to Whiteboard Canvas', dividerBefore: true, action: onSwitchToWhiteboard }] : []),
+          ],
+        };
+      }
+      return null;
+    });
+  });
+
   const filteredMedia = defaultLocalAIService.searchMediaByQuery(project.media, searchQuery);
   const clashes = detectShortcutClashes(shortcuts);
   const meterFillPct = Math.min(100, Math.max(4, ((lufs + 60) / 60) * 100));
@@ -404,7 +483,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
           </div>
           <div className="flex-1 overflow-y-auto p-1.5 space-y-1">
             {filteredMedia.map((m) => (
-              <div key={m.id} onClick={() => setSelectedMediaId(m.id)} className={m.id === selectedMedia?.id ? 'px-2 py-1.5 bg-[#1f2430] border-l-2 border-amber-400 cursor-pointer' : 'px-2 py-1.5 bg-[#161920] hover:bg-[#1b1f28] border-l-2 border-transparent cursor-pointer'}>
+              <div key={m.id} data-ctx-zone="media-clip" data-ctx-id={m.id} onClick={() => setSelectedMediaId(m.id)} className={m.id === selectedMedia?.id ? 'px-2 py-1.5 bg-[#1f2430] border-l-2 border-amber-400 cursor-pointer' : 'px-2 py-1.5 bg-[#161920] hover:bg-[#1b1f28] border-l-2 border-transparent cursor-pointer'}>
                 <div className="truncate font-medium text-zinc-100 text-[11px]">{m.name}</div>
                 <div className="flex justify-between text-[10px] text-zinc-500 font-mono tabular-nums mt-0.5">
                   <span>{m.width}x{m.height}</span>
@@ -440,7 +519,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                 </div>
               </div>
 
-              <div className="flex flex-col min-h-0 relative">
+              <div data-ctx-zone="program-monitor" className="flex flex-col min-h-0 relative">
                 <div className="h-6 px-2.5 bg-[#14161c] border-b border-[#22252e] flex justify-between items-center text-[10px] font-mono text-zinc-300">
                   <span className="truncate"><strong className="text-amber-400">PROGRAM</strong> · {activeTimeline.name}</span>
                   <div className="flex items-center gap-2">

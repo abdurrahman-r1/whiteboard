@@ -8,6 +8,7 @@ import { clipTimelineEnd, sortAndValidateTrackClips } from '../core/frameMath';
 import { type Project, type Timeline, type Clip } from '../core/types';
 import { clipDuration, formatTimecode, fpsFloat } from '../core/frameMath';
 import { detectBeatFramesFromMedia } from '../engine/audioSync';
+import { registerContextMenuResolver } from '../utils/contextMenuBus';
 import { applyTrimToTrack, type TrimMode } from '../core/timelineOps';
 
 export const EditAndQuickCutWorkspace: React.FC<{
@@ -32,6 +33,116 @@ export const EditAndQuickCutWorkspace: React.FC<{
 
   const allClips = timeline.tracks.flatMap((t) => t.clips);
   const selectedClip = allClips.find((c) => c.id === selectedClipId) || allClips[0] || null;
+
+  React.useEffect(() => {
+    return registerContextMenuResolver((zone, targetId) => {
+      if (zone === 'timeline-clip' && targetId) {
+        const clip = allClips.find((c) => c.id === targetId);
+        if (!clip) return null;
+        setSelectedClipId(clip.id);
+        return {
+          title: `Clip · ${clip.titleText || clip.id}`,
+          x: 0,
+          y: 0,
+          items: [
+            {
+              id: 'split',
+              label: 'Blade Split at Playhead',
+              shortcut: 'B',
+              action: () => onUpdateTimeline('Blade Split', (tl) => ({
+                ...tl,
+                tracks: tl.tracks.map((tr) => {
+                  if (tr.locked) return tr;
+                  const next: Clip[] = [];
+                  for (const c of tr.clips) {
+                    const end = clipTimelineEnd(c);
+                    if (c.id === clip.id && playhead > c.timelineStart && playhead < end) {
+                      const leftLen = playhead - c.timelineStart;
+                      const splitSrc = c.sourceIn + Math.round(leftLen * c.speed);
+                      next.push({ ...c, id: c.id + '-A', sourceOut: splitSrc });
+                      next.push({ ...c, id: c.id + '-B', timelineStart: playhead, sourceIn: splitSrc });
+                    } else next.push(c);
+                  }
+                  return { ...tr, clips: sortAndValidateTrackClips(next) };
+                }),
+              })),
+            },
+            {
+              id: 'dup',
+              label: 'Duplicate Clip',
+              action: () => onUpdateTimeline('Duplicate Clip', (tl) => ({
+                ...tl,
+                tracks: tl.tracks.map((tr) =>
+                  tr.clips.some((x) => x.id === clip.id)
+                    ? { ...tr, clips: sortAndValidateTrackClips([...tr.clips, { ...clip, id: 'dup-' + Date.now(), timelineStart: clipTimelineEnd(clip) }]) }
+                    : tr
+                ),
+              })),
+            },
+            {
+              id: 'pip',
+              label: 'Apply PiP Corner Preset',
+              dividerBefore: true,
+              action: () => onUpdateTimeline('PiP Preset', (tl) => ({
+                ...tl,
+                tracks: tl.tracks.map((tr) => ({
+                  ...tr,
+                  clips: tr.clips.map((c) => (c.id === clip.id ? { ...c, transform: { ...c.transform, x: 180, y: 100, scaleX: 0.35, scaleY: 0.35 } } : c)),
+                })),
+              })),
+            },
+            {
+              id: 'reset-t',
+              label: 'Reset Clip Transform',
+              action: () => onUpdateTimeline('Reset Transform', (tl) => ({
+                ...tl,
+                tracks: tl.tracks.map((tr) => ({
+                  ...tr,
+                  clips: tr.clips.map((c) => (c.id === clip.id ? { ...c, transform: { ...c.transform, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 } } : c)),
+                })),
+              })),
+            },
+            {
+              id: 'del-c',
+              label: 'Ripple Delete Clip',
+              danger: true,
+              dividerBefore: true,
+              action: () => onUpdateTimeline('Delete Clip', (tl) => ({
+                ...tl,
+                tracks: tl.tracks.map((tr) => ({ ...tr, clips: tr.clips.filter((c) => c.id !== clip.id) })),
+              })),
+            },
+          ],
+        };
+      }
+      if (zone === 'timeline-area') {
+        return {
+          title: 'Sequence Timeline',
+          x: 0,
+          y: 0,
+          items: [
+            { id: 'mk', label: 'Add Timeline Marker', shortcut: 'M', action: addMarkerAtPlayhead },
+            {
+              id: 'beats',
+              label: 'Auto-Detect Audio Beats',
+              action: async () => {
+                const targetMedia = project.media[0];
+                const beats = await detectBeatFramesFromMedia(targetMedia?.objectUrl, fpsFloat(project.settings.frameRate), targetMedia?.durationFrames || 240);
+                onUpdateTimeline('Detect Audio Beats', (tl) => ({
+                  ...tl,
+                  markers: [
+                    ...tl.markers.filter((m) => !m.id.startsWith('beat-')),
+                    ...beats.map((frame, i) => ({ id: 'beat-' + frame + '-' + i, frame, durationFrames: 1, color: '#f59e0b', title: 'Beat ' + (i + 1), note: 'Transient peak', keywords: ['beat'] })),
+                  ],
+                }));
+              },
+            },
+          ],
+        };
+      }
+      return null;
+    });
+  });
 
   const updateSelectedClip = (patch: Partial<Clip>) => {
     if (!selectedClip) return;
@@ -95,7 +206,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
 
   return (
     <div className="grid grid-cols-12 gap-2.5 h-full text-xs">
-      <div className="col-span-9 flex flex-col gap-1.5 min-h-0">
+      <div data-ctx-zone="timeline-area" className="col-span-9 flex flex-col gap-1.5 min-h-0">
         <div className="flex flex-wrap items-center justify-between gap-2 bg-[#151820] border border-[#22252e] px-2.5 py-1">
           <div className="flex items-center gap-1.5">
             <button onClick={() => onUpdateTimeline("Blade Split", (tl) => ({
@@ -281,6 +392,8 @@ export const EditAndQuickCutWorkspace: React.FC<{
                   return (
                     <div
                       key={c.id}
+                      data-ctx-zone="timeline-clip"
+                      data-ctx-id={c.id}
                       onClick={() => setSelectedClipId(c.id)}
                       onPointerDown={(e) => {
                         if (tr.locked || (e.target as HTMLElement).tagName === "BUTTON") return;

@@ -1,4 +1,4 @@
-import { recognizeFreehandShape } from "../utils/studioFeatures";
+import { getStrokeBackpropNet } from "../utils/bayesianNeuralEngine";
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { UI_THEMES, useBoardStore, type BrushType, type ShapeType, type Tool } from '../store/useBoardStore';
 import { compressImage, erasePointsAt, exportToSvg, findFillTarget, FONT_STACKS, getBounds, getTransformHandles, hitTest, renderElements, renderLatexToImage, resizeElement, moveElement } from '../utils/render';
@@ -26,25 +26,7 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
           }
         }
       }
-      if ((window as any).__autoTidyEnabled !== false && state.elements?.length > (prev?.elements?.length || 0)) {
-        const last = state.elements[state.elements.length - 1];
-        const isFreehand = last && ["pen", "calligraphy", "chalk", "highlighter"].includes(last.type);
-        if (isFreehand && Array.isArray(last.points) && last.points.length >= 8) {
-          const shape = recognizeFreehandShape(last.points);
-          if (shape) {
-            let tidied: any = null;
-            if (shape.type === "rectangle") tidied = { ...last, type: "rect", x: shape.x, y: shape.y, width: shape.width, height: shape.height };
-            else if (shape.type === "ellipse") tidied = { ...last, type: "circle", x: shape.cx - shape.rx, y: shape.cy - shape.ry, width: shape.rx * 2, height: shape.ry * 2 };
-            else if (shape.type === "triangle") {
-              const xs = shape.points.map(p => p.x), ys = shape.points.map(p => p.y);
-              tidied = { ...last, type: "triangle", x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
-            } else if (shape.type === "line") {
-              tidied = { ...last, type: "arrow", points: [shape.start, shape.end] };
-            }
-            if (tidied) useBoardStore.setState({ elements: [...state.elements.slice(0, -1), tidied] } as any);
-          }
-        }
-      }
+
     });
     return () => unsub();
   }, []);
@@ -354,7 +336,12 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
   const handleDoubleClick = (e: React.MouseEvent) => {
     const pos = toWorld(e.clientX, e.clientY);
     const hit = hitTest(s.elements, s.layers, pos.x, pos.y);
-    if (!hit) return;
+    if (!hit) {
+      const fill = s.color === '#000000' || s.color === '#1f1e1d' || s.color === '#f5f4ef' ? '#fef08a' : s.color;
+      const id = s.addElement({ id: crypto.randomUUID(), type: 'sticky', x: snap(pos.x) - 85, y: snap(pos.y) - 75, width: 170, height: 150, text: '', color: fill, fillColor: fill, strokeWidth: 2 });
+      s.set({ editingTextId: id, tool: 'cursor' });
+      return;
+    }
     if (hit.type === 'chart' && pos.y <= getBounds(hit).y + 36) {
       s.set({ editingChartTitleId: hit.id, selectedIds: [] });
       return;
@@ -649,6 +636,20 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
       const ids = s.elements.filter((el) => vis.has(el.layerId) && (() => { const b = getBounds(el); return b.x < mx + mw && b.x + b.w > mx && b.y < my + mh && b.y + b.h > my; })()).map((el) => el.id);
       s.set({ selectedIds: ids }); setMarquee(null);
     }
+    if (mode === 'draw' && autoTidy && BRUSHES.includes(s.tool as BrushType) && s.elements.length) {
+      const last = s.elements[s.elements.length - 1];
+      if (last && Array.isArray(last.points) && last.points.length >= 8 && !last.isStraightLine) {
+        const pred = getStrokeBackpropNet().predict(last.points);
+        if (pred.shape !== 'none' && pred.confidence >= 0.72) {
+          const b = getBounds(last);
+          const tidied = pred.shape === 'arrow'
+            ? { ...last, type: 'arrow' as const, x: last.points[0][0], y: last.points[0][1], width: last.points[last.points.length - 1][0] - last.points[0][0], height: last.points[last.points.length - 1][1] - last.points[0][1], points: undefined }
+            : { ...last, type: pred.shape, x: b.x + 6, y: b.y + 6, width: Math.max(18, b.w - 12), height: Math.max(18, b.h - 12), points: undefined };
+          getStrokeBackpropNet().train(last.points, pred.shape, 0.025);
+          s.updateLast(() => tidied);
+        }
+      }
+    }
     setGuides({}); setMode('none');
   };
 
@@ -724,6 +725,36 @@ export const Canvas: React.FC<{ onSwitchToStudio?: () => void }> = ({ onSwitchTo
       {eraserPos && (s.tool === 'pointEraser' || s.tool === 'eraser') && (
         <div style={{ left: eraserPos.x, top: eraserPos.y, width: Math.max(14, s.strokeWidth * 5), height: Math.max(14, s.strokeWidth * 5) }} className="pointer-events-none fixed -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#d97757] bg-[#d97757]/15 z-30" />
       )}
+      {s.selectedIds.length === 1 && (() => {
+        const selEl = s.elements.find((el) => el.id === s.selectedIds[0]);
+        if (!selEl || selEl.type !== 'sticky') return null;
+        const b = getBounds(selEl);
+        const left = Math.min(window.innerWidth - 220, Math.max(12, b.x * s.camera.zoom + s.camera.x));
+        const top = Math.max(58, b.y * s.camera.zoom + s.camera.y - 40);
+        const toggleVote = () => {
+          s.commitHistory();
+          s.updateElements((el) => (el.id === selEl.id ? { ...el, votes: (el.votes || 0) + 1 } : el));
+        };
+        const toggleEmoji = (emo: string) => {
+          s.commitHistory();
+          s.updateElements((el) => {
+            if (el.id !== selEl.id) return el;
+            const cur = { ...(el.reactions || {}) };
+            cur[emo] = (cur[emo] || 0) + 1;
+            return { ...el, reactions: cur };
+          });
+        };
+        return (
+          <div style={{ left, top }} onPointerDown={(e) => e.stopPropagation()} className={`fixed z-30 flex items-center gap-1 px-2 py-1 ${th.panel} ${th.text} border ${th.border} rounded-full shadow-lg text-xs`}>
+            <button onClick={toggleVote} title="Upvote (+1)" className="px-1.5 py-0.5 rounded-full hover:bg-[#d97757]/15 font-medium">👍 {selEl.votes || 0}</button>
+            {['🔥', '❤️', '🚀', '💡'].map((emo) => (
+              <button key={emo} onClick={() => toggleEmoji(emo)} className="px-1 py-0.5 rounded-full hover:bg-[#d97757]/15">
+                {emo}{selEl.reactions?.[emo] ? ` ${selEl.reactions[emo]}` : ''}
+              </button>
+            ))}
+          </div>
+        );
+      })()}
       <CanvasMinimap />
       {ctxMenu && (() => {
         const targetEl = ctxMenu.targetId ? s.elements.find((el) => el.id === ctxMenu.targetId) : undefined;

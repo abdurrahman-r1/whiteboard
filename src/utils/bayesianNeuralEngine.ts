@@ -407,3 +407,125 @@ export function evaluateSafeMathExpression(expr: string, xVal: number): number |
 
 let sharedBrain: HybridBayesianNetwork | null = null;
 export const getHybridBrain = () => (sharedBrain ??= new HybridBayesianNetwork());
+
+export type StrokeShapeClass = 'rect' | 'circle' | 'diamond' | 'triangle' | 'arrow' | 'none';
+const STROKE_CLASSES: StrokeShapeClass[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'none'];
+
+export class OnlineStrokeBackpropNet {
+  private w1 = new Float32Array(24 * 32);
+  private b1 = new Float32Array(24);
+  private w2 = new Float32Array(6 * 24);
+  private b2 = new Float32Array(6);
+
+  constructor() {
+    let seed = 9001;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return (seed / 4294967296 - 0.5) * 0.3;
+    };
+    for (let i = 0; i < this.w1.length; i++) this.w1[i] = rand();
+    for (let i = 0; i < this.w2.length; i++) this.w2[i] = rand();
+
+    // Pretrain on synthetic normalized stroke geometries (16 resampled (x,y) pairs -> 32 features)
+    const genPoly = (verts: [number, number][], close = true) => {
+      const pts: number[][] = [];
+      const segs = close ? verts.length : verts.length - 1;
+      for (let s = 0; s < segs; s++) {
+        const [x0, y0] = verts[s];
+        const [x1, y1] = verts[(s + 1) % verts.length];
+        for (let k = 0; k < 6; k++) {
+          const t = k / 6;
+          pts.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]);
+        }
+      }
+      return pts;
+    };
+    const circlePts = Array.from({ length: 24 }, (_, i) => {
+      const a = (i / 24) * Math.PI * 2;
+      return [0.5 + 0.45 * Math.cos(a), 0.5 + 0.45 * Math.sin(a)];
+    });
+    const samples: { pts: number[][]; cls: StrokeShapeClass }[] = [
+      { pts: genPoly([[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]]), cls: 'rect' },
+      { pts: circlePts, cls: 'circle' },
+      { pts: genPoly([[0.5, 0.05], [0.95, 0.5], [0.5, 0.95], [0.05, 0.5]]), cls: 'diamond' },
+      { pts: genPoly([[0.5, 0.08], [0.92, 0.9], [0.08, 0.9]]), cls: 'triangle' },
+      { pts: genPoly([[0.1, 0.5], [0.9, 0.5]], false), cls: 'arrow' },
+      { pts: genPoly([[0.1, 0.9], [0.9, 0.1]], false), cls: 'arrow' },
+    ];
+    for (let ep = 0; ep < 90; ep++) {
+      for (const sm of samples) this.train(sm.pts, sm.cls, 0.06);
+    }
+  }
+
+  public extractFeatures(pts: number[][]): Float32Array {
+    const feat = new Float32Array(32);
+    if (pts.length < 2) return feat;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const [x, y] of pts) {
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+    }
+    const w = Math.max(1e-3, maxX - minX);
+    const h = Math.max(1e-3, maxY - minY);
+    for (let i = 0; i < 16; i++) {
+      const idx = Math.min(pts.length - 1, Math.floor((i / 15) * (pts.length - 1)));
+      feat[i * 2] = (pts[idx][0] - minX) / w - 0.5;
+      feat[i * 2 + 1] = (pts[idx][1] - minY) / h - 0.5;
+    }
+    return feat;
+  }
+
+  private forward(x: Float32Array) {
+    const h = new Float32Array(24);
+    for (let i = 0; i < 24; i++) {
+      let s = this.b1[i];
+      for (let j = 0; j < 32; j++) s += this.w1[i * 32 + j] * x[j];
+      h[i] = Math.max(0, s);
+    }
+    const logits = new Float32Array(6);
+    let maxL = -Infinity;
+    for (let i = 0; i < 6; i++) {
+      let s = this.b2[i];
+      for (let j = 0; j < 24; j++) s += this.w2[i * 24 + j] * h[j];
+      logits[i] = s;
+      if (s > maxL) maxL = s;
+    }
+    const probs = new Float32Array(6);
+    let sum = 0;
+    for (let i = 0; i < 6; i++) { probs[i] = Math.exp(logits[i] - maxL); sum += probs[i]; }
+    for (let i = 0; i < 6; i++) probs[i] /= sum;
+    return { h, probs };
+  }
+
+  public train(pts: number[][], label: StrokeShapeClass, lr = 0.04) {
+    const target = STROKE_CLASSES.indexOf(label);
+    if (target < 0) return;
+    const x = this.extractFeatures(pts);
+    const { h, probs } = this.forward(x);
+    const dZ2 = probs.map((p, i) => p - (i === target ? 1 : 0));
+    const dH = new Float32Array(24);
+    for (let i = 0; i < 6; i++) {
+      for (let j = 0; j < 24; j++) {
+        dH[j] += dZ2[i] * this.w2[i * 24 + j];
+        this.w2[i * 24 + j] -= lr * dZ2[i] * h[j];
+      }
+      this.b2[i] -= lr * dZ2[i];
+    }
+    for (let j = 0; j < 24; j++) {
+      if (h[j] <= 0) continue;
+      for (let k = 0; k < 32; k++) this.w1[j * 32 + k] -= lr * dH[j] * x[k];
+      this.b1[j] -= lr * dH[j];
+    }
+  }
+
+  public predict(pts: number[][]): { shape: StrokeShapeClass; confidence: number } {
+    const x = this.extractFeatures(pts);
+    const { probs } = this.forward(x);
+    let best = 0;
+    for (let i = 1; i < 6; i++) if (probs[i] > probs[best]) best = i;
+    return { shape: STROKE_CLASSES[best], confidence: probs[best] };
+  }
+}
+
+let strokeNet: OnlineStrokeBackpropNet | null = null;
+export const getStrokeBackpropNet = () => (strokeNet ??= new OnlineStrokeBackpropNet());

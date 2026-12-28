@@ -522,6 +522,29 @@ export function renderElements(
           ctx.font = '15px Inter, system-ui, sans-serif';
           wrapText(ctx, el.text, x + 14, y + 28, Math.abs(sw) - 28, 20);
         }
+        const badges: string[] = [];
+        if (el.votes && el.votes > 0) badges.push(`👍 ${el.votes}`);
+        if (el.reactions) {
+          for (const [emo, cnt] of Object.entries(el.reactions)) {
+            if (cnt > 0) badges.push(`${emo} ${cnt}`);
+          }
+        }
+        if (badges.length) {
+          ctx.save();
+          ctx.font = '600 11px Inter, system-ui, sans-serif';
+          let bx = x + 10;
+          const by = y + sh - 24;
+          for (const bTxt of badges.slice(0, 3)) {
+            const bw = ctx.measureText(bTxt).width + 12;
+            ctx.fillStyle = 'rgba(255,255,255,0.88)';
+            ctx.beginPath(); ctx.roundRect(bx, by, bw, 18, 9); ctx.fill();
+            ctx.fillStyle = '#181716';
+            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.fillText(bTxt, bx + 6, by + 9);
+            bx += bw + 5;
+          }
+          ctx.restore();
+        }
       } else if ((el.type === 'image' || el.type === 'math') && el.src) {
         const img = getCachedImage(el.src, redraw);
         if (img.complete && img.naturalWidth) ctx.drawImage(img, x, y, w || img.naturalWidth, h || img.naturalHeight);

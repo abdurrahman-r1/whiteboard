@@ -109,6 +109,8 @@ export interface BoardElement {
   rotation?: number;
   flipX?: boolean;
   flipY?: boolean;
+  votes?: number;
+  reactions?: Record<string, number>;
 }
 
 interface BoardState {

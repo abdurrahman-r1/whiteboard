@@ -142,8 +142,8 @@ export const WhiteboardToolbar: React.FC<{
           <TipBtn label="AI copilot" shortcut={s.shortcuts.ai?.key} onClick={() => s.set({ aiOpen: !s.aiOpen })} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Sparkles size={15} /></TipBtn>
           <TipBtn label="Keyboard shortcuts" onClick={() => s.set({ shortcutsOpen: true })} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Keyboard size={15} /></TipBtn>
           <div className={`flex items-center p-0.5 border ${st.wbPill}`} title="Switch Studio UI Theme">
-            <button onClick={() => themeId !== 'resolve' && toggleTheme()} className={themeId === 'resolve' ? 'px-2 py-0.5 rounded-[2px] bg-sky-500/20 text-sky-300 font-medium text-[10px]' : 'px-2 py-0.5 text-zinc-500 hover:text-zinc-300 text-[10px]'}>Resolve</button>
-            <button onClick={() => themeId !== 'capcut' && toggleTheme()} className={themeId === 'capcut' ? 'px-2 py-0.5 rounded-lg bg-[#00e5ff]/20 text-[#00e5ff] font-medium text-[10px]' : 'px-2 py-0.5 text-zinc-500 hover:text-zinc-300 text-[10px]'}>CapCut</button>
+            <button onClick={() => themeId !== 'resolve' && toggleTheme()} className={themeId === 'resolve' ? 'px-2 py-0.5 rounded-[2px] bg-sky-500/20 text-sky-300 font-medium text-[10px]' : 'px-2 py-0.5 text-zinc-500 hover:text-zinc-300 text-[10px]'}>Precision</button>
+            <button onClick={() => themeId !== 'capcut' && toggleTheme()} className={themeId === 'capcut' ? 'px-2 py-0.5 rounded-lg bg-[#00e5ff]/20 text-[#00e5ff] font-medium text-[10px]' : 'px-2 py-0.5 text-zinc-500 hover:text-zinc-300 text-[10px]'}>Modern</button>
           </div>
           {onSwitchToStudio && (
             <TipBtn label="Open video studio" onClick={onSwitchToStudio} className="ml-1 px-2.5 py-1.5 rounded-lg ${st.primaryBtn} text-[11px]">

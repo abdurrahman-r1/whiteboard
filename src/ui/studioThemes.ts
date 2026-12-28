@@ -46,7 +46,7 @@ export interface StudioThemeTokens {
 export const STUDIO_THEMES: Record<StudioThemeId, StudioThemeTokens> = {
   resolve: {
     id: 'resolve',
-    label: 'Resolve / Premiere',
+    label: 'Precision Dark',
     appBg: 'bg-[#0b0c0f] text-zinc-200',
     header: 'h-9 px-3 bg-[#13151a] border-b border-[#22252d]',
     footer: 'h-7 bg-[#111317] border-t border-[#22252d]',
@@ -80,7 +80,7 @@ export const STUDIO_THEMES: Record<StudioThemeId, StudioThemeTokens> = {
   },
   capcut: {
     id: 'capcut',
-    label: 'CapCut Studio',
+    label: 'Modern Glass',
     appBg: 'bg-[#090a0c] text-zinc-100',
     header: 'h-10 px-3.5 bg-[#121318] border-b border-white/[0.07]',
     footer: 'h-8 bg-[#101116] border-t border-white/[0.07]',

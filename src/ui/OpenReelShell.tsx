@@ -547,8 +547,8 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
         </div>
         <div className="flex items-center gap-1.5">
           <div className={`flex items-center ${theme.pillGroup}`} title="Switch Studio UI Theme">
-            <button onClick={() => themeId !== 'resolve' && toggleTheme()} className={themeId === 'resolve' ? `px-2 py-0.5 ${theme.radiusSm} bg-sky-500/20 text-sky-300 font-medium text-[10px]` : `px-2 py-0.5 ${theme.radiusSm} text-zinc-500 hover:text-zinc-300 text-[10px]`}>Resolve</button>
-            <button onClick={() => themeId !== 'capcut' && toggleTheme()} className={themeId === 'capcut' ? `px-2 py-0.5 ${theme.radiusSm} bg-[#00e5ff]/20 text-[#00e5ff] font-medium text-[10px]` : `px-2 py-0.5 ${theme.radiusSm} text-zinc-500 hover:text-zinc-300 text-[10px]`}>CapCut</button>
+            <button onClick={() => themeId !== 'resolve' && toggleTheme()} className={themeId === 'resolve' ? `px-2 py-0.5 ${theme.radiusSm} bg-sky-500/20 text-sky-300 font-medium text-[10px]` : `px-2 py-0.5 ${theme.radiusSm} text-zinc-500 hover:text-zinc-300 text-[10px]`}>Precision</button>
+            <button onClick={() => themeId !== 'capcut' && toggleTheme()} className={themeId === 'capcut' ? `px-2 py-0.5 ${theme.radiusSm} bg-[#00e5ff]/20 text-[#00e5ff] font-medium text-[10px]` : `px-2 py-0.5 ${theme.radiusSm} text-zinc-500 hover:text-zinc-300 text-[10px]`}>Modern</button>
           </div>
           <button onClick={() => setDualViewer((v) => !v)} className={dualViewer ? theme.btnActive : theme.btn} title="Toggle Source + Program Dual Viewers">
             {dualViewer ? '2-Up' : '1-Up'}

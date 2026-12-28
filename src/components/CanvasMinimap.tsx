@@ -59,7 +59,7 @@ export const CanvasMinimap: React.FC = () => {
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => s.set({ minimapOpen: true })}
         title="Show Minimap (M)"
-        className={`fixed top-14 right-3 z-20 flex items-center gap-1.5 px-2.5 py-1.5 ${st.wbDock} border backdrop-blur-xl shadow-md hover:border-sky-400/60 text-[11px] font-medium transition-colors`}
+        className={`fixed top-14 right-2 sm:right-3 z-20 scale-90 sm:scale-100 origin-top-right flex items-center gap-1.5 px-2.5 py-1.5 ${st.wbDock} border backdrop-blur-xl shadow-md hover:border-sky-400/60 text-[11px] font-medium transition-colors`}
       >
         <MapIcon size={13} className="${st.wbAccent}" />
         <span>Map</span>
@@ -91,7 +91,7 @@ export const CanvasMinimap: React.FC = () => {
   return (
     <div
       onPointerDown={(e) => e.stopPropagation()}
-      className={`fixed top-14 right-3 z-20 rounded-xl border ${th.border} ${th.panel} backdrop-blur-xl p-1.5 shadow-lg select-none`}
+      className={`fixed top-14 right-2 sm:right-3 z-20 scale-90 sm:scale-100 origin-top-right rounded-xl border ${th.border} ${th.panel} backdrop-blur-xl p-1.5 shadow-lg select-none`}
     >
       <div className="flex items-center justify-between px-1 pb-1 text-[10px]">
         <span className={`font-medium flex items-center gap-1 ${th.muted}`}>

@@ -119,12 +119,12 @@ export const WhiteboardToolbar: React.FC<{
 
   return (
     <>
-      <div className={`fixed top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-2.5 py-1.5 ${st.wbDock} border backdrop-blur-xl`}>
+      <div className={`fixed top-2.5 left-1/2 -translate-x-1/2 z-20 max-w-[96vw] overflow-x-auto flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1.5 ${st.wbDock} border backdrop-blur-xl`}>
         <div className="flex items-center gap-2 pr-2 border-r border-current/10">
           <div className={`w-7 h-7 rounded-lg ${th.sub} border ${th.border} flex items-center justify-center`}>
             <Compass size={15} className="${st.wbAccent}" />
           </div>
-          <input value={s.boardTitle} onChange={(e) => s.set({ boardTitle: e.target.value })} aria-label="Canvas title" className="w-28 bg-transparent outline-none text-xs font-semibold" />
+          <input value={s.boardTitle} onChange={(e) => s.set({ boardTitle: e.target.value })} aria-label="Canvas title" className="w-20 sm:w-28 bg-transparent outline-none text-xs font-semibold" />
         </div>
 
         <StudioPowerControls
@@ -171,7 +171,7 @@ export const WhiteboardToolbar: React.FC<{
         </div>
       )}
 
-      <div className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2.5 py-2 ${st.wbDock} border backdrop-blur-xl`}>
+      <div className={`fixed bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[96vw] overflow-x-auto flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 ${st.wbDock} border backdrop-blur-xl`}>
         {dockSide === 'bottom' && (
           <>
             {toolItems.map((it) => (

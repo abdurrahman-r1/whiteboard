@@ -79,8 +79,8 @@ export const EffectsWorkspace: React.FC<{
   };
 
   return (
-    <div className="grid grid-cols-12 gap-2.5 h-full">
-      <div className="col-span-8 bg-[#101217] border border-[#22252e] rounded relative overflow-hidden">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 h-full">
+      <div className="lg:col-span-8 bg-[#101217] border border-[#22252e] rounded relative overflow-hidden">
         <div className="absolute top-2 left-2 z-10 flex gap-1 flex-wrap">
           <button onClick={() => addNode('chroma-key', 'Chroma Keyer')} className="px-2 py-0.5 rounded bg-[#1d2028] hover:bg-[#282c37] border border-[#2f3441] text-[10px] flex items-center gap-1"><Plus className="w-3 h-3" /> Keyer</button>
           <button onClick={() => addNode('roto-mask', 'Bezier Roto')} className="px-2 py-0.5 rounded bg-[#1d2028] hover:bg-[#282c37] border border-[#2f3441] text-[10px] flex items-center gap-1"><Plus className="w-3 h-3" /> Roto</button>
@@ -110,7 +110,7 @@ export const EffectsWorkspace: React.FC<{
         ))}
       </div>
 
-      <div className={`col-span-4 ${theme.subPanel} p-2.5 flex flex-col justify-between text-xs`}>
+      <div className={`lg:col-span-4 ${theme.subPanel} p-2.5 flex flex-col justify-between text-xs`}>
         <div>
           <div className="flex justify-between items-center font-semibold text-zinc-300 pb-1 mb-1.5 border-b border-[#22252e]">
             <span>{selected?.label || 'Node Inspector'}</span>

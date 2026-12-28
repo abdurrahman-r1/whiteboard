@@ -373,8 +373,8 @@ export const EditAndQuickCutWorkspace: React.FC<{
   };
 
   return (
-    <div className="grid grid-cols-12 gap-2.5 h-full text-xs">
-      <div data-ctx-zone="timeline-area" className="col-span-9 flex flex-col gap-1.5 min-h-0">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 h-full text-xs">
+      <div data-ctx-zone="timeline-area" className="lg:col-span-9 flex flex-col gap-1.5 min-h-[210px]">
         <div className={`flex flex-wrap items-center justify-between gap-2 ${theme.subPanel} px-2.5 py-1.5`}>
           <div className="flex items-center gap-1.5">
             <button onClick={() => onUpdateTimeline("Blade Split", (tl) => ({
@@ -1128,7 +1128,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
         </div>
       </div>
 
-      <div className={`col-span-3 ${theme.subPanel} p-2.5 overflow-y-auto space-y-2.5`}>
+      <div className={`lg:col-span-3 ${theme.subPanel} p-2.5 overflow-y-auto space-y-2.5`}>
         <div className="font-semibold text-stone-300 border-b border-[#252934] pb-1 flex items-center justify-between">
           <span className="uppercase tracking-wider text-[10px] ${theme.accentText}">Inspector</span>
           <Sparkles className="w-3.5 h-3.5 ${theme.accentText}" />

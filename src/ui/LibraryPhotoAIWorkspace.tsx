@@ -42,8 +42,8 @@ export const LibraryPhotoAIWorkspace: React.FC<{
   };
 
   return (
-    <div className="grid grid-cols-12 gap-2.5 h-full text-xs">
-      <div className={`col-span-8 ${theme.subPanel} p-2.5 flex flex-col gap-2`}>
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 h-full text-xs">
+      <div className={`lg:col-span-8 ${theme.subPanel} p-2.5 flex flex-col gap-2`}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <span className="font-semibold text-zinc-300 uppercase">{mode === 'photo' ? 'Photo Albums & Stills' : 'Smart Bins & Slate'}</span>
@@ -105,7 +105,7 @@ export const LibraryPhotoAIWorkspace: React.FC<{
         <CameraCardAndVRPanel />
       </div>
 
-      <div className={`col-span-4 ${theme.subPanel} p-2.5 flex flex-col justify-between`}>
+      <div className={`lg:col-span-4 ${theme.subPanel} p-2.5 flex flex-col justify-between`}>
         <div>
           <div className="flex items-center justify-between font-semibold text-zinc-300 pb-1.5 mb-2 border-b border-[#22252e]">
             <span>Local AI Transcript Cut</span>

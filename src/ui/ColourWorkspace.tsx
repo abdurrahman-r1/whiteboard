@@ -296,10 +296,10 @@ export const ColourWorkspace: React.FC<{
         </div>
       </div>
 
-      <div className="grid grid-cols-12 gap-2.5 flex-1 min-h-0">
-        <div className="col-span-9 min-h-0">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 flex-1 min-h-0">
+        <div className="lg:col-span-9 min-h-0">
           {tab === 'wheels' && (
-            <div className="grid grid-cols-4 gap-2.5 h-full">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 h-full">
               <RadialGradingWheel title="Lift" value={grade.lift} neutral={0} onChange={(lift) => onChange({ lift })} onReset={() => onChange({ lift: DEFAULT_GRADE.lift })} />
               <RadialGradingWheel title="Gamma" value={grade.gamma} neutral={1} onChange={(gamma) => onChange({ gamma })} onReset={() => onChange({ gamma: DEFAULT_GRADE.gamma })} />
               <RadialGradingWheel title="Gain" value={grade.gain} neutral={1} onChange={(gain) => onChange({ gain })} onReset={() => onChange({ gain: DEFAULT_GRADE.gain })} />
@@ -308,7 +308,7 @@ export const ColourWorkspace: React.FC<{
           )}
 
           {tab === 'bars' && (
-            <div className="grid grid-cols-4 gap-2.5 h-full">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 h-full">
               <VerticalColorBars title="Lift" value={grade.lift} min={-0.5} max={0.5} step={0.01} onChange={(lift) => onChange({ lift })} onReset={() => onChange({ lift: DEFAULT_GRADE.lift })} />
               <VerticalColorBars title="Gamma" value={grade.gamma} min={0.2} max={2.0} step={0.02} onChange={(gamma) => onChange({ gamma })} onReset={() => onChange({ gamma: DEFAULT_GRADE.gamma })} />
               <VerticalColorBars title="Gain" value={grade.gain} min={0} max={2.0} step={0.02} onChange={(gain) => onChange({ gain })} onReset={() => onChange({ gain: DEFAULT_GRADE.gain })} />
@@ -317,7 +317,7 @@ export const ColourWorkspace: React.FC<{
           )}
 
           {tab === 'log' && (
-            <div className="grid grid-cols-4 gap-2.5 h-full">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 h-full">
               <RadialGradingWheel title="Shadows" value={logShadows} neutral={0} onChange={(v) => { setLogShadows(v); onChange({ lift: v }); }} onReset={() => setLogShadows({ m: 0, r: 0, g: 0, b: 0 })} />
               <RadialGradingWheel title="Midtones" value={logMidtones} neutral={0} onChange={(v) => { setLogMidtones(v); onChange({ offset: v }); }} onReset={() => setLogMidtones({ m: 0, r: 0, g: 0, b: 0 })} />
               <RadialGradingWheel title="Highlights" value={logHighlights} neutral={1} onChange={(v) => { setLogHighlights(v); onChange({ gain: v }); }} onReset={() => setLogHighlights({ m: 1, r: 1, g: 1, b: 1 })} />
@@ -336,8 +336,8 @@ export const ColourWorkspace: React.FC<{
           )}
 
           {tab === 'curves' && (
-            <div className="grid grid-cols-12 gap-2.5 h-full">
-              <div className={`col-span-7 ${theme.subPanel} p-2 flex flex-col justify-between`}>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 h-full">
+              <div className={`lg:col-span-7 ${theme.subPanel} p-2 flex flex-col justify-between`}>
                 <div className="flex items-center gap-1 flex-wrap">
                   {([
                     ['curvesY', 'Custom Y'],
@@ -372,7 +372,7 @@ export const ColourWorkspace: React.FC<{
                 </svg>
               </div>
 
-              <div className={`col-span-5 ${theme.subPanel} p-2.5 flex flex-col justify-between`}>
+              <div className={`lg:col-span-5 ${theme.subPanel} p-2.5 flex flex-col justify-between`}>
                 <div className="space-y-1.5">
                   <div className="font-medium text-zinc-300">HSL Qualifier &amp; .CUBE LUT</div>
                   <div className="h-3 rounded" style={{ background: 'linear-gradient(to right, #ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)' }} />
@@ -396,7 +396,7 @@ export const ColourWorkspace: React.FC<{
           )}
         </div>
 
-        <div className="col-span-3 flex flex-col">
+        <div className="lg:col-span-3 flex flex-col">
           <ProScopesViewer scopes={scopes} grade={grade} />
         </div>
       </div>

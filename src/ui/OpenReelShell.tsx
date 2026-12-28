@@ -42,6 +42,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const [viewerZoom, setViewerZoom] = useState(1);
   const [loopPlayback, setLoopPlayback] = useState(true);
   const [previewAspect, setPreviewAspect] = useState<'16:9' | '9:16' | '1:1'>('16:9');
+  const [mobileMediaOpen, setMobileMediaOpen] = useState(false);
   const [viewerGuides, setViewerGuides] = useState<{ x?: number; y?: number }>({});
   const [dualViewer, setDualViewer] = useState(false);
   const [renderTick, setRenderTick] = useState(0);
@@ -585,15 +586,23 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
   const meterFillPct = Math.min(100, Math.max(4, ((lufs + 60) / 60) * 100));
 
   return (
-    <div className={`min-w-[1280px] h-screen flex flex-col ${theme.appBg} font-sans select-none overflow-hidden`}>
+    <div className={`w-full min-h-[100dvh] h-[100dvh] flex flex-col ${theme.appBg} font-sans select-none overflow-hidden`}>
       <video ref={videoRef} onLoadedData={() => setRenderTick((t) => t + 1)} onSeeked={() => setRenderTick((t) => t + 1)} className="hidden" playsInline />
 
-      <header className={`${theme.header} flex items-center justify-between text-[11px] shrink-0`}>
+      <header className={`${theme.header} flex items-center justify-between gap-2 text-[11px] shrink-0 overflow-x-auto no-scrollbar`}>
         <div className="flex items-center gap-2.5">
-          <div className={`flex items-center gap-2 pr-2.5 border-r ${theme.border}`}>
+          <button
+            onClick={() => setMobileMediaOpen((v) => !v)}
+            className={`lg:hidden ${theme.btn} flex items-center gap-1 shrink-0`}
+            title="Toggle Media Pool Drawer"
+          >
+            <FolderOpen className={`w-3.5 h-3.5 ${theme.accentText}`} />
+            <span>Media</span>
+          </button>
+          <div className={`flex items-center gap-2 pr-2.5 border-r ${theme.border} shrink-0`}>
             <span className={`w-2 h-2 rounded-full ${themeId === 'capcut' ? 'bg-[#00e5ff] shadow-[0_0_8px_rgba(0,229,255,0.7)]' : 'bg-sky-400'}`} />
             <span className="font-semibold tracking-[0.14em] text-zinc-100">OPENREEL</span>
-            <span className={`text-[9px] font-mono px-1 py-0.2 ${theme.radiusSm} bg-white/[0.05] text-zinc-400`}>STUDIO</span>
+            <span className={`hidden sm:inline text-[9px] font-mono px-1 py-0.2 ${theme.radiusSm} bg-white/[0.05] text-zinc-400`}>STUDIO</span>
           </div>
           <div className={`flex items-center gap-0.5 ${theme.pillGroup}`}>
             {project.timelines.map((tl) => (
@@ -676,7 +685,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
       )}
 
       <div className={`flex-1 flex min-h-0 overflow-hidden ${theme.bodyGap}`}>
-        <aside className={`w-60 ${theme.panel} border-r flex flex-col text-xs shrink-0 overflow-hidden`}>
+        <aside className={`${mobileMediaOpen ? 'fixed inset-y-9 left-0 z-40 w-64 shadow-2xl' : 'hidden'} lg:static lg:flex lg:w-60 ${theme.panel} border-r flex-col text-xs shrink-0 overflow-hidden`}>
           <div className={`${theme.panelHeader} flex items-center justify-between`}>
             <span className="font-semibold tracking-wider uppercase text-[10px] text-zinc-300 flex items-center gap-1.5"><FolderOpen className={`w-3 h-3 ${theme.accentText}`} /> Media Pool</span>
             <label className={`${theme.btn} text-[10px] font-medium cursor-pointer`}>
@@ -1066,7 +1075,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
             </div>
           </div>
 
-          <div className={`h-8 px-2.5 ${themeId === 'capcut' ? theme.panel : 'bg-[#14161d] border-y border-[#22252d]'} flex items-center justify-between text-[11px] shrink-0`}>
+          <div className={`min-h-8 py-1 px-2.5 ${themeId === 'capcut' ? theme.panel : 'bg-[#14161d] border-y border-[#22252d]'} flex items-center justify-between gap-2 text-[11px] shrink-0 overflow-x-auto`}>
             <div className="flex items-center gap-1">
               <button onClick={() => { setShuttleSpeed(0); setPlayhead(0); }} className={theme.btn} title="Home"><SkipBack className="w-3.5 h-3.5" /></button>
               <button onClick={() => setShuttleSpeed((sp) => (sp >= 0 ? -1 : Math.max(-4, sp * 2)))} className={`${theme.btn} font-mono text-[10px]`}>J</button>
@@ -1128,7 +1137,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
               ))}
             </div>
           </div>
-          <div className={workspace === 'colour' ? `h-[420px] ${themeId === 'capcut' ? theme.panel : 'bg-[#0f1116]'} p-2.5 overflow-y-auto text-xs` : `h-[43%] min-h-[260px] ${themeId === 'capcut' ? theme.panel : 'bg-[#0f1116]'} p-2.5 overflow-y-auto text-xs`}>
+          <div className={workspace === 'colour' ? `h-[46dvh] min-h-[260px] max-h-[440px] ${themeId === 'capcut' ? theme.panel : 'bg-[#0f1116]'} p-2 sm:p-2.5 overflow-y-auto text-xs` : `h-[44dvh] min-h-[220px] ${themeId === 'capcut' ? theme.panel : 'bg-[#0f1116]'} p-2 sm:p-2.5 overflow-y-auto text-xs`}>
             <Suspense fallback={<div className="text-zinc-500 text-[11px] font-mono">Loading page…</div>}>
             {(workspace === 'library' || workspace === 'photo') && (
               <LibraryPhotoAIWorkspace
@@ -1230,7 +1239,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
         </section>
       </div>
 
-      <footer className={`${theme.footer} flex items-center justify-center gap-1 shrink-0`}>
+      <footer className={`${theme.footer} px-2 flex items-center justify-start sm:justify-center gap-1 shrink-0 overflow-x-auto`}>
         {([
           ['library', 'Media'],
           ['photo', 'Photo'],

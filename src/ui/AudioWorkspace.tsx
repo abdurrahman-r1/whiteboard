@@ -61,8 +61,8 @@ export const AudioWorkspace: React.FC<{
 
   return (
     <div className="flex flex-col h-full text-xs overflow-y-auto">
-      <div className="grid grid-cols-12 gap-2.5">
-      <div className="col-span-5 flex gap-2 overflow-x-auto">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
+      <div className="lg:col-span-5 flex gap-2 overflow-x-auto">
         {audioTracks.map((tr) => {
           const db = faders[tr.id] ?? 0;
           const pan = pans[tr.id] ?? 0;
@@ -91,7 +91,7 @@ export const AudioWorkspace: React.FC<{
         })}
       </div>
 
-      <div className={`col-span-4 ${theme.subPanel} p-2 flex flex-col justify-between`}>
+      <div className={`lg:col-span-4 ${theme.subPanel} p-2 flex flex-col justify-between`}>
         <div className="font-semibold text-zinc-300">6-Band Parametric EQ & Foley Pads</div>
         <div className="grid grid-cols-6 gap-1 items-end py-1">
           {EQ_BANDS.map((band, idx) => (
@@ -111,7 +111,7 @@ export const AudioWorkspace: React.FC<{
         </div>
       </div>
 
-      <div className={`col-span-3 ${theme.subPanel} p-2 flex flex-col justify-between`}>
+      <div className={`lg:col-span-3 ${theme.subPanel} p-2 flex flex-col justify-between`}>
         <div>
           <div className="font-semibold text-zinc-300">Master Bus & Loudness</div>
           <div className="mt-1 font-mono tabular-nums text-emerald-400 text-[11px]">{lufs.toFixed(1)} LUFS (BS.1770)</div>

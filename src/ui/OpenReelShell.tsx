@@ -17,7 +17,7 @@ import { renderTimelineToWebM } from '../engine/videoExporter';
 import { defaultLocalAIService } from '../ai/aiPipeline';
 import { EditAndQuickCutWorkspace } from './EditAndQuickCutWorkspace';
 import { registerContextMenuResolver } from '../utils/contextMenuBus';
-import { useStudioTheme } from './studioThemes';
+import { STUDIO_THEME_LIST, type StudioThemeId, useStudioTheme } from './studioThemes';
 
 const ColourWorkspace = React.lazy(() => import('./ColourWorkspace').then((m) => ({ default: m.ColourWorkspace })));
 const EffectsWorkspace = React.lazy(() => import('./EffectsWorkspace').then((m) => ({ default: m.EffectsWorkspace })));
@@ -26,7 +26,7 @@ const LibraryPhotoAIWorkspace = React.lazy(() => import('./LibraryPhotoAIWorkspa
 
 export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({ onSwitchToWhiteboard }) => {
   const historyRef = useRef(new CommandHistory());
-  const { themeId, toggleTheme, theme } = useStudioTheme();
+  const { themeId, setThemeId, theme } = useStudioTheme();
   const [project, setProject] = useState<Project>(() => loadProjectSnapshot() || createInitialProject());
   const [workspace, setWorkspace] = useState<WorkspaceId>('edit');
   const [playhead, setPlayhead] = useState(0);
@@ -600,7 +600,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
             <span>Media</span>
           </button>
           <div className={`flex items-center gap-2 pr-2.5 border-r ${theme.border} shrink-0`}>
-            <span className={`w-2 h-2 rounded-full ${themeId === 'capcut' ? 'bg-[#00e5ff] shadow-[0_0_8px_rgba(0,229,255,0.7)]' : 'bg-sky-400'}`} />
+            <span className={`w-2 h-2 rounded-full ${theme.dot}`} />
             <span className="font-semibold tracking-[0.14em] text-zinc-100">OPENREEL</span>
             <span className={`hidden sm:inline text-[9px] font-mono px-1 py-0.2 ${theme.radiusSm} bg-white/[0.05] text-zinc-400`}>STUDIO</span>
           </div>
@@ -633,8 +633,19 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
         </div>
         <div className="flex items-center gap-1.5">
           <div className={`flex items-center ${theme.pillGroup}`} title="Switch Studio UI Theme">
-            <button onClick={() => themeId !== 'resolve' && toggleTheme()} className={themeId === 'resolve' ? `px-2 py-0.5 ${theme.radiusSm} bg-sky-500/20 text-sky-300 font-medium text-[10px]` : `px-2 py-0.5 ${theme.radiusSm} text-zinc-500 hover:text-zinc-300 text-[10px]`}>Precision</button>
-            <button onClick={() => themeId !== 'capcut' && toggleTheme()} className={themeId === 'capcut' ? `px-2 py-0.5 ${theme.radiusSm} bg-[#00e5ff]/20 text-[#00e5ff] font-medium text-[10px]` : `px-2 py-0.5 ${theme.radiusSm} text-zinc-500 hover:text-zinc-300 text-[10px]`}>Modern</button>
+            <select
+              aria-label="Studio Theme"
+              title="Switch NLE / Creative Suite Theme"
+              value={themeId}
+              onChange={(e) => setThemeId(e.target.value as StudioThemeId)}
+              className={`px-2 py-0.5 ${theme.radiusSm} bg-transparent text-[10px] font-medium outline-none cursor-pointer`}
+            >
+              {STUDIO_THEME_LIST.map((t) => (
+                <option key={t.id} value={t.id} className="bg-[#18181b] text-white">
+                  {t.label}
+                </option>
+              ))}
+            </select>
           </div>
           <button onClick={() => setDualViewer((v) => !v)} className={dualViewer ? theme.btnActive : theme.btn} title="Toggle Source + Program Dual Viewers">
             {dualViewer ? '2-Up' : '1-Up'}
@@ -707,9 +718,9 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
             ))}
           </div>
         </aside>
-        <section className={`flex-1 flex flex-col min-w-0 ${themeId === 'capcut' ? 'gap-1.5' : ''}`}>
-          <div className={`flex-1 flex min-h-0 overflow-hidden ${themeId === 'capcut' ? theme.panel : 'bg-[#08090c]'}`}>
-            <div className={dualViewer ? `flex-1 grid grid-cols-1 xl:grid-cols-2 divide-y xl:divide-y-0 xl:divide-x ${themeId === 'capcut' ? 'divide-white/[0.07]' : 'divide-[#22252d]'} min-h-0` : 'flex-1 flex flex-col min-h-0'}>
+        <section className={`flex-1 flex flex-col min-w-0 `}>
+          <div className={`flex-1 flex min-h-0 overflow-hidden ${theme.viewerBg}`}>
+            <div className={dualViewer ? `flex-1 grid grid-cols-1 xl:grid-cols-2 divide-y xl:divide-y-0 xl:divide-x ${theme.divider} min-h-0` : 'flex-1 flex flex-col min-h-0'}>
               {dualViewer && (
               <div className="flex flex-col min-h-0">
                 <div className={`${theme.panelHeader} flex justify-between items-center text-[10px] font-mono text-zinc-400`}>
@@ -1046,7 +1057,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
                   })()}
                   {annotations.length > 1 && (
                     <svg className="absolute inset-0 w-full h-full pointer-events-none">
-                      <polyline fill="none" stroke={themeId === 'capcut' ? '#00e5ff' : '#38bdf8'} strokeWidth="2.5" points={annotations.map((pt) => pt.x + ',' + pt.y).join(' ')} />
+                      <polyline fill="none" stroke={theme.accentHex} strokeWidth="2.5" points={annotations.map((pt) => pt.x + ',' + pt.y).join(' ')} />
                     </svg>
                   )}
                 </div>
@@ -1075,7 +1086,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
             </div>
           </div>
 
-          <div className={`min-h-8 py-1 px-2.5 ${themeId === 'capcut' ? theme.panel : 'bg-[#14161d] border-y border-[#22252d]'} flex items-center justify-between gap-2 text-[11px] shrink-0 overflow-x-auto`}>
+          <div className={`min-h-8 py-1 px-2.5 ${theme.panel} border-y ${theme.border} flex items-center justify-between gap-2 text-[11px] shrink-0 overflow-x-auto`}>
             <div className="flex items-center gap-1">
               <button onClick={() => { setShuttleSpeed(0); setPlayhead(0); }} className={theme.btn} title="Home"><SkipBack className="w-3.5 h-3.5" /></button>
               <button onClick={() => setShuttleSpeed((sp) => (sp >= 0 ? -1 : Math.max(-4, sp * 2)))} className={`${theme.btn} font-mono text-[10px]`}>J</button>
@@ -1137,7 +1148,7 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
               ))}
             </div>
           </div>
-          <div className={workspace === 'colour' ? `h-[46dvh] min-h-[260px] max-h-[440px] ${themeId === 'capcut' ? theme.panel : 'bg-[#0f1116]'} p-2 sm:p-2.5 overflow-y-auto text-xs` : `h-[44dvh] min-h-[220px] ${themeId === 'capcut' ? theme.panel : 'bg-[#0f1116]'} p-2 sm:p-2.5 overflow-y-auto text-xs`}>
+          <div className={workspace === 'colour' ? `h-[46dvh] min-h-[260px] max-h-[440px] ${theme.panel} p-2 sm:p-2.5 overflow-y-auto text-xs` : `h-[44dvh] min-h-[220px] ${theme.panel} p-2 sm:p-2.5 overflow-y-auto text-xs`}>
             <Suspense fallback={<div className="text-zinc-500 text-[11px] font-mono">Loading page…</div>}>
             {(workspace === 'library' || workspace === 'photo') && (
               <LibraryPhotoAIWorkspace

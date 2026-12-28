@@ -8,7 +8,7 @@ import {
 import { UI_THEMES, useBoardStore, type BrushType, type PaperTheme, type ShapeType, type Tool } from '../store/useBoardStore';
 import { StudioPowerControls } from './StudioPowerControls';
 import { TipBtn } from './TipBtn';
-import { useStudioTheme } from '../ui/studioThemes';
+import { STUDIO_THEME_LIST, type StudioThemeId, useStudioTheme } from '../ui/studioThemes';
 
 const BRUSHES: BrushType[] = ['pen', 'calligraphy', 'chalk', 'highlighter'];
 const SHAPES: ShapeType[] = ['rect', 'circle', 'diamond', 'triangle', 'arrow', 'star', 'frame'];
@@ -26,7 +26,7 @@ export const WhiteboardToolbar: React.FC<{
 }> = ({ autoTidy, onToggleAutoTidy, onSwitchToStudio }) => {
   const s = useBoardStore();
   const th = UI_THEMES[s.paper];
-  const { themeId, toggleTheme, theme: st } = useStudioTheme();
+  const { themeId, setThemeId, theme: st } = useStudioTheme();
   const [tableRows, setTableRows] = useState(3);
   const [tableCols, setTableCols] = useState(3);
   const [dockSide, setDockSide] = useState<'left' | 'bottom'>(() =>
@@ -142,8 +142,19 @@ export const WhiteboardToolbar: React.FC<{
           <TipBtn label="AI copilot" placement="bottom" shortcut={s.shortcuts.ai?.key} onClick={() => s.set({ aiOpen: !s.aiOpen })} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Sparkles size={15} /></TipBtn>
           <TipBtn label="Keyboard shortcuts" placement="bottom" onClick={() => s.set({ shortcutsOpen: true })} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Keyboard size={15} /></TipBtn>
           <div className={`flex items-center p-0.5 border ${st.wbPill}`} title="Switch Studio UI Theme">
-            <button onClick={() => themeId !== 'resolve' && toggleTheme()} className={themeId === 'resolve' ? 'px-2 py-0.5 rounded-[2px] bg-sky-500/20 text-sky-300 font-medium text-[10px]' : 'px-2 py-0.5 text-zinc-500 hover:text-zinc-300 text-[10px]'}>Precision</button>
-            <button onClick={() => themeId !== 'capcut' && toggleTheme()} className={themeId === 'capcut' ? 'px-2 py-0.5 rounded-lg bg-[#00e5ff]/20 text-[#00e5ff] font-medium text-[10px]' : 'px-2 py-0.5 text-zinc-500 hover:text-zinc-300 text-[10px]'}>Modern</button>
+            <select
+              aria-label="Interface Theme"
+              title="Switch NLE / Creative Suite Theme"
+              value={themeId}
+              onChange={(e) => setThemeId(e.target.value as StudioThemeId)}
+              className="px-1.5 py-0.5 bg-transparent text-[10px] font-medium outline-none cursor-pointer"
+            >
+              {STUDIO_THEME_LIST.map((t) => (
+                <option key={t.id} value={t.id} className="bg-[#18181b] text-white">
+                  {t.label}
+                </option>
+              ))}
+            </select>
           </div>
           {onSwitchToStudio && (
             <TipBtn label="Open video studio" placement="bottom" onClick={onSwitchToStudio} className={`ml-1 ${st.primaryBtn} text-[11px]`}>

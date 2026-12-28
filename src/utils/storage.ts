@@ -31,6 +31,10 @@ function openDB(): Promise<IDBDatabase> {
 
 export async function saveBoardToDB(data: SavedBoard): Promise<void> {
   try {
+    const raw = JSON.stringify(data);
+    if (raw.length < 2_000_000) localStorage.setItem('whiteboard-v3', raw);
+  } catch {}
+  try {
     const db = await openDB();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');

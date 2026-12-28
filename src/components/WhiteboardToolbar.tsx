@@ -121,8 +121,8 @@ export const WhiteboardToolbar: React.FC<{
     <>
       <div className={`fixed top-2.5 left-1/2 -translate-x-1/2 z-20 max-w-[96vw] overflow-x-auto flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1.5 ${st.wbDock} border backdrop-blur-xl`}>
         <div className="flex items-center gap-2 pr-2 border-r border-current/10">
-          <div className={`w-7 h-7 rounded-lg ${th.sub} border ${th.border} flex items-center justify-center`}>
-            <Compass size={15} className="${st.wbAccent}" />
+          <div className={`w-7 h-7 border ${st.wbPill} flex items-center justify-center`}>
+            <Compass size={15} className={st.wbAccent} />
           </div>
           <input value={s.boardTitle} onChange={(e) => s.set({ boardTitle: e.target.value })} aria-label="Canvas title" className="w-20 sm:w-28 bg-transparent outline-none text-xs font-semibold" />
         </div>
@@ -134,19 +134,19 @@ export const WhiteboardToolbar: React.FC<{
         />
 
         <div className="flex items-center gap-1 pl-2 border-l border-current/10">
-          <TipBtn label={dockSide === 'left' ? 'Move toolbar to bottom' : 'Move toolbar to left'} onClick={toggleDockSide} className={`p-1.5 rounded-lg ${st.wbBtn}`}>
+          <TipBtn placement="bottom" label={dockSide === 'left' ? 'Move toolbar to bottom' : 'Move toolbar to left'} onClick={toggleDockSide} className={`p-1.5 rounded-lg ${st.wbBtn}`}>
             {dockSide === 'left' ? <PanelBottom size={15} /> : <PanelLeft size={15} />}
           </TipBtn>
-          <TipBtn label="Saved canvases" shortcut={s.shortcuts.gallery?.key} onClick={() => s.set({ galleryOpen: true })} className={`p-1.5 rounded-lg ${st.wbBtn}`}><FolderKanban size={15} /></TipBtn>
-          <TipBtn label="Layers" shortcut={s.shortcuts.layers?.key} onClick={() => s.set({ layersOpen: !s.layersOpen })} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Layers size={15} /></TipBtn>
-          <TipBtn label="AI copilot" shortcut={s.shortcuts.ai?.key} onClick={() => s.set({ aiOpen: !s.aiOpen })} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Sparkles size={15} /></TipBtn>
-          <TipBtn label="Keyboard shortcuts" onClick={() => s.set({ shortcutsOpen: true })} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Keyboard size={15} /></TipBtn>
+          <TipBtn label="Saved canvases" placement="bottom" shortcut={s.shortcuts.gallery?.key} onClick={() => s.set({ galleryOpen: true })} className={`p-1.5 rounded-lg ${st.wbBtn}`}><FolderKanban size={15} /></TipBtn>
+          <TipBtn label="Layers" placement="bottom" shortcut={s.shortcuts.layers?.key} onClick={() => s.set({ layersOpen: !s.layersOpen })} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Layers size={15} /></TipBtn>
+          <TipBtn label="AI copilot" placement="bottom" shortcut={s.shortcuts.ai?.key} onClick={() => s.set({ aiOpen: !s.aiOpen })} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Sparkles size={15} /></TipBtn>
+          <TipBtn label="Keyboard shortcuts" placement="bottom" onClick={() => s.set({ shortcutsOpen: true })} className={`p-1.5 rounded-lg ${st.wbBtn}`}><Keyboard size={15} /></TipBtn>
           <div className={`flex items-center p-0.5 border ${st.wbPill}`} title="Switch Studio UI Theme">
             <button onClick={() => themeId !== 'resolve' && toggleTheme()} className={themeId === 'resolve' ? 'px-2 py-0.5 rounded-[2px] bg-sky-500/20 text-sky-300 font-medium text-[10px]' : 'px-2 py-0.5 text-zinc-500 hover:text-zinc-300 text-[10px]'}>Precision</button>
             <button onClick={() => themeId !== 'capcut' && toggleTheme()} className={themeId === 'capcut' ? 'px-2 py-0.5 rounded-lg bg-[#00e5ff]/20 text-[#00e5ff] font-medium text-[10px]' : 'px-2 py-0.5 text-zinc-500 hover:text-zinc-300 text-[10px]'}>Modern</button>
           </div>
           {onSwitchToStudio && (
-            <TipBtn label="Open video studio" onClick={onSwitchToStudio} className="ml-1 px-2.5 py-1.5 rounded-lg ${st.primaryBtn} text-[11px]">
+            <TipBtn label="Open video studio" placement="bottom" onClick={onSwitchToStudio} className={`ml-1 ${st.primaryBtn} text-[11px]`}>
               <span className="flex items-center gap-1"><Video size={14} /> Studio</span>
             </TipBtn>
           )}
@@ -156,14 +156,14 @@ export const WhiteboardToolbar: React.FC<{
       {dockSide === 'left' && (
         <div className={`fixed left-3 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 p-1.5 ${st.wbDock} border backdrop-blur-xl`}>
           {toolItems.map((it) => (
-            <TipBtn key={it.tool} label={it.label} shortcut={it.shortcut} placement="right" onClick={() => selectTool(it.tool)} className={`p-2 rounded-lg transition-all ${s.tool === it.tool ? '${st.wbActive}' : `${th.text} hover:bg-[#d97757]/10`}`}>
+            <TipBtn key={it.tool} label={it.label} shortcut={it.shortcut} placement="right" onClick={() => selectTool(it.tool)} className={`p-2 rounded-lg transition-all ${s.tool === it.tool ? st.wbActive : st.wbBtn}`}>
               {it.icon}
             </TipBtn>
           ))}
           <div className={`my-1 border-t ${th.border}`} />
           <div className="grid grid-cols-2 gap-1">
             {SHAPES.map((shape) => (
-              <TipBtn key={shape} label={shape[0].toUpperCase() + shape.slice(1)} onClick={() => selectShape(shape)} placement="right" className={`p-1.5 rounded-lg ${s.tool === shape ? '${st.wbActive}' : `${st.wbBtn}`}`}>
+              <TipBtn key={shape} label={shape[0].toUpperCase() + shape.slice(1)} onClick={() => selectShape(shape)} placement="right" className={`p-1.5 rounded-lg ${s.tool === shape ? st.wbActive : st.wbBtn}`}>
                 <ShapeIcon shape={shape} />
               </TipBtn>
             ))}
@@ -175,13 +175,13 @@ export const WhiteboardToolbar: React.FC<{
         {dockSide === 'bottom' && (
           <>
             {toolItems.map((it) => (
-              <TipBtn key={it.tool} label={it.label} shortcut={it.shortcut} onClick={() => selectTool(it.tool)} className={`p-1.5 rounded-lg transition-all ${s.tool === it.tool ? '${st.wbActive}' : `${th.text} hover:bg-[#d97757]/10`}`}>
+              <TipBtn key={it.tool} label={it.label} shortcut={it.shortcut} onClick={() => selectTool(it.tool)} className={`p-1.5 rounded-lg transition-all ${s.tool === it.tool ? st.wbActive : st.wbBtn}`}>
                 {it.icon}
               </TipBtn>
             ))}
             <div className={`h-5 border-l ${th.border}`} />
             {SHAPES.map((shape) => (
-              <TipBtn key={shape} label={shape[0].toUpperCase() + shape.slice(1)} onClick={() => selectShape(shape)} className={`p-1.5 rounded-lg ${s.tool === shape ? '${st.wbActive}' : `${st.wbBtn}`}`}>
+              <TipBtn key={shape} label={shape[0].toUpperCase() + shape.slice(1)} onClick={() => selectShape(shape)} className={`p-1.5 rounded-lg ${s.tool === shape ? st.wbActive : st.wbBtn}`}>
                 <ShapeIcon shape={shape} />
               </TipBtn>
             ))}

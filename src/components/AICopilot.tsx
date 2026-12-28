@@ -17,6 +17,11 @@ export const AICopilot: React.FC = () => {
   const [prompt, setPrompt] = useState('');
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [showBrain, setShowBrain] = useState(true);
+  const [qwenOpen, setQwenOpen] = useState(false);
+  const [qwenUrl, setQwenUrl] = useState(() => localStorage.getItem('wb-qwen-url') || 'https://huggingface.co');
+  const [qwenKey, setQwenKey] = useState(() => localStorage.getItem('wb-qwen-key') || '');
+  const [qwenModel, setQwenModel] = useState(() => localStorage.getItem('wb-qwen-model') || 'Qwen/Qwen2.5-72B-Instruct');
+  const [thinking, setThinking] = useState(false);
   const [diag, setDiag] = useState<NeuralDiagnostic | null>(null);
   const [ratedIdx, setRatedIdx] = useState<Record<number, 'up' | 'down'>>({});
   const [log, setLog] = useState<Array<{ role: 'user' | 'ai'; text: string; diagnostic?: NeuralDiagnostic }>>([
@@ -25,13 +30,45 @@ export const AICopilot: React.FC = () => {
   const th = UI_THEMES[s.paper];
   const { theme: st } = useStudioTheme();
 
-  const run = (text: string) => {
+  const run = async (text: string) => {
     const q = text.trim();
     if (!q) return;
     if (/^(clear\s*chat|reset\s*chat|wipe\s*chat)$/i.test(q)) {
       setLog([{ role: 'ai', text: "Fresh slate! What would you like to analyze, plot, or diagram next?" }]);
       setPrompt('');
       return;
+    }
+    if (qwenKey.trim()) {
+      setThinking(true);
+      setLog((prev) => [...prev.slice(-18), { role: 'user', text: q }]);
+      setPrompt('');
+      try {
+        const res = await fetch(qwenUrl.trim(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${qwenKey.trim()}` },
+          body: JSON.stringify({
+            model: qwenModel.trim() || 'Qwen/Qwen2.5-72B-Instruct',
+            messages: [
+              { role: 'system', content: 'You are Qwen, an intelligent whiteboard & video studio assistant. If the user asks to draw a shape, chart, sticky note, or flowchart, output a short canvas command on line 1 (e.g. "draw circle", "add sticky note ...", "plot y = sin(x)") followed by a concise helpful reply. For conversational messages like "no", reply naturally without drawing anything.' },
+              { role: 'user', content: q },
+            ],
+            max_tokens: 220,
+          }),
+        });
+        const data = await res.json();
+        const content: string = data?.choices?.[0]?.message?.content?.trim() || '';
+        if (content) {
+          const firstLine = content.split('\n')[0];
+          const cmdMatch = /^(draw|add|create|plot|graph|flowchart|mindmap|cluster|undo|clear)\b/i.test(firstLine);
+          if (cmdMatch) runNeuralCommandWithDiagnostics(firstLine);
+          setLog((prev) => [...prev.slice(-18), { role: 'ai', text: content }]);
+          setThinking(false);
+          return;
+        }
+      } catch {
+        // Fall back to local neural agent seamlessly
+      }
+      setThinking(false);
     }
     const { reply, diagnostic } = runNeuralCommandWithDiagnostics(q);
     setDiag(diagnostic);
@@ -59,7 +96,7 @@ export const AICopilot: React.FC = () => {
           onClick={() => s.set({ aiOpen: true })}
           className={`flex items-center gap-1.5 px-3 py-2 ${st.wbDock} backdrop-blur-xl border shadow-[0_6px_22px_rgba(0,0,0,0.12)] hover:border-sky-400/60 active:scale-95 transition-all text-xs font-medium`}
         >
-          <Sparkles size={14} className="${st.wbAccent}" />
+          <Sparkles size={14} className={st.wbAccent} />
           <span>AI</span>
         </button>
       </div>
@@ -69,14 +106,15 @@ export const AICopilot: React.FC = () => {
     <aside className={`fixed top-0 right-0 bottom-0 z-30 w-72 sm:w-80 ${th.panel} ${th.text} backdrop-blur-2xl border-l ${th.border} shadow-[-10px_0_32px_rgba(0,0,0,0.12)] flex flex-col text-xs select-text`}>
       <div className={`flex items-center justify-between px-3.5 py-2.5 border-b ${th.border}`}>
         <div className="flex items-center gap-2 font-semibold">
-          <Bot size={15} className="${st.wbAccent}" />
+          <Bot size={15} className={st.wbAccent} />
           <span>Bayesian Neural Copilot</span>
         </div>
         <div className="flex items-center gap-1">
-          <button onClick={() => setShowBrain((v) => !v)} title="Toggle Neural & Bayesian Inspector" className={`p-1 rounded-md ${showBrain ? '${st.wbAccent}' : th.muted}`}>
+          <button onClick={() => setQwenOpen((v) => !v)} title="Configure Qwen 2.5 API" className={`px-1.5 py-0.5 rounded text-[10px] font-mono border ${qwenKey ? 'border-emerald-400/50 text-emerald-300' : 'border-white/15 opacity-75'}`}>Qwen</button>
+          <button onClick={() => setShowBrain((v) => !v)} title="Toggle Neural & Bayesian Inspector" className={`p-1 rounded-md ${showBrain ? st.wbAccent : th.muted}`}>
             <Activity size={13} />
           </button>
-          <button onClick={() => setLog([{ role: 'ai', text: "Chat cleared! How can I help with your canvas?" }])} title="Clear Chat" className={`p-1 rounded-md ${th.muted} hover:${st.wbAccent}`}>
+          <button onClick={() => setLog([{ role: 'ai', text: "Chat cleared! How can I help with your canvas?" }])} title="Clear Chat" className={`p-1 rounded-md ${th.muted} hover:opacity-80`}>
             <Trash2 size={13} />
           </button>
           <button onClick={() => s.set({ aiOpen: false })} title="Close" className={`p-1 rounded-md ${th.muted} hover:opacity-80`}>
@@ -85,10 +123,24 @@ export const AICopilot: React.FC = () => {
         </div>
       </div>
 
+      {qwenOpen && (
+        <div className={`px-3 py-2 border-b ${th.border} ${th.sub} space-y-1.5 text-[10px]`}>
+          <div className="font-semibold flex justify-between">
+            <span>Qwen 2.5 Endpoint (OpenAI-Compatible)</span>
+            <span className="opacity-70">{qwenKey ? 'Active' : 'Local Fallback'}</span>
+          </div>
+          <input value={qwenUrl} onChange={(e) => { setQwenUrl(e.target.value); localStorage.setItem('wb-qwen-url', e.target.value); }} placeholder="API URL" className="w-full px-2 py-1 rounded bg-black/30 border border-white/15 text-[10px]" />
+          <div className="flex gap-1">
+            <input value={qwenModel} onChange={(e) => { setQwenModel(e.target.value); localStorage.setItem('wb-qwen-model', e.target.value); }} placeholder="Model" className="w-1/2 px-2 py-1 rounded bg-black/30 border border-white/15 text-[10px]" />
+            <input type="password" value={qwenKey} onChange={(e) => { setQwenKey(e.target.value); localStorage.setItem('wb-qwen-key', e.target.value); }} placeholder="API Key (HF/OpenRouter)" className="w-1/2 px-2 py-1 rounded bg-black/30 border border-white/15 text-[10px]" />
+          </div>
+        </div>
+      )}
+      {thinking && <div className="px-3 py-1 text-[10px] opacity-75 animate-pulse">Qwen is thinking...</div>}
       {showBrain && (
         <div className={`px-3 py-2 border-b ${th.border} ${th.sub} space-y-1 text-[10px]`}>
           <div className="flex items-center justify-between font-semibold">
-            <span className="${st.wbAccent}">Adam MLP + Dirichlet-Bayes</span>
+            <span className={st.wbAccent}>Adam MLP + Dirichlet-Bayes</span>
             <span className={th.muted}>{diag ? `${diag.stepsTrained} steps · loss ${diag.lastLoss}` : 'Ready (<2ms)'}</span>
           </div>
           {diag ? (

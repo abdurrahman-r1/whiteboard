@@ -111,6 +111,18 @@ export function runNeuralCommandWithDiagnostics(raw: string): NeuralRunResult {
   }
 
   const low = q.toLowerCase();
+  if (/^(no+|nope|nah|cancel|stop|never\s*mind|dont|don't|not\s+that|wrong)[.!?,\s]*$/i.test(low)) {
+    return {
+      reply: 'Got it — nothing drawn. Want me to undo the last action instead, or tell me what you would like to build?',
+      diagnostic,
+    };
+  }
+  if (/^(hi+|hello+|hey+|yo+|sup|thanks?|thank\s+you|ok+|okay|cool|nice|yes+|yeah|yep)[.!?,\s]*$/i.test(low)) {
+    return {
+      reply: "I'm here! Ask me to plot an equation (e.g. 'plot y = sin(x)'), build a flowchart, cluster sticky notes, or forecast a chart.",
+      diagnostic,
+    };
+  }
   const intent = diagnostic.intent;
   const s = useBoardStore.getState();
   const pos = parsePosition(low, s.camera);
@@ -343,7 +355,7 @@ export function runNeuralCommandWithDiagnostics(raw: string): NeuralRunResult {
     return { reply: `Wrote "${content}" on the canvas.`, diagnostic };
   }
 
-  if (intent === 'draw_shape' || /\b(circle|rect|rectangle|square|box|diamond|triangle|star|arrow|frame)\b/.test(low)) {
+  if (/\b(draw|create|add|make|place|insert)?\s*(a\s+|an\s+)?(circle|rect|rectangle|square|box|diamond|triangle|star|arrow|frame)\b/.test(low)) {
     let shape: ShapeType = 'circle';
     if (low.includes('frame')) shape = 'frame';
     else if (low.includes('rect') || low.includes('square') || low.includes('box')) shape = 'rect';

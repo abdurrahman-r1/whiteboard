@@ -5,33 +5,27 @@ export type StudioThemeId = 'resolve' | 'capcut';
 export interface StudioThemeTokens {
   id: StudioThemeId;
   label: string;
-  // Root & Shells
   appBg: string;
   header: string;
   footer: string;
   bodyGap: string;
-  // Panels & Cards
   panel: string;
   panelHeader: string;
   subPanel: string;
   border: string;
   radius: string;
   radiusSm: string;
-  // Controls & Buttons
   pillGroup: string;
   btn: string;
   btnActive: string;
   primaryBtn: string;
   input: string;
-  // Accents
   accentText: string;
   accentBorder: string;
   playhead: string;
   playheadGlow: string;
-  // Footer Tabs
   tabActive: string;
   tabInactive: string;
-  // Timeline Clips
   clipVideo: string;
   clipAudio: string;
   clipSub: string;
@@ -47,70 +41,70 @@ export const STUDIO_THEMES: Record<StudioThemeId, StudioThemeTokens> = {
   resolve: {
     id: 'resolve',
     label: 'Precision Dark',
-    appBg: 'bg-[#0b0c0f] text-zinc-200',
-    header: 'h-9 px-3 bg-[#13151a] border-b border-[#22252d]',
-    footer: 'h-7 bg-[#111317] border-t border-[#22252d]',
+    appBg: 'bg-[#08090c] text-zinc-100',
+    header: 'min-h-9 px-3 bg-[#101217] border-b border-[#272b36]',
+    footer: 'h-7 bg-[#0d0f14] border-t border-[#272b36]',
     bodyGap: '',
-    panel: 'bg-[#121419] border-[#22252d]',
-    panelHeader: 'h-6 px-2.5 bg-[#171920] border-b border-[#22252d]',
-    subPanel: 'bg-[#15171e] border border-[#232630] rounded-[2px]',
-    border: 'border-[#22252d]',
-    radius: 'rounded-[2px]',
+    panel: 'bg-[#111319] border-[#272b36]',
+    panelHeader: 'h-6 px-2.5 bg-[#161922] border-b border-[#272b36]',
+    subPanel: 'bg-[#141720] border border-[#272b36] rounded-[3px]',
+    border: 'border-[#272b36]',
+    radius: 'rounded-[3px]',
     radiusSm: 'rounded-[2px]',
-    pillGroup: 'bg-[#0a0b0e] p-0.5 rounded-[2px] border border-[#22252d]',
-    btn: 'px-2 py-0.5 rounded-[2px] bg-[#1b1e26] hover:bg-[#242833] text-zinc-300 border border-[#282c37] transition-colors',
-    btnActive: 'px-2 py-0.5 rounded-[2px] bg-sky-500/15 text-sky-300 border border-sky-500/40 font-medium transition-colors',
-    primaryBtn: 'px-2.5 py-0.5 rounded-[2px] bg-sky-500 hover:bg-sky-400 text-zinc-950 font-semibold transition-colors',
-    input: 'bg-[#090a0d] border border-[#242832] rounded-[2px] text-zinc-200 focus:border-sky-500/60 outline-none',
-    accentText: 'text-sky-400',
-    accentBorder: 'border-sky-400',
-    playhead: 'bg-rose-500',
-    playheadGlow: 'shadow-[0_0_8px_rgba(244,63,94,0.65)]',
-    tabActive: 'h-full px-4 bg-[#1a1d25] text-sky-300 border-t-2 border-sky-400 font-semibold tracking-wider uppercase text-[10px]',
-    tabInactive: 'h-full px-4 text-zinc-500 hover:text-zinc-200 hover:bg-[#161820] border-t-2 border-transparent uppercase text-[10px] tracking-wider',
-    clipVideo: 'bg-[#1b2838] border border-sky-500/35 text-sky-100 rounded-[2px]',
-    clipAudio: 'bg-[#142925] border border-teal-500/35 text-teal-100 rounded-[2px]',
-    clipSub: 'bg-[#251e35] border border-indigo-400/35 text-indigo-100 rounded-[2px]',
-    clipSelected: 'ring-1 ring-sky-400 border-sky-300',
-    wbDock: 'bg-[#121419]/95 text-zinc-200 border-[#22252d] rounded-[4px] shadow-none',
-    wbPill: 'bg-[#171920] border-[#262a35] text-zinc-300 rounded-[2px]',
-    wbActive: 'bg-sky-500/20 text-sky-300 border border-sky-500/50 rounded-[2px]',
-    wbBtn: 'text-zinc-300 hover:bg-white/[0.07] rounded-[2px]',
-    wbAccent: 'text-sky-400',
+    pillGroup: 'bg-[#090a0e] p-0.5 rounded-[3px] border border-[#272b36]',
+    btn: 'px-2 py-0.5 rounded-[3px] bg-[#1a1e29] hover:bg-[#242938] text-zinc-100 border border-[#2e3342] transition-colors',
+    btnActive: 'px-2 py-0.5 rounded-[3px] bg-amber-500/20 text-amber-300 border border-amber-400/60 font-medium transition-colors',
+    primaryBtn: 'px-2.5 py-0.5 rounded-[3px] bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold transition-colors',
+    input: 'bg-[#08090d] border border-[#2a2f3d] rounded-[3px] text-zinc-100 focus:border-amber-400/70 outline-none',
+    accentText: 'text-amber-400',
+    accentBorder: 'border-amber-400',
+    playhead: 'bg-amber-400',
+    playheadGlow: 'shadow-[0_0_8px_rgba(251,191,36,0.75)]',
+    tabActive: 'h-full px-4 bg-[#191d28] text-amber-300 border-t-2 border-amber-400 font-semibold tracking-wider uppercase text-[10px]',
+    tabInactive: 'h-full px-4 text-zinc-400 hover:text-zinc-100 hover:bg-[#151822] border-t-2 border-transparent uppercase text-[10px] tracking-wider',
+    clipVideo: 'bg-[#1c2433] border border-amber-400/40 text-amber-50 rounded-[3px]',
+    clipAudio: 'bg-[#132622] border border-emerald-400/40 text-emerald-50 rounded-[3px]',
+    clipSub: 'bg-[#251d33] border border-purple-400/40 text-purple-50 rounded-[3px]',
+    clipSelected: 'ring-1 ring-amber-400 border-amber-300',
+    wbDock: 'bg-[#101217]/95 text-zinc-100 border-[#2b303d] rounded-[6px] shadow-xl shadow-black/50',
+    wbPill: 'bg-[#090a0e] border-[#2b303d] text-zinc-200 rounded-[4px]',
+    wbActive: 'bg-amber-500/25 text-amber-300 border border-amber-400/60 rounded-[4px]',
+    wbBtn: 'text-zinc-100 hover:bg-white/10 rounded-[4px]',
+    wbAccent: 'text-amber-400',
   },
   capcut: {
     id: 'capcut',
     label: 'Modern Glass',
-    appBg: 'bg-[#090a0c] text-zinc-100',
-    header: 'h-10 px-3.5 bg-[#121318] border-b border-white/[0.07]',
-    footer: 'h-8 bg-[#101116] border-t border-white/[0.07]',
-    bodyGap: 'p-1.5 gap-1.5',
-    panel: 'bg-[#14161c] border border-white/[0.07] rounded-xl shadow-lg shadow-black/40',
-    panelHeader: 'h-7 px-3 bg-white/[0.02] border-b border-white/[0.06] rounded-t-xl',
-    subPanel: 'bg-[#161820] border border-white/[0.07] rounded-xl',
-    border: 'border-white/[0.07]',
-    radius: 'rounded-xl',
-    radiusSm: 'rounded-lg',
-    pillGroup: 'bg-black/40 p-0.5 rounded-lg border border-white/[0.06]',
-    btn: 'px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-zinc-200 transition-colors',
-    btnActive: 'px-2.5 py-1 rounded-lg bg-[#00e5ff]/15 text-[#00e5ff] border border-[#00e5ff]/40 font-medium transition-colors',
-    primaryBtn: 'px-3 py-1 rounded-lg bg-[#00e5ff] hover:bg-[#33ecff] text-zinc-950 font-semibold shadow-[0_0_14px_rgba(0,229,255,0.28)] transition-all',
-    input: 'bg-black/45 border border-white/[0.08] rounded-lg text-zinc-100 focus:border-[#00e5ff]/60 outline-none',
-    accentText: 'text-[#00e5ff]',
-    accentBorder: 'border-[#00e5ff]',
-    playhead: 'bg-[#00e5ff]',
-    playheadGlow: 'shadow-[0_0_10px_rgba(0,229,255,0.8)]',
-    tabActive: 'h-6 my-auto px-3.5 rounded-full bg-[#00e5ff]/15 text-[#00e5ff] border border-[#00e5ff]/35 font-semibold text-[11px]',
-    tabInactive: 'h-6 my-auto px-3.5 rounded-full text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] text-[11px]',
-    clipVideo: 'bg-gradient-to-r from-[#132a36] to-[#173342] border border-[#00e5ff]/40 text-cyan-50 rounded-lg',
-    clipAudio: 'bg-gradient-to-r from-[#122e2b] to-[#163834] border border-emerald-400/40 text-emerald-50 rounded-lg',
-    clipSub: 'bg-gradient-to-r from-[#241c38] to-[#2c2244] border border-violet-400/40 text-violet-50 rounded-lg',
-    clipSelected: 'ring-2 ring-[#00e5ff] border-[#00e5ff]',
-    wbDock: 'bg-[#14161c]/95 text-zinc-100 border-white/[0.08] rounded-2xl shadow-xl shadow-black/50',
-    wbPill: 'bg-black/45 border-white/[0.08] text-zinc-200 rounded-xl',
-    wbActive: 'bg-[#00e5ff] text-zinc-950 font-semibold shadow-[0_0_12px_rgba(0,229,255,0.35)] rounded-xl',
-    wbBtn: 'text-zinc-200 hover:bg-white/[0.08] rounded-xl',
-    wbAccent: 'text-[#00e5ff]',
+    appBg: 'bg-gradient-to-br from-[#070a14] via-[#0b1021] to-[#110c24] text-white',
+    header: 'min-h-10 px-3.5 bg-slate-900/65 backdrop-blur-2xl border-b border-white/15',
+    footer: 'h-8 bg-slate-900/70 backdrop-blur-2xl border-t border-white/15',
+    bodyGap: 'p-2 gap-2',
+    panel: 'bg-slate-900/60 backdrop-blur-2xl border border-white/15 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.5)]',
+    panelHeader: 'h-7 px-3 bg-white/[0.04] border-b border-white/10 rounded-t-2xl',
+    subPanel: 'bg-slate-900/55 backdrop-blur-xl border border-white/15 rounded-2xl shadow-inner shadow-white/[0.03]',
+    border: 'border-white/15',
+    radius: 'rounded-2xl',
+    radiusSm: 'rounded-xl',
+    pillGroup: 'bg-black/40 backdrop-blur-md p-0.5 rounded-xl border border-white/15',
+    btn: 'px-2.5 py-1 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] text-white border border-white/10 transition-all',
+    btnActive: 'px-2.5 py-1 rounded-xl bg-cyan-400/20 text-cyan-200 border border-cyan-300/50 font-medium shadow-[0_0_12px_rgba(34,211,238,0.2)] transition-all',
+    primaryBtn: 'px-3 py-1 rounded-xl bg-gradient-to-r from-cyan-400 to-violet-500 hover:from-cyan-300 hover:to-violet-400 text-slate-950 font-bold shadow-[0_0_18px_rgba(56,189,248,0.4)] transition-all',
+    input: 'bg-black/45 border border-white/15 rounded-xl text-white focus:border-cyan-300/70 outline-none',
+    accentText: 'text-cyan-300',
+    accentBorder: 'border-cyan-300',
+    playhead: 'bg-cyan-300',
+    playheadGlow: 'shadow-[0_0_12px_rgba(103,232,249,0.9)]',
+    tabActive: 'h-6 my-auto px-3.5 rounded-full bg-gradient-to-r from-cyan-400/25 to-violet-500/25 text-cyan-200 border border-cyan-300/45 font-semibold text-[11px]',
+    tabInactive: 'h-6 my-auto px-3.5 rounded-full text-slate-300 hover:text-white hover:bg-white/10 text-[11px]',
+    clipVideo: 'bg-gradient-to-r from-cyan-950/80 to-indigo-950/80 border border-cyan-300/45 text-cyan-50 rounded-xl backdrop-blur-md',
+    clipAudio: 'bg-gradient-to-r from-emerald-950/80 to-teal-950/80 border border-emerald-300/45 text-emerald-50 rounded-xl backdrop-blur-md',
+    clipSub: 'bg-gradient-to-r from-fuchsia-950/80 to-purple-950/80 border border-fuchsia-300/45 text-fuchsia-50 rounded-xl backdrop-blur-md',
+    clipSelected: 'ring-2 ring-cyan-300 border-cyan-200',
+    wbDock: 'bg-slate-900/70 text-white border-white/20 rounded-2xl backdrop-blur-2xl shadow-[0_10px_36px_rgba(0,0,0,0.55)]',
+    wbPill: 'bg-black/45 border-white/15 text-white rounded-xl',
+    wbActive: 'bg-gradient-to-r from-cyan-400 to-violet-500 text-slate-950 font-bold shadow-[0_0_14px_rgba(34,211,238,0.4)] rounded-xl',
+    wbBtn: 'text-white hover:bg-white/12 rounded-xl',
+    wbAccent: 'text-cyan-300',
   },
 };
 

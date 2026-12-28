@@ -64,7 +64,7 @@ export const LayersPanel: React.FC = () => {
             onClick={() => setOpen(!open)}
             className={`flex items-center gap-1.5 px-3 py-2 ${st.wbDock} backdrop-blur-xl border text-xs font-medium shadow-[0_2px_10px_rgba(0,0,0,0.06)] hover:border-sky-400/60 transition-colors`}
           >
-            <Layers size={15} className="${st.wbAccent}" />
+            <Layers size={15} className={st.wbAccent} />
             <span>Layers ({s.layers.length})</span>
           </button>
           <div className={`pointer-events-none absolute top-full mt-2 right-0 z-50 opacity-0 group-hover/tip:opacity-100 transition-opacity px-2.5 py-1.5 rounded-lg border ${th.border} ${th.panel} ${th.text} backdrop-blur-xl shadow-lg whitespace-nowrap flex flex-col items-center gap-1`}>

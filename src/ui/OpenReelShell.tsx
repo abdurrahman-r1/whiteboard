@@ -148,6 +148,19 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
       else if (e.key.toLowerCase() === 'j') setShuttleSpeed((s) => (s >= 0 ? -1 : Math.max(-4, s * 2)));
       else if (e.key === 'ArrowRight') setPlayhead((f) => f + 1);
       else if (e.key === 'ArrowLeft') setPlayhead((f) => Math.max(0, f - 1));
+      else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        const cuts = Array.from(new Set([0, ...activeTimeline.tracks.flatMap((t) => t.clips.flatMap((c) => [c.timelineStart, clipTimelineEnd(c)]))]))
+          .filter((f) => f < playhead)
+          .sort((a, b) => b - a);
+        setPlayhead(cuts[0] ?? 0);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        const cuts = Array.from(new Set(activeTimeline.tracks.flatMap((t) => t.clips.flatMap((c) => [c.timelineStart, clipTimelineEnd(c)]))))
+          .filter((f) => f > playhead)
+          .sort((a, b) => a - b);
+        if (cuts.length) setPlayhead(cuts[0]);
+      }
       else if (e.key.toLowerCase() === 'i') runCommand('Mark In', (p) => ({ ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, inFrame: playhead } : t) }));
       else if (e.key.toLowerCase() === 'o') runCommand('Mark Out', (p) => ({ ...p, timelines: p.timelines.map((t) => t.id === activeTimeline.id ? { ...t, outFrame: playhead } : t) }));
     };

@@ -63,6 +63,11 @@ export const CommandPalette: React.FC<{
       { id: 'wb-reset-zoom', label: 'Whiteboard: Reset Camera Zoom (100%)', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ camera: { x: 0, y: 0, zoom: 1 } }); } },
       { id: 'wb-layers', label: 'Whiteboard: Toggle Layers Drawer', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ layersOpen: !wb.layersOpen }); } },
       { id: 'wb-gallery', label: 'Whiteboard: Open Saved Canvases Gallery', group: 'Whiteboard', run: () => { onSwitchMode('whiteboard'); wb.set({ galleryOpen: true }); } },
+      { id: 'wb-sel-all', label: 'Whiteboard: Select All Visible Elements (Ctrl+A)', group: 'Whiteboard', run: () => {
+        onSwitchMode('whiteboard');
+        const vis = new Set(wb.layers.filter((l) => l.visible).map((l) => l.id));
+        wb.set({ tool: 'cursor', selectedIds: wb.elements.filter((el) => vis.has(el.layerId)).map((el) => el.id) });
+      } },
       { id: 'wb-export-png', label: 'Whiteboard: Export Canvas as PNG', group: 'Whiteboard', run: () => {
         onSwitchMode('whiteboard');
         setTimeout(() => {

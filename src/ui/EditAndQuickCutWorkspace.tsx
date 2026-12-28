@@ -461,6 +461,66 @@ export const EditAndQuickCutWorkspace: React.FC<{
               >
                 Close Gaps
               </button>
+              <button
+                onClick={() => {
+                  onUpdateTimeline('Ripple Trim Start to Playhead', (tl) => ({
+                    ...tl,
+                    tracks: tl.tracks.map((t) => {
+                      if (t.locked) return t;
+                      const hit = t.clips.find((c) => playhead > c.timelineStart && playhead < clipTimelineEnd(c));
+                      if (!hit) return t;
+                      const trimFrames = playhead - hit.timelineStart;
+                      return {
+                        ...t,
+                        clips: sortAndValidateTrackClips(
+                          t.clips.map((c) =>
+                            c.id === hit.id
+                              ? { ...c, timelineStart: hit.timelineStart, sourceIn: c.sourceIn + Math.round(trimFrames * c.speed) }
+                              : c.timelineStart > hit.timelineStart
+                              ? { ...c, timelineStart: Math.max(0, c.timelineStart - trimFrames) }
+                              : c
+                          )
+                        ),
+                      };
+                    }),
+                  }));
+                }}
+                className={`px-1.5 py-0.5 ${theme.btn} text-[10px] font-mono`}
+                title="Ripple Trim Clip Start to Playhead (Q)"
+              >
+                Q-Trim
+              </button>
+              <button
+                onClick={() => {
+                  onUpdateTimeline('Ripple Trim End to Playhead', (tl) => ({
+                    ...tl,
+                    tracks: tl.tracks.map((t) => {
+                      if (t.locked) return t;
+                      const hit = t.clips.find((c) => playhead > c.timelineStart && playhead < clipTimelineEnd(c));
+                      if (!hit) return t;
+                      const oldEnd = clipTimelineEnd(hit);
+                      const trimFrames = oldEnd - playhead;
+                      const newLen = playhead - hit.timelineStart;
+                      return {
+                        ...t,
+                        clips: sortAndValidateTrackClips(
+                          t.clips.map((c) =>
+                            c.id === hit.id
+                              ? { ...c, sourceOut: c.sourceIn + Math.max(1, Math.round(newLen * c.speed)) }
+                              : c.timelineStart >= oldEnd
+                              ? { ...c, timelineStart: Math.max(0, c.timelineStart - trimFrames) }
+                              : c
+                          )
+                        ),
+                      };
+                    }),
+                  }));
+                }}
+                className={`px-1.5 py-0.5 ${theme.btn} text-[10px] font-mono`}
+                title="Ripple Trim Clip End to Playhead (W)"
+              >
+                W-Trim
+              </button>
               <button onClick={() => setSnapEnabled((enabled) => !enabled)} className={snapEnabled ? 'px-1.5 py-0.5 rounded bg-sky-900/60 text-sky-200 border border-sky-700/60 text-[10px]' : 'px-1.5 py-0.5 rounded bg-[#232732] text-stone-500 text-[10px]'} title="Snap to markers and clip edges">Snap</button>
             </div>
           </div>

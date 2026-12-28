@@ -234,7 +234,10 @@ export const OpenReelShell: React.FC<{ onSwitchToWhiteboard?: () => void }> = ({
           .find((c) => playhead >= c.timelineStart && playhead < c.timelineStart + clipDuration(c));
         const gainDb = activeAudioClip?.volumeDb ?? activeClip.volumeDb ?? 0;
         vid.volume = Math.max(0, Math.min(1, Math.pow(10, gainDb / 20)));
-        const frameOffset = activeClip.sourceIn + Math.round((playhead - activeClip.timelineStart) * activeClip.speed);
+        const relF = Math.round((playhead - activeClip.timelineStart) * Math.abs(activeClip.speed));
+        const frameOffset = activeClip.speed < 0
+          ? Math.max(activeClip.sourceIn, activeClip.sourceOut - 1 - relF)
+          : activeClip.sourceIn + relF;
         const targetSec = frameOffset / fpsFloat(media.frameRate);
         if (Math.abs(vid.currentTime - targetSec) > 0.04) vid.currentTime = targetSec;
         if (vid.readyState >= 2) {

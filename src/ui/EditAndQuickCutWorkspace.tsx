@@ -32,6 +32,17 @@ export const EditAndQuickCutWorkspace: React.FC<{
   const [copiedClip, setCopiedClip] = useState<Clip | null>(null);
   const [timelineScale, setTimelineScale] = useState(2);
   const [snapEnabled, setSnapEnabled] = useState(true);
+  const [followPlayhead, setFollowPlayhead] = useState(true);
+  const timelineScrollRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (!followPlayhead || !timelineScrollRef.current) return;
+    const el = timelineScrollRef.current;
+    const px = playhead * timelineScale;
+    if (px < el.scrollLeft || px > el.scrollLeft + el.clientWidth - 140) {
+      el.scrollLeft = Math.max(0, px - 120);
+    }
+  }, [playhead, timelineScale, followPlayhead]);
   const [wavePeaks, setWavePeaks] = useState<Record<string, number[]>>({});
   const lastScrubTsRef = React.useRef(0);
   const playScrubBlip = (frame: number) => {
@@ -644,7 +655,8 @@ export const EditAndQuickCutWorkspace: React.FC<{
               >
                 +A Track
               </button>
-              <button onClick={() => setSnapEnabled((enabled) => !enabled)} className={snapEnabled ? 'px-1.5 py-0.5 rounded bg-sky-900/60 text-sky-200 border border-sky-700/60 text-[10px]' : 'px-1.5 py-0.5 rounded bg-[#232732] text-stone-500 text-[10px]'} title="Snap to markers and clip edges">Snap</button>
+              <button onClick={() => setSnapEnabled((enabled) => !enabled)} className={snapEnabled ? `${theme.btnActive} text-[10px]` : `${theme.btn} text-[10px]`} title="Snap to markers and clip edges">Snap</button>
+              <button onClick={() => setFollowPlayhead((f) => !f)} className={followPlayhead ? `${theme.btnActive} text-[10px]` : `${theme.btn} text-[10px]`} title="Auto-Scroll Timeline to Follow Playhead">Follow</button>
             </div>
           </div>
 
@@ -752,7 +764,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-1">
+        <div ref={timelineScrollRef} className="flex-1 overflow-auto space-y-1">
           {timeline.tracks.map((tr) => (
             <div key={tr.id} className="h-9 bg-[#13151b] border border-[#22252e] flex items-center relative overflow-hidden">
               <div className="w-20 px-1.5 flex items-center justify-between border-r border-[#252832] text-[10px] font-mono text-stone-400">
@@ -1123,12 +1135,33 @@ export const EditAndQuickCutWorkspace: React.FC<{
                 {[0.25, 0.5, 1, 2, 4].map((spd) => (
                   <button
                     key={spd}
-                    onClick={() => updateSelectedClip({ speed: spd })}
-                    className={selectedClip.speed === spd ? `${theme.btnActive} text-[10px] font-mono` : `${theme.btn} text-[10px] font-mono`}
+                    onClick={() => updateSelectedClip({ speed: selectedClip.speed < 0 ? -spd : spd })}
+                    className={Math.abs(selectedClip.speed) === spd ? `${theme.btnActive} text-[10px] font-mono` : `${theme.btn} text-[10px] font-mono`}
                   >
                     {spd}x
                   </button>
                 ))}
+              </div>
+              <div className="grid grid-cols-2 gap-1 pt-1">
+                <button
+                  onClick={() => updateSelectedClip({ speed: -(selectedClip.speed || 1) })}
+                  className={selectedClip.speed < 0 ? `${theme.btnActive} text-[10px] font-mono` : `${theme.btn} text-[10px] font-mono`}
+                  title="Reverse Clip Playback Direction"
+                >
+                  {selectedClip.speed < 0 ? '◀ Reversed' : '▶ Reverse'}
+                </button>
+                <button
+                  onClick={() => {
+                    const peaks = wavePeaks[selectedClip.mediaId];
+                    const maxPeak = peaks && peaks.length ? Math.max(...peaks) : 0.75;
+                    const boostDb = +Math.max(-12, Math.min(12, -20 * Math.log10(Math.max(0.05, maxPeak / 1.35)) - 1)).toFixed(1);
+                    updateSelectedClip({ volumeDb: boostDb });
+                  }}
+                  className={`${theme.btn} text-[10px] font-mono`}
+                  title="Auto-Normalize Clip Gain to -1 dBFS"
+                >
+                  Normalize dB
+                </button>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-1 pt-1">

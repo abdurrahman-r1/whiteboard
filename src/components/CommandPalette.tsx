@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Command, Search } from 'lucide-react';
 import { useBoardStore } from '../store/useBoardStore';
+import { exportToSvg } from '../utils/render';
 import { useStudioTheme } from '../ui/studioThemes';
 
 export const CommandPalette: React.FC<{
@@ -89,6 +90,13 @@ export const CommandPalette: React.FC<{
         onSwitchMode('whiteboard');
         const vis = new Set(wb.layers.filter((l) => l.visible).map((l) => l.id));
         wb.set({ tool: 'cursor', selectedIds: wb.elements.filter((el) => vis.has(el.layerId)).map((el) => el.id) });
+      } },
+      { id: 'wb-export-svg', label: 'Whiteboard: Export Vector SVG', group: 'Whiteboard', run: () => {
+        onSwitchMode('whiteboard');
+        const a = document.createElement('a');
+        a.download = `whiteboard-${Date.now()}.svg`;
+        a.href = URL.createObjectURL(new Blob([exportToSvg(wb.elements, wb.layers, wb.paper)], { type: 'image/svg+xml' }));
+        a.click();
       } },
       { id: 'wb-export-png', label: 'Whiteboard: Export Canvas as PNG', group: 'Whiteboard', run: () => {
         onSwitchMode('whiteboard');

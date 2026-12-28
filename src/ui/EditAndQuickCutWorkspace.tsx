@@ -95,7 +95,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
   return (
     <div className="grid grid-cols-12 gap-2.5 h-full text-xs">
       <div className="col-span-9 flex flex-col gap-1.5 min-h-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#191c23] border border-[#272b36] rounded px-2.5 py-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#151820] border border-[#22252e] px-2.5 py-1">
           <div className="flex items-center gap-1.5">
             <button onClick={() => onUpdateTimeline("Blade Split", (tl) => ({
               ...tl,
@@ -220,20 +220,20 @@ export const EditAndQuickCutWorkspace: React.FC<{
             const px = Math.max(0, e.clientX - r.left - 80);
             onSeek(Math.round(px / timelineScale));
           }}
-          className="h-5 bg-[#13151b] border border-[#252832] rounded flex items-center cursor-ew-resize relative overflow-hidden"
+          className="h-6 bg-[#0d0e12] border border-[#22252e] flex items-center cursor-ew-resize relative overflow-hidden"
         >
           <div className="w-20 px-2 font-mono text-[10px] text-stone-400 border-r border-[#252832]">{formatTimecode(playhead, project.settings.frameRate)}</div>
           <div className="flex-1 h-full relative">
             {timeline.markers.map((m) => (
               <div key={m.id} style={{ left: (m.frame * timelineScale) + 'px' }} className="absolute top-0 bottom-0 w-1 bg-sky-400" title={m.title} />
             ))}
-            <div style={{ left: (playhead * timelineScale) + 'px' }} className="absolute top-0 bottom-0 w-0.5 bg-amber-400" />
+            <div style={{ left: (playhead * timelineScale) + 'px' }} className="absolute top-0 bottom-0 w-0.5 bg-amber-400 z-30"><div className="-ml-1.5 w-3.5 h-2 bg-amber-400" /></div>
           </div>
         </div>
 
         <div className="flex-1 overflow-y-auto space-y-1">
           {timeline.tracks.map((tr) => (
-            <div key={tr.id} className="h-9 bg-[#191c23] border border-[#252832] rounded flex items-center relative overflow-hidden">
+            <div key={tr.id} className="h-9 bg-[#13151b] border border-[#22252e] flex items-center relative overflow-hidden">
               <div className="w-20 px-1.5 flex items-center justify-between border-r border-[#252832] text-[10px] font-mono text-stone-400">
                 <span>{tr.name}</span>
                 <div className="flex gap-1">
@@ -253,7 +253,8 @@ export const EditAndQuickCutWorkspace: React.FC<{
                 ))}
                 {tr.clips.map((c) => {
                   const dur = clipDuration(c);
-                  const pacingClass = isQuickCut && dur > maxShotFrames ? 'bg-stone-600/80 border-stone-300' : isQuickCut && dur < minJumpFrames ? 'bg-rose-800/80 border-rose-400' : 'bg-slate-700/85 border-slate-400/60';
+                  const trackColor = tr.type === 'audio' ? 'bg-emerald-950/90 border-emerald-500/60 text-emerald-100' : tr.type === 'subtitle' ? 'bg-violet-950/90 border-violet-500/60 text-violet-100' : 'bg-sky-950/90 border-sky-500/60 text-sky-100';
+                  const pacingClass = isQuickCut && dur > maxShotFrames ? 'bg-amber-900/85 border-amber-400' : isQuickCut && dur < minJumpFrames ? 'bg-rose-900/85 border-rose-400' : trackColor;
                   return (
                     <div
                       key={c.id}
@@ -289,7 +290,7 @@ export const EditAndQuickCutWorkspace: React.FC<{
                         window.addEventListener("pointerup", onUp);
                       }} onDoubleClick={() => { const idx = tr.clips.findIndex(x => x.id === c.id); if (idx < tr.clips.length - 1) setAbCutIndex(idx); }}
                       style={{ left: (c.timelineStart * timelineScale) + 'px', width: Math.max(28, dur * timelineScale) + 'px' }}
-                      className={'absolute top-0.5 bottom-0.5 rounded border flex items-center justify-between px-1 text-[10px] cursor-pointer ' + pacingClass + (c.id === selectedClip?.id ? ' ring-1 ring-white' : '')}
+                      className={'absolute top-0.5 bottom-0.5 border flex items-center justify-between px-1 text-[10px] font-medium cursor-pointer ' + pacingClass + (c.id === selectedClip?.id ? ' ring-1 ring-amber-400' : '')}
                     >
                       <button
                         onClick={(e) => {
@@ -323,15 +324,17 @@ export const EditAndQuickCutWorkspace: React.FC<{
         </div>
       </div>
 
-      <div className="col-span-3 bg-[#191c23] border border-[#272b36] rounded p-2.5 overflow-y-auto space-y-2">
+      <div className="col-span-3 bg-[#14161c] border border-[#22252e] p-2.5 overflow-y-auto space-y-2">
         <div className="font-semibold text-stone-300 border-b border-[#252934] pb-1 flex items-center justify-between">
-          <span>Clip Inspector</span>
-          <Sparkles className="w-3.5 h-3.5 text-slate-400" />
+          <span className="uppercase tracking-wider text-[10px] text-amber-400">Inspector</span>
+          <Sparkles className="w-3.5 h-3.5 text-amber-400" />
         </div>
         {selectedClip ? (
           <>
             <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-              <label className="text-stone-400">Scale X <input type="number" step="0.05" value={selectedClip.transform.scaleX} onChange={(e) => updateSelectedClip({ transform: { ...selectedClip.transform, scaleX: +e.target.value } })} className="w-full bg-[#101216] text-stone-200 font-mono rounded px-1 py-0.5 mt-0.5" /></label>
+              <label className="text-zinc-400">Pos X <input type="number" step="5" value={selectedClip.transform.x} onChange={(e) => updateSelectedClip({ transform: { ...selectedClip.transform, x: +e.target.value } })} className="w-full bg-[#0b0c0f] border border-[#22252e] text-zinc-200 font-mono tabular-nums px-1.5 py-0.5 mt-0.5" /></label>
+              <label className="text-zinc-400">Pos Y <input type="number" step="5" value={selectedClip.transform.y} onChange={(e) => updateSelectedClip({ transform: { ...selectedClip.transform, y: +e.target.value } })} className="w-full bg-[#0b0c0f] border border-[#22252e] text-zinc-200 font-mono tabular-nums px-1.5 py-0.5 mt-0.5" /></label>
+              <label className="text-zinc-400">Scale <input type="number" step="0.05" value={selectedClip.transform.scaleX} onChange={(e) => updateSelectedClip({ transform: { ...selectedClip.transform, scaleX: +e.target.value, scaleY: +e.target.value } })} className="w-full bg-[#0b0c0f] border border-[#22252e] text-zinc-200 font-mono tabular-nums px-1.5 py-0.5 mt-0.5" /></label>
               <label className="text-stone-400">Opacity <input type="number" step="0.05" min="0" max="1" value={selectedClip.opacity} onChange={(e) => updateSelectedClip({ opacity: +e.target.value })} className="w-full bg-[#101216] text-stone-200 font-mono rounded px-1 py-0.5 mt-0.5" /></label>
               <label className="text-stone-400">Speed <input type="number" step="0.1" min="0.1" max="8" value={selectedClip.speed} onChange={(e) => updateSelectedClip({ speed: +e.target.value })} className="w-full bg-[#101216] text-stone-200 font-mono rounded px-1 py-0.5 mt-0.5" /></label>
               <label className="text-stone-400">Retime
